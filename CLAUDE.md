@@ -1,0 +1,111 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A walkable English medieval cathedral, generated procedurally and rendered in real time, with stained glass, tombs, paintings and carving at close to the density of a real one.
+
+**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), and furnishings for that nave, which await the user's verdict.
+
+## Commands
+
+- `npm run dev`: the nave at `/`, the carving test page at `/capital.html`. `#salt` picks the building or carving. Query options are listed at the top of `src/main.ts` and `src/capital-page.ts`.
+- `npm test`: CPU checks only. One test: `npx vitest run -t "turned parts"`.
+- `npm run build`: type-check, then build both pages.
+- `npm run shots -- <outDir> "name=view=boss&hour=14#wells@1000x700"`: screenshots in headless Chrome; add `page=capital` for the carving page. Shader errors show up here and nowhere else, so run it after any change to WGSL. "Still settling" only means the picture may be a little grainy.
+- `npm run perf`: times a frame of the nave from four places, and the cutting of capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
+- `npm run images`: downloads any reference pictures missing from `research/images`, which git ignores.
+
+## How the nave works
+
+- `src/nave/plan.ts` turns a salt into measurements, `build.ts` turns those into the mesh of **one bay**, and the shader repeats it 11 times. Only the carvings, the furnishings and the end walls are not repeated.
+- Axes: x across (south is +x), y along (east is +y), z up. y = 0 is the middle of a bay; piers stand at its ends.
+- `src/geometry/profile.ts` traces mouldings from 2D solids and works out how shut-in each groove is. `mesh.ts` sweeps them. Every surface is a grid, so `Builder.coarse(error)` can make a plainer version from the same points. Let adjoining pieces overlap slightly: if they only touch, light shows through the crack.
+- Light is stored for one bay and wraps along y (`light.wgsl`): a shadow map sheared along the sun, a volume of distances (`voxels.ts`, `flood.wgsl`), and a grid of bounced light (`probes.wgsl`). Anything that is not in every bay is missing from them, so furnishings and end walls have their own shadow code there. Each bay's exceptions (two solid boxes, a ledger, candles, which picture is in each window) are in `F.bays`, looked up with `bayOf(y)`. The bay must be sealed, or light leaks in; a test checks that.
+- Sunlight looks back along the sun to the glass picture (`sunThrough`), so floor pools, dust shafts and bounce all take their colour from the same windows (`glass.wgsl`).
+- `carvings.ts` cuts capitals and bosses when their size on screen calls for it.
+- `renderer.ts` runs the passes. While nothing moves, frames are averaged; while moving on a slow GPU, `main.ts` lowers the resolution.
+- `writeFrame` in `renderer.ts` and the `Frame` and `Things` structs in `light.wgsl` must match, field for field.
+
+## How the furnishings work
+
+- `furnish.ts` decides what stands where and builds it as one mesh. It returns `bays` (what the light needs to know), `solid` (what the visitor bumps into) and `spots` (where the view buttons and `?view=` stand). A new kind of object needs an entry in each that applies.
+- `families.ts` invents four families with arms for each salt. Tombs, hatchments, tablets and ledgers all draw on them, so the same names and shields recur through the building.
+- `inscriptions.ts` draws lettering and painted boards with a 2D canvas into two texture arrays. A vertex carries its picture's layer in `kind`, next to its material (`M` in `mesh.ts`) and how open it is to the light.
+- `memorials.ts` makes the tombs. Sizes vary with the salt, so check a new shape over many salts; `test/furnish.test.ts` does this for tombs and tablets.
+- `glass.wgsl` paints nine glass pictures once per building. `GLASS_LAYER` in `furnish.ts` gives their numbers.
+
+## How the capital works
+
+- `src/capital.ts` decides, on the CPU, the carver's habits and where each *blade* goes. A blade is a ribbon that rolls up along a spiral. Stalks and lobes are both blades, and a head is a fan of them over a solid core.
+- `src/shaders/field.wgsl` turns blades into a distance field, and `bake.wgsl` wraps a mesh round it in compute passes. Each brick of 8³ points lists only the blades that can matter there, which is what makes it fast.
+- `src/bake.ts` runs those passes: `cut` and `shade` wait for the GPU, `make` does both within a frame. It also bakes a coarse 3D texture of distances, which `draw.wgsl` traces for sun shadows and ambient light.
+- `src/lathe.ts` makes the shaft, ring and slab as ordinary turned meshes. `turned()` in `field.wgsl` repeats them roughly, for shade only: change both together.
+- `packBlades` and the `Blade` struct must match, and so must the parameters written in `Baker.group` and the `Params` struct.
+- WGSL's `select()` evaluates both sides. Using it to skip work once ran a loop four billion times and hung the GPU.
+- Keep to WebGPU's default limits where possible (256 invocations per workgroup, 8 storage buffers per stage).
+
+## Parked
+
+- Shimmer when zooming through a dusty light shaft. The user finds it distracting but asked to leave it for later. Likely cause, not checked: the haze pass in `post.wgsl` takes 40 jittered steps at half size, and frames are only averaged while nothing moves.
+
+## Requirements from the user
+
+- The user controls the camera.
+- Quality should match the raytraced cathedral in eigengrau (`eisengrau/src/shaders/scenes/nave.glsl`).
+- Generate things procedurally. Foliate carving, for example, is grown, not modelled. Use pre-made meshes only when there is no reasonable alternative.
+- Detail depends on how large something is on screen, for performance. The visitor can zoom, so distance alone is the wrong measure.
+- The building is invented and randomised. A salt can be supplied; otherwise a random one is picked, as eigengrau does with its URL hash.
+- The visitor stays on the floor but can zoom a long way, like a person with binoculars. Vault bosses and high windows must stand close inspection.
+- No modern clutter for now (chairs, cables, signs). Show the building tidied up, at its best. Modern artworks stay.
+- Contents run from medieval work to 21st-century semi-abstract pieces.
+
+## Making-of video
+
+We will be creating a making-of video, so keep records, images of failures and fixes. In balance with this, delete working files when they're of no further use.
+
+- `making-of/log.md` is the record: what went wrong, why, and what fixed it. `making-of/images/` holds the pictures, named `NN-subject-step-what`. Add to both as you work.
+- Copy a picture of a failure there before fixing it. `npm run shots` overwrites its files, and broken code that was never committed cannot be run again.
+- Keep pictures that show a step in the story, not every retake. Take the "after" from the same view and salt, at the same size.
+- Scratchpad files can vanish at any time, so move anything worth keeping and delete the rest once it is done with.
+
+## Proposed, not decided
+
+These came from Claude's suggestions. Confirm them with the user before building on them:
+
+- Three modern commissions, already built from the proposals in `research/07-modern-works.md`: an abstract "weather" window in every building, and either "Level" (a table of still water) or "Murmuration" (a hanging flock of metal birds), by salt.
+- Hybrid renderer on WebGPU: distance fields generate the carving, then get baked to meshes as it grows on screen. Both pages work this way.
+- The salt picks a simulated history (region, dates, disasters, donors), and the building follows from it.
+- Each object gets its own random stream (`stream()` in `src/rng.ts`), seeded from the salt plus its address in the building, so results do not depend on the order things are generated.
+
+## Research
+
+Start at `research/README.md`, which has the conclusions and an index. `research/09-decisions.md` works through the consequences of the requirements above. `research/08-build-catalogue.md` lists every object type with technique, difficulty and priority.
+
+- `†` marks a claim nobody has checked. Linked claims were read at the source, with the exceptions listed in `research/README.md`. Keep both conventions when adding to these files.
+- Image names in backticks, such as `capital-wells-1`, are files in `research/images/<section>/`. Look at the relevant ones before building something; they show what the text cannot. If the folder is empty, run `npm run images`.
+- `research/gallery.html` displays the images. Each has one entry in its `IMAGES` array with a note, author, licence, source page and `url`, the address of the file itself. Add an entry with every new image: that list is all git keeps of them, because they belong to other people. Never commit the pictures.
+- The images are reference only. Most are CC BY or CC BY-SA, so do not ship them or derive textures from them.
+- Do not replicate modern artworks, which are in copyright. `research/07-modern-works.md` proposes original pieces.
+- The Archaeology Data Service vault scans may be licensed for non-commercial use only. Use them to check geometry, not as assets, until the licence is confirmed.
+
+## The eisengrau link
+
+`eisengrau` is a symlink to `../demoscene`, a separate, finished project with its own git history (its real name is Eigengrau). It is there for reference: read it, copy ideas from it, but do not edit it from here.
+
+Worth reading there:
+
+- `src/shaders/scenes/nave.glsl`: the cathedral. Windows are treated as flat planes, so any point can be traced along the sun direction to the pane that lights it. The floor pools and the dust shafts both use that one lookup. The bay is a repeated distance field with no end wall, and its glass is Voronoi cells, which will not pass for medieval glass up close.
+- `src/shaders/scenes/rose.glsl`: generated tracery for a rose window.
+- `src/fields/`: simulations that could drive abstract modern windows.
+- `src/renderer.ts` and `src/shaders/post/`: tone mapping, bloom, and resolution that drops when frames are missed.
+- `tools/film/film.mjs`: renders exact frames in headless Chrome. The `--stills` option is a useful pattern for checking visual work.
+
+## The green-man link
+
+`green-man` is a symlink to `../green-man`, another separate, finished project: a carved foliate head in three.js. Reference only, do not edit it from here. The user doubts that its speed and style suit the cathedral, and measurements agree: about 8 s per head on an M4 Pro (3.5 s layout, 4 to 5 s cutting) for a million triangles, and its leaves have straight sides down to a floor, with nothing hollow behind them.
+
+- Do not reuse `carve.ts` for stiff-leaf or anything undercut.
+- Worth borrowing for foliate heads, bosses and naturalistic leaves: the species outlines and ribs (`src/leaf.ts`, `src/species.ts`), packing leaves without overlap (`src/sketch.ts`), and paint and gilding (`src/material.ts`).
+- Its `CLAUDE.md` records the user's taste, including: do not model a human face from code; earlier attempts were too crude.

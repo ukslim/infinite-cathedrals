@@ -1,0 +1,248 @@
+/** Everything that stands, hangs or lies in the nave and differs from bay to bay: tombs, tablets, floor slabs, boards, candles, new works. */
+import type { V3 } from '../capital';
+import { box, circle, cut, join, trace, type Profile, type ProfilePoint } from '../geometry/profile';
+import { Builder, lerp, M, unit, type Material } from '../geometry/mesh';
+import { stream, type Rng } from '../rng';
+import { familiesOf, type Family } from './families';
+import { ledgerText, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
+import { chestTomb, copedStone, frame, tube, type Box } from './memorials';
+import type { Plan } from './plan';
+
+/** Which picture each aisle window holds. The numbers are layers of the glass texture. */
+export const GLASS_LAYER = { mosaicSouth: 0, mosaicNorth: 1, weather: 6, medallions: 7, grisaille: 8 } as const;
+export interface BayThings {
+  /** Up to two solid things, for shade. */ boxes: Box[];
+  /** Middle, half its width, and the picture of its lettering. */ ledger?: { x: number; y: number; half: number; layer: number };
+  candles?: { at: V3; strength: number };
+  windows: [south: number, north: number];
+}
+export interface Spot { from: [number, number]; at: V3; zoom: number }
+export interface Furniture {
+  mesh: Builder; bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment)[]; families: Family[];
+  /** Height, middle and half-length of the table of water, when there is one. */ pool?: { at: V3; long: number };
+  /** What a visitor cannot walk through. */ solid: Box[];
+  spots: Record<string, Spot>;
+}
+
+export function furnish(p: Plan): Furniture {
+  const b = new Builder(), families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
+  const bays: BayThings[] = Array.from({ length: 2 * p.reach + 1 }, () => ({ boxes: [], windows: [0, 1] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing');
+  const letter = (l: Lettering) => letterings.push(l) - 1;
+
+  // The new work comes first, since it gets the best place. There is one new window and one new piece on the floor or in the air.
+  const water = g.chance(0.5), newBay = g.pick([-2, -1, 1]);
+  let pool: Furniture['pool'];
+  if (water) {
+    pool = { at: [0, newBay * p.bay, 0.8], long: 2.1 }; waterTable(b, pool.at, 0.42, pool.long);
+    const it: Box = { lo: [-0.42, pool.at[1] - pool.long, 0], hi: [0.42, pool.at[1] + pool.long, 0.8] }; at(newBay).boxes.push(it); solid.push(it);
+    spots.sculpture = { from: [-0.5, pool.at[1] - 4.3], at: [0, pool.at[1] + 0.6, 0.9], zoom: 1 };
+  } else { flock(b, stream(p.salt, 'nave', 'flock'), p, newBay * p.bay); spots.sculpture = { from: [-1.6, newBay * p.bay - 7.5], at: [0, newBay * p.bay + 0.5, 10.3], zoom: 1.35 }; }
+
+  // Windows: old glass of three kinds, and one bay of new.
+  const modern: [number, 0 | 1] = [g.pick([-3, -2, 1, 2, 3]), g.chance(0.5) ? 0 : 1];
+  for (let bay = -p.reach; bay <= p.reach; bay++) for (const side of [0, 1] as const) {
+    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'glass').next();
+    // The middle bay stands for all of them when bounced light is worked out, so it keeps the commonest kind.
+    at(bay).windows[side] = bay === modern[0] && side === modern[1] ? GLASS_LAYER.weather : bay === 0 || r < 0.45 ? side : r < 0.75 ? GLASS_LAYER.medallions : GLASS_LAYER.grisaille;
+  }
+  spots['new window'] = { from: [(modern[1] ? -1 : 1) * 7.0, modern[0] * p.bay - 1.0], at: [(modern[1] ? -1 : 1) * p.aisle.glass, modern[0] * p.bay, 4.7], zoom: 1.05 };
+
+  // Tombs under the arcades. The middle bay always has one.
+  for (let bay = -p.reach + 1; bay < p.reach; bay++) for (const side of [1, -1]) {
+    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tomb');
+    const always = bay === 0 && side === 1;
+    if (!(always || r.chance(0.26)) || (water && bay === newBay) || at(bay).boxes.length > 1) continue;
+    const where: V3 = [side * p.pier.x, bay * p.bay, 0], first = r.int(0, 3), it = always || r.chance(0.68) ? chestTomb(b, r, where, [first, (first + r.int(1, 3)) % 4]) : copedStone(b, r, where);
+    at(bay).boxes.push(it); solid.push(it);
+  }
+  spots.tomb = { from: [2.6, -2.0], at: [p.pier.x, 0.1, 0.55], zoom: 1.6 };
+
+  for (let bay = -p.reach; bay <= p.reach; bay++) {
+    const r = stream(p.salt, 'nave', `bay ${bay}`, 'ledger');
+    if (bay !== 0 && !r.chance(0.6)) continue;
+    // Clear of the piers, the tombs, and anything standing in the middle.
+    const nave = bay === 0 || r.chance(0.6), x = nave ? (water && bay === newBay ? (r.chance(0.5) ? 1 : -1) * r.range(1.7, 2.6) : r.range(-1.8, 1.8)) : (r.chance(0.5) ? 1 : -1) * r.range(7.9, 9.4), y = bay * p.bay + r.range(-0.6, 0.6);
+    at(bay).ledger = { x, y, half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, bay, families)) };
+  }
+  const slab = at(0).ledger!; spots.ledger = { from: [slab.x + 0.1, slab.y - 1.7], at: [slab.x, slab.y, 0], zoom: 1.25 };
+
+  // Tablets along the aisle walls, between the bench and the sill, one or two to a bay.
+  for (let bay = -p.reach; bay <= p.reach; bay++) for (const side of [1, -1] as const) {
+    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tablets'), n = bay === 0 && side === 1 ? 2 : r.pick([0, 1, 1, 2, 2]);
+    for (let i = 0; i < n; i++) {
+      const s = n === 1 ? r.range(-0.6, 0.6) : (i - 0.5) * r.range(1.75, 1.95), z = r.range(1.24, 1.3), wall = new Wall(b, side, p.aisle.outer, bay * p.bay, s, z);
+      tablet(wall, r, (form, tall) => { const l = tabletText(p.salt, `bay ${bay}/${side}/tablet ${i}`, families, form, tall); return { layer: letter(l), coat: families.indexOf(l.family) }; });
+      if (bay === 0 && side === 1 && !i) spots.tablet = { from: [p.aisle.outer - 1.75, bay * p.bay - side * s], at: [p.aisle.outer, bay * p.bay - side * s, z + 0.08], zoom: 1.15 };
+    }
+  }
+
+  // Hatchments, high on the nave walls over the piers.
+  for (let bay = -p.reach; bay < p.reach; bay++) for (const side of [1, -1] as const) {
+    const r = stream(p.salt, 'nave', `pier ${bay}`, side, 'hatchment');
+    if (!(bay === -2 && side === 1) && !r.chance(0.22)) continue;
+    const man = r.int(0, 3), wife = (man + r.int(1, 3)) % 4, layer = boards.push({ kind: 'hatchment', man: families[man], wife: families[wife], died: r.chance(0.6) ? 'husband' : 'wife', seed: r.int(0, 1e6) }) - 1, w = new Wall(b, side, p.wall.nave, (bay + 0.5) * p.bay, 0, 7.75);
+    hatchment(w, 0.66, layer);
+  }
+
+  // Candles by two of the tombs, or by a pier if tombs are scarce.
+  const places = solid.filter((q) => q.hi[0] - q.lo[0] < 1.2 && Math.abs(q.lo[0] + q.hi[0]) > 4).map((q): V3 => { const side = Math.sign(q.lo[0]); return [side * (p.pier.x - 1.05), q.hi[1] + 0.12, 0]; });
+  for (const c of [places.find((q) => Math.abs(q[1]) < 2), places.find((q) => q[1] > 4), places.find((q) => q[1] < -4)]) {
+    if (!c) continue;
+    const bay = Math.round(c[1] / p.bay), r = stream(p.salt, 'nave', `bay ${bay}`, 'candles');
+    const flames = candleStand(b, r, c);
+    at(bay).candles = { at: [c[0], c[1], flames.high], strength: flames.count };
+    solid.push({ lo: [c[0] - 0.24, c[1] - 0.24, 0], hi: [c[0] + 0.24, c[1] + 0.24, 1.3] });
+    spots.candles ??= { from: [c[0] - Math.sign(c[0]) * 2.4, c[1] - 1.5], at: [c[0], c[1], 1.1], zoom: 1.5 };
+  }
+  return { mesh: b, bays, letterings, boards, families, pool, solid, spots };
+}
+
+// ---- things on walls
+
+/** Builds against an aisle or nave wall, as seen by someone facing it: `s` runs to their right, `d` out towards them. */
+class Wall {
+  constructor(readonly b: Builder, private side: 1 | -1, private x: number, private y: number, private s0: number, private z0: number) {}
+  p(d: number, s: number, z: number): V3 { return [this.side * (this.x - d), this.y - this.side * (this.s0 + s), this.z0 + z]; }
+  n(d: number, s: number, z: number): V3 { return unit([-this.side * d, -this.side * s, z]); }
+  /** A flat solid with straight edges: the outline goes round once, in any direction. */
+  prism(outline: [number, number][], d0: number, d1: number, m: Material) {
+    const mid = outline.reduce((a, q) => [a[0] + q[0] / outline.length, a[1] + q[1] / outline.length], [0, 0]), front = this.n(1, 0, 0);
+    const c = this.b.add({ p: this.p(d1, mid[0], mid[1]), n: front, u: 0, v: 0, open: 1 }, m), ring = outline.map(([s, z]) => this.b.add({ p: this.p(d1, s, z), n: front, u: 0, v: 0, open: 1 }, m));
+    outline.forEach((q, i) => {
+      const r = outline[(i + 1) % outline.length], out: [number, number] = [r[1] - q[1], q[0] - r[0]], sign = out[0] * (q[0] - mid[0]) + out[1] * (q[1] - mid[1]) < 0 ? -1 : 1;
+      this.b.tri(c, ring[i], ring[(i + 1) % outline.length]);
+      this.b.grid(2, 2, m, (j, k) => { const e = j ? r : q; return { p: this.p(k ? d1 : d0, e[0], e[1]), n: this.n(0, out[0] * sign, out[1] * sign), u: 0, v: 0, open: k ? 1 : 0.6 }; });
+    });
+  }
+  block(s0: number, s1: number, z0: number, z1: number, d0: number, d1: number, m: Material) { this.prism([[s0, z0], [s1, z0], [s1, z1], [s0, z1]], d0, d1, m); }
+  /** Moulding round a rectangle. Profile x is distance outwards along the wall, y is height off it. */
+  frame(profile: Profile, hs: number, hz: number, z: number, m: Material) {
+    for (const [a, c, half, off] of [[1, 0, hz, hs], [-1, 0, hz, hs], [0, 1, hs, hz], [0, -1, hs, hz]] as const) this.b.sweep(profile, 1, m, (i, q) => { const e = (i ? 1 : -1) * (half + q.p[0]), o = off + q.p[0]; return { p: this.p(q.p[1], a * o + c * e, z + c * o + a * e), n: this.n(q.n[1], a * q.n[0], c * q.n[0]), u: 0 }; });
+  }
+  ring(profile: Profile, rs: number, rz: number, z: number, m: Material) {
+    this.b.sweep(profile, 72, m, (i, q) => { const a = (i / 72) * 2 * Math.PI, l = Math.hypot(Math.cos(a) / rs, Math.sin(a) / rz), ns = Math.cos(a) / rs / l, nz = Math.sin(a) / rz / l; return { p: this.p(q.p[1], rs * Math.cos(a) + ns * q.p[0], z + rz * Math.sin(a) + nz * q.p[0]), n: this.n(q.n[1], ns * q.n[0], nz * q.n[0]), u: 0 }; });
+  }
+  page(hs: number, hz: number, z: number, d: number, m: Material, layer: number, oval = false) {
+    const n = this.n(1, 0, 0);
+    if (oval) this.b.grid(2, 73, m, (i, j) => { const a = (j / 72) * 2 * Math.PI, s = i * Math.cos(a), t = i * Math.sin(a); return { p: this.p(d, s * hs, z + t * hz), n, u: 0.5 + s / 2, v: 0.5 - t / 2, open: 1, layer }; });
+    else this.b.grid(2, 2, m, (i, j) => ({ p: this.p(d, (i * 2 - 1) * hs, z + (1 - j * 2) * hz), n, u: i, v: j, open: 1, layer }));
+  }
+  /** A shelf with its moulding carried round both ends. Profile x is how far it stands out, y is height. */
+  shelf(profile: Profile, hs: number, z: number, deep: number, m: Material) {
+    this.b.sweep(profile, 1, m, (i, q) => ({ p: this.p(deep + q.p[0], (i ? 1 : -1) * (hs + q.p[0]), z + q.p[1]), n: this.n(q.n[0], 0, q.n[1]), u: 0 }));
+    for (const e of [-1, 1]) this.b.sweep(profile, 1, m, (i, q) => ({ p: this.p(i ? deep + q.p[0] : 0, e * (hs + q.p[0]), z + q.p[1]), n: this.n(0, e * q.n[0], q.n[1]), u: 0 }));
+  }
+  /** A shield hung on the wall, slightly bowed, painted with a coat of arms. */
+  shield(half: number, z: number, d: number, coat: number) {
+    this.b.grid(15, 9, M.painted, (k, j) => {
+      const v = k / 14, w = half * (v < 0.45 ? 1 : Math.sqrt(Math.max(0, 1 - ((v - 0.45) / 0.55) ** 1.9))), s = (j / 4 - 1) * w, edge = j === 0 || j === 8 || k === 0 || k === 14;
+      return { p: this.p(edge ? d : d + half * 0.28 * (1 - (s / half) ** 2 * 0.8), s, z + half * 1.2 - v * half * 2.4), n: this.n(1, (s / half) * 0.3, 0.08 - v * 0.15), u: 0.5 + (s / half) * 0.5, v, open: 0.95, layer: coat };
+    });
+  }
+  /** Turned, standing against the wall. */
+  turned(profile: Profile, s: number, z: number, d: number, m: Material) { this.b.turn(profile, this.p(d, s, z), m, 32); }
+}
+const PICTURE = trace(join(box(-0.02, -1, 0.045, 0.02), circle(0.022, 0.022, 0.017), cut(box(0.0, -1, 0.045, 0.034), circle(0.012, 0.036, 0.013))), -0.012, 0, 0.09, 0.07, 0.002, 0.0002);
+const CORNICE = trace(join(box(-1, 0, 0.012, 0.075), cut(box(-1, 0.02, 0.05, 0.05), circle(0.05, 0.018, 0.022)), box(-1, 0.05, 0.062, 0.066), circle(0.05, 0.058, 0.012)), -0.03, -0.01, 0.09, 0.09, 0.002, 0.0002);
+const URN = trace(join(box(-1, 0, 0.055, 0.018), circle(0.02, 0.045, 0.014), (x, y) => (Math.hypot(x / 0.075, (y - 0.135) / 0.075) - 1) * 0.07, box(-1, 0.185, 0.06, 0.197), circle(0.056, 0.191, 0.008), (x, y) => (Math.hypot(x / 0.045, (y - 0.197) / 0.04) - 1) * 0.036, circle(0, 0.245, 0.013)), 0.0005, -0.005, 0.12, 0.28, 0.002, 0.0002);
+
+function tablet(w: Wall, g: Rng, write: (form: 'tablet' | 'oval', tall: number) => { layer: number; coat: number }) {
+  const kind = g.pick(['temple', 'temple', 'oval', 'plain', 'dark'] as const), hs = g.range(0.33, 0.4), pale = g.chance(0.75) ? M.white : M.alabaster;
+  if (kind === 'oval') {
+    const rs = hs * 0.92, rz = rs * 1.22, { layer, coat } = write('oval', rz / rs);
+    // A dark oval stone, a pale moulding, and the inscription a little proud of both.
+    w.b.sweep(trace(join(box(-1, -1, 0.0, 0.03), circle(-0.012, 0.022, 0.012)), -0.09, 0, 0.03, 0.05, 0.002, 0.0002), 72, M.marble, (i, q) => { const a = (i / 72) * 2 * Math.PI, R = 0.11; return { p: w.p(q.p[1], (rs + R + q.p[0]) * Math.cos(a), (rz + R + q.p[0]) * Math.sin(a)), n: w.n(q.n[1], q.n[0] * Math.cos(a), q.n[0] * Math.sin(a)), u: 0 }; });
+    w.ring(PICTURE.map((run) => run.map((q) => ({ ...q, p: [q.p[0], q.p[1] + 0.018] as [number, number] }))), rs, rz, 0, pale);
+    w.page(rs, rz, 0, 0.034, M.lettered, layer, true);
+    w.shield(0.075, -rz - 0.12, 0.03, coat);
+    return;
+  }
+  const tall = kind === 'plain' ? g.range(0.95, 1.15) : g.range(0.88, 1.05), hz = hs * tall, { layer, coat } = write('tablet', tall), dark = kind === 'dark', stone = dark ? pale : M.marble;
+  w.block(-hs - 0.1, hs + 0.1, -hz - 0.1, hz + 0.07, 0, 0.022, stone);
+  w.page(hs, hz, 0, 0.03, dark ? M.gilded : M.lettered, layer);
+  const top = hz + 0.05;
+  if (kind === 'temple') {
+    for (const e of [-1, 1]) { // flat columns
+      w.block(e * (hs + 0.045) - 0.036, e * (hs + 0.045) + 0.036, -hz - 0.01, hz, 0, 0.05, pale); w.block(e * (hs + 0.045) - 0.046, e * (hs + 0.045) + 0.046, hz - 0.035, hz + 0.052, 0, 0.062, pale); w.block(e * (hs + 0.045) - 0.046, e * (hs + 0.045) + 0.046, -hz - 0.05, -hz - 0.005, 0, 0.062, pale);
+    }
+    w.shelf(CORNICE, hs + 0.09, top, 0.06, pale);
+    const W = hs + 0.15, H = W * 0.36, t = 0.04, z = top + 0.064; // gable
+    w.prism([[-W + 0.03, z], [W - 0.03, z], [0, z + H]], 0, 0.045, M.marble);
+    for (const e of [-1, 1]) w.prism([[e * W, z], [0, z + H], [0, z + H + t], [e * (W + 0.02), z + t * 0.75]], 0, 0.115, pale);
+    w.shield(0.062, z + H * 0.42, 0.045, coat);
+  } else {
+    w.frame(PICTURE, hs, hz, 0, pale);
+    w.shelf(CORNICE, hs + 0.06, top + 0.01, 0.045, pale);
+    if (g.chance(0.6)) w.turned(URN, 0, top + 0.085, 0.09, dark ? M.brass : pale); else w.shield(0.085, top + 0.21, 0.004, coat);
+  }
+  // Shelf and brackets below.
+  w.shelf(CORNICE, hs + 0.075, -hz - 0.115, 0.05, pale);
+  for (const e of [-1, 1]) w.prism([[e * hs - 0.03, -hz - 0.115], [e * hs + 0.03, -hz - 0.115], [e * hs + 0.02, -hz - 0.21], [e * hs - 0.02, -hz - 0.21]], 0, 0.05, pale);
+}
+function hatchment(w: Wall, r: number, layer: number) {
+  const n = w.n(1, 0, 0), R = r + 0.085;
+  w.b.grid(2, 2, M.painted, (i, j) => { const s = i + j - 1, t = i - j; return { p: w.p(0.045, s * r, t * r), n, u: 0.5 + s / 2, v: 0.5 - t / 2, open: 0.95, layer }; });
+  const corners: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  corners.forEach((a, i) => { const c = corners[(i + 1) % 4]; w.prism([[a[0] * (r - 0.012), a[1] * (r - 0.012)], [c[0] * (r - 0.012), c[1] * (r - 0.012)], [c[0] * R, c[1] * R], [a[0] * R, a[1] * R]], 0, 0.075, M.iron); });
+}
+
+// ---- things on the floor
+
+function candleStand(b: Builder, g: Rng, at: V3): { high: number; count: number } {
+  const high = g.range(1.0, 1.12), R = 0.21;
+  for (let i = 0; i < 3; i++) { // three feet, curling
+    const a = (i / 3) * 2 * Math.PI + 0.4, pts = Array.from({ length: 13 }, (_, k): V3 => { const t = k / 12, r = 0.25 * (1 - t) ** 1.6 + 0.012, z = 0.012 + 0.3 * t ** 1.7 + 0.05 * Math.sin(t * Math.PI); return [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r, z]; });
+    tube(b, pts, (t) => lerp(0.013, 0.01, t), M.iron, 10);
+  }
+  b.shaft([at[0], at[1], 0.26], 0.014, high, M.iron, 12);
+  for (const z of [0.34, 0.68, high - 0.07]) b.turn(trace(circle(0.012, 0, 0.02), 0.001, -0.03, 0.05, 0.03, 0.002, 0.0002), [at[0], at[1], z], M.iron, 16);
+  b.turn(trace(join(box(-1, 0, R, 0.006), box(R - 0.006, 0, R, 0.028), circle(R - 0.003, 0.028, 0.006)), 0.001, -0.004, R + 0.02, 0.04, 0.0015, 0.0002), [at[0], at[1], high], M.iron, 40);
+  let count = 0;
+  const candle = (x: number, y: number, tall: number) => {
+    const r = 0.0105, z = high + 0.006, line = (pts: [number, number, number, number][], v = 0): ProfilePoint[] => pts.map(([a, c, nx, ny]) => ({ p: [a, c], n: [nx, ny], open: 1, along: v + tall - c }));
+    b.turn([line([[r, 0, 1, 0], [r, tall * 0.5, 1, 0], [r, tall - 0.002, 1, 0]]), line([[r, tall - 0.002, 0.2, 1], [0.0005, tall - 0.004, 0, 1]])], [x, y, z], M.wax, 14);
+    // A flame is a drop: narrow at the wick, widest a third of the way up.
+    const F = 9, H = g.range(0.026, 0.036); b.turn([Array.from({ length: F + 1 }, (_, i): ProfilePoint => { const t = i / F; return { p: [0.0052 * Math.sin(Math.PI * t ** 0.62) ** 0.9 + 0.0002, t * H], n: [1, 0], open: 1, along: t }; })], [x, y, z + tall + 0.004], M.flame, 10);
+    count++;
+  };
+  candle(at[0], at[1], 0.2);
+  for (const [r, n] of [[0.09, 5], [0.17, 10]] as const) for (let i = 0; i < n; i++) if (g.chance(0.82)) { const a = ((i + 0.3 * r) / n) * 2 * Math.PI; candle(at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r, g.range(0.05, 0.17)); }
+  return { high: high + 0.16, count };
+}
+
+/** "Level": a long dark table, filled so exactly to the brim that the water stands on its edge. Nothing on it but what is above it. */
+function waterTable(b: Builder, at: V3, hx: number, hy: number) {
+  const z = at[2];
+  // Water rolls over a rounded rim.
+  const rim = trace(join(box(-1, -1, -0.012, 0), box(-1, -1, 0, -0.012), circle(-0.012, -0.012, 0.012)), -0.03, -0.14, 0.02, 0.01, 0.002, 0.0002);
+  frame(b, rim, at, hx, hy, M.marble);
+  b.rect([at[0] - hx + 0.012, at[1] - hy + 0.012, z], [2 * hx - 0.024, 0, 0], [0, 2 * hy - 0.024, 0], [0, 0, 1], M.water);
+  const under = trace(box(-1, -1, 0, 1), -0.02, 0.0, 0.02, z - 0.13, 0.01, 0.001); frame(b, under, [at[0], at[1], 0], hx - 0.09, hy - 0.09, M.marble);
+  b.rect([at[0] - hx, at[1] - hy, z - 0.14], [2 * hx, 0, 0], [0, 2 * hy, 0], [0, 0, -1], M.marble);
+}
+
+/**
+ * "Murmuration": a thousand or so small folded birds, gilded on one face and dark on the other,
+ * hung in the shape of a flock as it turns, so that it flickers from gold to black as you walk under it. */
+function flock(b: Builder, g: Rng, p: Plan, y0: number) {
+  const phase = g.range(0, 6.28), hand = g.chance(0.5) ? 1 : -1, N = 1300;
+  // The flock is a sheet that twists as it goes along the nave, thick in the middle and drawn out to strings at its ends.
+  const sheet = (u: number, v: number): V3 => {
+    const a = hand * 0.75 * Math.sin(u * 4.4 + phase), wide = 0.25 + 2.75 * Math.sin(Math.PI * Math.min(1, Math.max(0, u * 0.94 + 0.03))) ** 1.3, x = 1.0 * Math.sin(u * 4.2 + phase), z = 10.7 + 1.3 * Math.sin(u * 5.1 + 1.3 + phase * 0.5) + 0.8 * u;
+    return [x + Math.cos(a) * wide * v, y0 + lerp(-0.95, 1.05, u) * p.bay * 1.15, z + Math.sin(a) * wide * v * 0.8 + 0.5 * v * v];
+  };
+  for (let i = 0; i < N; i++) {
+    const u = Math.min(0.999, Math.max(0.001, 0.5 + 0.5 * Math.sin((g.next() - 0.5) * Math.PI) * (0.55 + 0.45 * g.next()))), v = Math.sign(g.next() - 0.5) * (g.next() ** 0.8) * (0.35 + 0.65 * g.next()), c = sheet(u, v), q = sheet(u + 0.02, v), side0 = sheet(u, v + 0.05);
+    for (let k = 0; k < 3; k++) c[k] += g.wobble(k === 2 ? 0.4 : 0.16);
+    const f = unit([q[0] - c[0] + g.wobble(0.12), q[1] - c[1], q[2] - c[2] + g.wobble(0.1)]), s = unit([side0[0] - c[0] + g.wobble(0.3), 0.001 + g.wobble(0.2), side0[2] - c[2] + g.wobble(0.2)]), up0 = unit([s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2], s[0] * f[1] - s[1] * f[0]]), r = unit([f[1] * up0[2] - f[2] * up0[1], f[2] * up0[0] - f[0] * up0[2], f[0] * up0[1] - f[1] * up0[0]]);
+    const lit = Math.sin(u * 7 + v * 2.2 + phase) > g.wobble(0.7) ? -1 : 1, size = g.range(0.07, 0.115), lift = g.range(-0.35, 0.95), at = (a: number, e: number, h: number): V3 => [0, 1, 2].map((k) => c[k] + (f[k] * a + r[k] * e + up0[k] * h) * size) as V3;
+    // Four folds: each wing breaks once, at the wrist.
+    for (const w of [-1, 1]) {
+      const nose = at(0.75, 0, 0), tail = at(-0.75, 0, 0.02), wristA = at(0.42, w * 0.62, lift * 0.5), wristB = at(-0.16, w * 0.55, lift * 0.42), tip = at(-0.3, w * 1.45, lift * 0.75);
+      for (const [A, B, C] of [[nose, wristA, tail], [wristA, wristB, tail], [wristA, tip, wristB]] as const) {
+        const e1 = B.map((x, k) => x - A[k]), e2 = C.map((x, k) => x - A[k]), n = unit([e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]);
+        for (const d of [1, -1]) { const m: V3 = [n[0] * d, n[1] * d, n[2] * d], ids = [A, B, C].map((x) => b.add({ p: [...x] as V3, n: m, u: 0, v: 0, open: 1 }, m[2] * lit > 0 ? M.brass : M.steel)); b.tri(ids[0], ids[1], ids[2]); }
+      }
+    }
+  }
+}

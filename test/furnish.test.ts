@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { Builder, M } from '../src/geometry/mesh';
+import { familiesOf, isMetal } from '../src/nave/families';
+import { furnish } from '../src/nave/furnish';
+import { chestTomb, SILL } from '../src/nave/memorials';
+import { planOf } from '../src/nave/plan';
+import { stream } from '../src/rng';
+
+const salts = ['wells', ...Array.from({ length: 24 }, (_, i) => `salt ${i}`)], all = salts.map((s) => { const plan = planOf(s); return { s, plan, f: furnish(plan) }; });
+
+describe('furnishing', () => {
+  it('is sound for many salts', () => {
+    for (const { s, f } of all) {
+      expect(f.letterings.length, s).toBeLessThan(200); expect(f.boards.length, s).toBeLessThan(200);
+      f.mesh.verts.forEach((v, i) => {
+        if (!v.p.every(Number.isFinite) || Math.abs(Math.hypot(...v.n) - 1) > 0.02) throw new Error(`${s}: bad vertex ${JSON.stringify(v)}`);
+        const m = f.mesh.mats[i], stack = m === M.painted ? f.boards : m === M.lettered || m === M.gilded ? f.letterings : undefined;
+        if (stack && !(v.layer! < stack.length && v.u >= -1e-6 && v.u <= 1 + 1e-6 && v.v >= -1e-6 && v.v <= 1 + 1e-6)) throw new Error(`${s}: picture out of range ${JSON.stringify(v)}`);
+      });
+    }
+  });
+  it('never puts two things in the same place, and shades everything solid', () => {
+    for (const { s, f } of all) {
+      f.solid.forEach((a, i) => f.solid.slice(i + 1).forEach((b) => expect([0, 1, 2].every((k) => a.lo[k] < b.hi[k] && b.lo[k] < a.hi[k]), s).toBe(false)));
+      for (const b of f.bays) { expect(b.boxes.length, s).toBeLessThanOrEqual(2); for (const q of b.boxes) if (b.ledger) expect(Math.abs(b.ledger.x - (q.lo[0] + q.hi[0]) / 2), s).toBeGreaterThan(b.ledger.half + (q.hi[0] - q.lo[0]) / 2); }
+    }
+  });
+  it('keeps every part of a tomb under its lid', () => {
+    for (const { s, f } of all) for (const q of f.solid) for (const v of f.mesh.verts) if (v.p[2] < 4 && Math.abs(q.lo[0] + q.hi[0]) > 1 && q.hi[0] - q.lo[0] > 0.6 && v.p[0] > q.lo[0] && v.p[0] < q.hi[0] && v.p[1] > q.lo[1] && v.p[1] < q.hi[1]) if (v.p[2] > q.hi[2] + 0.03) throw new Error(`${s}: ${v.p} over ${q.hi[2]}`);
+  });
+  it('hangs every shield on a chest inside its panel', () => {
+    for (let i = 0; i < 60; i++) {
+      const b = new Builder(), lid = chestTomb(b, stream('shields', i), [0, 0, 0], [0, 1]).hi[2] - 0.13;
+      b.verts.forEach((v, k) => { if (b.mats[k] === M.painted && (v.p[2] < SILL + 0.02 || v.p[2] > lid - 0.05)) throw new Error(`chest ${i}: shield at ${v.p[2]}, panel ${SILL} to ${lid}`); });
+    }
+  });
+  it('keeps tablets under the sill, over the bench and clear of the shafts', () => {
+    for (const { s, plan, f } of all) for (let i = 0; i < f.mesh.verts.length; i++) {
+      const [x, y, z] = f.mesh.verts[i].p;
+      if (Math.abs(x) < plan.aisle.outer - 0.2) continue;
+      if (z < 0.48 || z > plan.aisle.sill - 0.2 || Math.abs(y - Math.round(y / plan.bay) * plan.bay) > plan.bay / 2 - 0.3) throw new Error(`${s}: a tablet reaches ${f.mesh.verts[i].p}`);
+    }
+  });
+  it('always has one new window, one new work and a tomb, and somewhere to see each from', () => {
+    for (const { s, f } of all) { expect(f.bays.flatMap((b) => b.windows).filter((w) => w === 6).length, s).toBe(1); for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'sculpture', 'new window']) expect(f.spots[name], `${s} ${name}`).toBeDefined(); }
+  });
+  it('depends only on the salt', () => { const a = furnish(planOf('a')), b = furnish(planOf('a')); expect(a.letterings).toEqual(b.letterings); expect(new Uint8Array(a.mesh.pack().vertices)).toEqual(new Uint8Array(b.mesh.pack().vertices)); });
+});
+it('arms never put metal on metal or colour on colour', () => {
+  for (let i = 0; i < 100; i++) { const f = familiesOf(`${i}`); expect(new Set(f.map((q) => q.name)).size).toBe(4); for (const { arms: a } of f) for (const on of [a.bar, a.charges]) expect(isMetal(on)).toBe(!isMetal(a.field)); }
+});

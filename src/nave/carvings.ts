@@ -1,0 +1,61 @@
+/** Capitals and bosses: made when they come near or are zoomed in on, at the detail their size on screen calls for. */
+import { growBoss, growCapital, type Capital } from '../capital';
+import type { Baker, Made } from '../bake';
+import type { Site } from './build';
+import type { Plan } from './plan';
+
+/** Grid across a carving, and the grid of the shade volume that goes with it. */
+const LEVELS: [number, number][] = [[40, 24], [64, 32], [128, 64], [256, 96], [384, 160]];
+export interface Carving { site: Site; bay: number; at: [number, number, number]; capital: Capital; level: number; made?: Made; uniform: GPUBuffer; bind?: GPUBindGroup }
+
+export class Carvings {
+  private made = new Map<string, Carving>();
+  private todo: { c: Carving; want: number; seen: boolean; rank: number }[] = [];
+  /** Pieces still waiting for the detail they need. */
+  get waiting() { return this.todo.length; }
+  get waitingInView() { return this.todo.some((t) => t.seen && t.want > t.c.level); }
+  constructor(private device: GPUDevice, private baker: Baker, private layout: GPUBindGroupLayout, private plan: Plan, private sites: Site[]) {}
+
+  get all() { return [...this.made.values()].filter((c) => c.bind); }
+
+  /** Work out what is wanted from here. `size` gives metres per pixel at a point, and whether it is in view. */
+  update(first: number, last: number, middle: number, size: (p: [number, number, number]) => { mm: number; seen: boolean }): void {
+    this.todo = [];
+    for (let b = first; b <= last; b++) for (const site of this.sites) {
+      const key = `${b}/${site.address}`;
+      let c = this.made.get(key);
+      if (!c) this.made.set(key, (c = this.start(site, b)));
+      const { mm, seen } = size(c.at), voxel = (n: number) => (0.68 * site.scale) / n;
+      let want = LEVELS.findIndex(([n]) => voxel(n) < 2.4 * mm);
+      if (want < 0) want = LEVELS.length - 1;
+      if (!seen) want = Math.min(want, 1);
+      // A little slack, so that it does not flicker between two levels.
+      if (want === c.level || (want < c.level && c.level - want < 2)) continue;
+      this.todo.push({ c, want, seen, rank: (seen ? 1000 : 1) * (want > c.level ? 1 : 0.01) * (c.level < 0 ? 3 : 1) / (0.002 + mm) / (1 + 0.1 * Math.abs(b - middle)) });
+    }
+    this.todo.sort((x, y) => x.rank - y.rank);
+  }
+  /** Cut the most wanted pieces, up to about this many grid points. Always at least one, and few of those out of view. */
+  cut(enc: GPUCommandEncoder, points = 2.5e6): (() => void)[] {
+    const tidy: (() => void)[] = [];
+    for (let left = points; left > 0 && this.todo.length;) { const { c, want, seen } = this.todo.pop()!; if (seen) this.version++; else left -= points * 0.6; left -= LEVELS[want][0] ** 3 * 0.6 + LEVELS[want][1] ** 3 + 3e4; tidy.push(this.make(enc, c, want)); }
+    return tidy;
+  }
+  private start(site: Site, bay: number): Carving {
+    const grow = site.kind === 'boss' ? growBoss : growCapital, capital = grow(this.plan.salt, 'nave', `bay ${bay}`, site.address);
+    if (site.kind === 'capital') { capital.core = site.core; capital.slab.r = site.slab || 0.3; capital.slab.sides = 0; }
+    const uniform = this.device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    return { site, bay, at: [site.at[0], site.at[1] + bay * this.plan.bay, site.at[2]], capital, level: -1, uniform };
+  }
+  private make(enc: GPUCommandEncoder, c: Carving, level: number) {
+    const old = c.made, made = (c.made = this.baker.make(enc, c.capital, ...LEVELS[level])), { shade } = made;
+    c.level = level;
+    const cos = Math.cos(c.site.yaw), sin = Math.sin(c.site.yaw), f = c.site.kind === 'boss' ? -1 : 1; // a boss is turned over
+    this.device.queue.writeBuffer(c.uniform, 0, Float32Array.from([cos, -sin * f, 0, c.at[0], sin, cos * f, 0, c.at[1], 0, 0, f, c.at[2], ...shade.lo, (c.at[0] * 7.3 + c.at[1] * 3.1) % 50 + 60, ...shade.size, c.site.scale]));
+    c.bind = this.device.createBindGroup({ layout: this.layout, entries: [{ binding: 0, resource: { buffer: c.uniform } }, { binding: 1, resource: shade.texture.createView() }] });
+    return () => { made.tidy(); if (old) free(old); };
+  }
+  version = 0;
+  destroy() { for (const c of this.made.values()) { if (c.made) free(c.made); c.uniform.destroy(); } this.made.clear(); }
+}
+const free = (m: Made) => { m.vertices.destroy(); m.index.destroy(); m.draw.destroy(); m.shade.texture.destroy(); };

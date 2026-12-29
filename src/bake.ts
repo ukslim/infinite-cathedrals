@@ -1,0 +1,145 @@
+/** Runs the cutting on the GPU: a capital goes in, a mesh and a shade volume come out. */
+import { packBlades, type Capital } from './capital';
+import fieldCode from './shaders/field.wgsl?raw';
+import bakeCode from './shaders/bake.wgsl?raw';
+
+export interface Cut { vertices: GPUBuffer; index: GPUBuffer; indexCount: number; vertexCount: number; voxel: number; ms: number; longest: number }
+export interface Shade { texture: GPUTexture; lo: [number, number, number]; size: [number, number, number] }
+
+/** `tidy` frees what the cutting needed; call it once the commands have been submitted. */
+export interface Made { vertices: GPUBuffer; index: GPUBuffer; draw: GPUBuffer; shade: Shade; tidy: () => void }
+
+const REACH = 0.34, STRIDE = 96;
+/** Grid sizes across the capital, from far away to close. */
+export const LEVELS = [64, 128, 256, 384] as const;
+const MAX_VERTS = 900_000, MAX_INDEX = 5_400_000;
+const up8 = (n: number) => Math.ceil(n / 8) * 8;
+
+/** Room for the leaves above the block they are cut from. */
+const above = (c: Capital) => (c.boss ? 0.25 : 0.045);
+export class Baker {
+  private layout: GPUBindGroupLayout;
+  private shadeLayout: GPUBindGroupLayout;
+  private pipes: Record<'classify' | 'measure' | 'vertices' | 'faces' | 'measureShade', GPUComputePipeline>;
+  private work: Record<'lists' | 'dist' | 'cells' | 'verts' | 'index' | 'counts', GPUBuffer>;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private constructor(private device: GPUDevice, layouts: [GPUBindGroupLayout, GPUBindGroupLayout], pipes: Baker['pipes']) {
+    [this.layout, this.shadeLayout] = layouts;
+    this.pipes = pipes;
+    const top = LEVELS[LEVELS.length - 1], points = top * top * up8(top * 0.6), S = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+    const make = (size: number, label: string) => device.createBuffer({ size, usage: S, label });
+    this.work = { lists: make((points / 512) * STRIDE * 4, 'lists'), dist: make(points * 4, 'dist'), cells: make(points * 4, 'cells'), verts: make(MAX_VERTS * 16, 'verts'), index: make(MAX_INDEX * 4, 'index'), counts: make(16, 'counts') };
+  }
+
+  static async create(device: GPUDevice): Promise<Baker> {
+    const module = device.createShaderModule({ code: fieldCode + bakeCode, label: 'bake' }), C = GPUShaderStage.COMPUTE;
+    const layout = device.createBindGroupLayout({ entries: [
+      { binding: 0, visibility: C, buffer: { type: 'uniform' } }, { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
+      ...[2, 3, 4, 5, 6, 7].map((binding): GPUBindGroupLayoutEntry => ({ binding, visibility: C, buffer: { type: 'storage' } })),
+    ] });
+    const shadeLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, storageTexture: { access: 'write-only', format: 'rgba16float', viewDimension: '3d' } }] });
+    const one = (entryPoint: string, extra: GPUBindGroupLayout[] = []) => device.createComputePipelineAsync({ label: entryPoint, layout: device.createPipelineLayout({ bindGroupLayouts: [layout, ...extra] }), compute: { module, entryPoint } });
+    const [classify, measure, vertices, faces, measureShade] = await Promise.all([one('classify'), one('measure'), one('vertices'), one('faces'), one('measureShade', [shadeLayout])]);
+    return new Baker(device, [layout, shadeLayout], { classify, measure, vertices, faces, measureShade });
+  }
+
+  private group(c: Capital, dims: number[], voxel: number, lo: number[], whole: boolean, maxVerts = MAX_VERTS, maxIndex = MAX_INDEX) {
+    const { device, work } = this, blades = packBlades(c.blades), raw = new ArrayBuffer(96), u = new Uint32Array(raw), f = new Float32Array(raw);
+    if (c.blades.length > 256) throw new Error(`${c.blades.length} blades: classify() has room for 256`);
+    u.set(dims, 0); f[3] = voxel; f.set(lo, 4); u[7] = c.blades.length;
+    f.set([c.bell.r, c.bell.flare, c.bell.h, c.bell.power], 8);
+    f.set([c.bell.h, c.slab.r, c.slab.h, c.slab.sides], 12);
+    u.set([whole ? 1 : 0, maxVerts, maxIndex, c.boss ? 1 : 0], 16);
+    f.set([...(c.core ?? [0, 0, 0]), 0], 20);
+    const params = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), store = device.createBuffer({ size: blades.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(params, 0, raw);
+    device.queue.writeBuffer(store, 0, blades);
+    const bind = device.createBindGroup({ layout: this.layout, entries: [params, store, work.lists, work.dist, work.cells, work.verts, work.index, work.counts].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    return { bind, free: () => { params.destroy(); store.destroy(); } };
+  }
+
+  /**
+   * Cut a carving and its shade volume as part of a frame, without waiting to learn how large the mesh is. The buffers have room for
+   * any carving at this grid (a surface grows with the square of it), and the GPU writes the size of the draw into `draw`.
+   */
+  make(enc: GPUCommandEncoder, c: Capital, across: number, shadeAcross: number): Made {
+    const { device, work, pipes } = this, voxel = (2 * REACH) / (across - 1), verts = Math.min(MAX_VERTS, Math.ceil(6 * across * across)), index = Math.min(MAX_INDEX, Math.ceil(36 * across * across)), sixth = Math.floor(index / 6) * 6;
+    const dims = [across, across, Math.min(up8(across * 0.6), up8((c.bell.h + above(c)) / voxel))], cut = this.group(c, dims, voxel, [-REACH, -REACH, -0.02], false, verts, sixth);
+    const run = (names: (keyof Baker['pipes'])[], bind: GPUBindGroup, d: number[], extra?: GPUBindGroup) => {
+      enc.clearBuffer(work.counts);
+      const pass = enc.beginComputePass(), b = d.map((n) => n / 8);
+      pass.setBindGroup(0, bind); if (extra) pass.setBindGroup(1, extra);
+      for (const n of names) { pass.setPipeline(pipes[n]); if (n === 'classify') pass.dispatchWorkgroups(...(b.map((x) => Math.ceil(x / 4)) as [number, number, number])); else pass.dispatchWorkgroups(b[0], b[1], b[2] * 2); }
+      pass.end();
+    };
+    run(['classify', 'measure', 'vertices', 'faces'], cut.bind, dims);
+    const own = (size: number, usage: number) => device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST }), made = { vertices: own(verts * 16, GPUBufferUsage.VERTEX), index: own(sixth * 4, GPUBufferUsage.INDEX), draw: own(20, GPUBufferUsage.INDIRECT) };
+    enc.copyBufferToBuffer(work.verts, 0, made.vertices, 0, verts * 16); enc.copyBufferToBuffer(work.index, 0, made.index, 0, sixth * 4);
+    device.queue.writeBuffer(made.draw, 0, Uint32Array.from([0, 1, 0, 0, 0]));
+    enc.copyBufferToBuffer(work.counts, 4, made.draw, 0, 4);
+    const size = 0.76, sv = size / shadeAcross, sd = [shadeAcross, shadeAcross, up8((c.bell.h + 0.24) / sv)], half = size / 2, shade = this.group(c, sd, sv, [-half + sv / 2, -half + sv / 2, -0.1 + sv / 2], true);
+    const texture = device.createTexture({ size: sd, dimension: '3d', format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
+    run(['classify', 'measureShade'], shade.bind, sd, device.createBindGroup({ layout: this.shadeLayout, entries: [{ binding: 0, resource: texture.createView() }] }));
+    return { ...made, shade: { texture, lo: [-half, -half, -0.1], size: [size, size, sd[2] * sv] }, tidy: () => { cut.free(); shade.free(); } };
+  }
+
+  /** The work buffers are shared, so only one capital is cut at a time. */
+  private turn<T>(f: () => Promise<T>): Promise<T> {
+    const p = this.queue.then(f);
+    this.queue = p.catch(() => {});
+    return p;
+  }
+
+  cut(c: Capital, across: number): Promise<Cut> {
+    return this.turn(async () => {
+      const { device, work, pipes } = this, t0 = performance.now(), voxel = (2 * REACH) / (across - 1), lo = [-REACH, -REACH, -0.02];
+      const dims = [across, across, Math.min(up8(across * 0.6), up8((c.bell.h + above(c)) / voxel))], { bind, free } = this.group(c, dims, voxel, lo, false);
+      const enc = device.createCommandEncoder();
+      enc.clearBuffer(work.counts);
+      const pass = enc.beginComputePass(), b = dims.map((n) => n / 8);
+      pass.setBindGroup(0, bind);
+      pass.setPipeline(pipes.classify); pass.dispatchWorkgroups(...(b.map((n) => Math.ceil(n / 4)) as [number, number, number]));
+      for (const p of ['measure', 'vertices', 'faces'] as const) { pass.setPipeline(pipes[p]); pass.dispatchWorkgroups(b[0], b[1], b[2] * 2); }
+      pass.end();
+      const read = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      enc.copyBufferToBuffer(work.counts, 0, read, 0, 16);
+      device.queue.submit([enc.finish()]);
+      await read.mapAsync(GPUMapMode.READ);
+      const [vertexCount, indexCount, longest] = new Uint32Array(read.getMappedRange().slice(0));
+      read.destroy(); free();
+      if (vertexCount > MAX_VERTS || indexCount > MAX_INDEX) throw new Error(`Mesh too large: ${vertexCount} vertices, ${indexCount} indices`);
+      const vertices = device.createBuffer({ size: Math.max(16, vertexCount * 16), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+      const index = device.createBuffer({ size: Math.max(16, indexCount * 4), usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+      const copy = device.createCommandEncoder();
+      if (vertexCount) { copy.copyBufferToBuffer(work.verts, 0, vertices, 0, vertexCount * 16); copy.copyBufferToBuffer(work.index, 0, index, 0, indexCount * 4); }
+      device.queue.submit([copy.finish()]);
+      return { vertices, index, vertexCount, indexCount, voxel, longest, ms: performance.now() - t0 };
+    });
+  }
+
+  /** Distances all round the capital, with its shaft and slab, for tracing shadow and ambient light. */
+  shade(c: Capital, across: number): Promise<Shade & { ms: number; longest: number }> {
+    return this.turn(async () => {
+      const { device, pipes, work } = this, t0 = performance.now(), size = 0.76, voxel = size / across, dims = [across, across, up8((c.bell.h + 0.24) / voxel)];
+      const lo: [number, number, number] = [-size / 2 + voxel / 2, -size / 2 + voxel / 2, -0.1 + voxel / 2], { bind, free } = this.group(c, dims, voxel, lo, true);
+      const texture = device.createTexture({ size: dims, dimension: '3d', format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
+      const enc = device.createCommandEncoder();
+      enc.clearBuffer(work.counts);
+      const pass = enc.beginComputePass(), b = dims.map((n) => n / 8);
+      pass.setBindGroup(0, bind);
+      pass.setPipeline(pipes.classify); pass.dispatchWorkgroups(...(b.map((n) => Math.ceil(n / 4)) as [number, number, number]));
+      pass.setPipeline(pipes.measureShade);
+      pass.setBindGroup(1, device.createBindGroup({ layout: this.shadeLayout, entries: [{ binding: 0, resource: texture.createView() }] }));
+      pass.dispatchWorkgroups(b[0], b[1], b[2] * 2);
+      pass.end();
+      const read = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      enc.copyBufferToBuffer(work.counts, 0, read, 0, 16);
+      device.queue.submit([enc.finish()]);
+      await read.mapAsync(GPUMapMode.READ);
+      const longest = new Uint32Array(read.getMappedRange())[2];
+      read.destroy(); free();
+      return { texture, lo: [-size / 2, -size / 2, -0.1], size: [size, size, dims[2] * voxel], ms: performance.now() - t0, longest };
+    });
+  }
+}
