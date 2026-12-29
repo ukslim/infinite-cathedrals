@@ -1,0 +1,66 @@
+{
+  "water-table": {
+    "answer": "Love it",
+    "note": "Yes it's great. We will eventually want to guarantee that a cathedral has a font, be it modern or ancient.",
+    "seen": "?x=-0.50&y=-9.50&yaw=5.8&pitch=-8.7&zoom=1.00&hour=10.40#york",
+    "at": "2026-12-29T16:25:15.450Z"
+  },
+  "metal-birds": {
+    "answer": "Like it",
+    "seen": "?x=-1.30&y=25.31&yaw=8.6&pitch=55.3&zoom=1.15&hour=10.40#salt%203",
+    "at": "2026-12-29T16:25:23.943Z"
+  },
+  "weather-window": {
+    "answer": "Love it",
+    "note": "I love it, but it needn't be in every building (by the time we're finished) - that will depend on the history,",
+    "seen": "?x=7.00&y=3.71&yaw=78.9&pitch=30.3&zoom=1.05&hour=10.40#wells",
+    "at": "2026-12-29T16:26:01.358Z"
+  },
+  "shimmer": {
+    "answer": "It's gone",
+    "seen": "?x=8.50&y=-12.00&yaw=2.9&pitch=6.9&zoom=1.82&hour=10.40#wells",
+    "at": "2026-12-29T16:26:12.542Z"
+  },
+  "tombs": {
+    "answer": "Could be better",
+    "note": "This one looks very new. The clean lines shout CG. The shields are misshapen.",
+    "seen": "?x=2.60&y=-2.00&yaw=50.0&pitch=-18.6&zoom=1.60&hour=10.40#salt%207",
+    "at": "2026-12-29T16:27:04.104Z"
+  },
+  "ledgers": {
+    "answer": "Could be better",
+    "note": "Mostly good but need some wear",
+    "seen": "?x=0.54&y=-1.50&yaw=-3.4&pitch=-44.1&zoom=1.25&hour=10.40#wells",
+    "at": "2026-12-29T16:27:23.182Z"
+  },
+  "tablets": {
+    "note": "Mostly good but needs some wear",
+    "seen": "?x=9.85&y=0.96&yaw=83.9&pitch=-7.4&zoom=1.15&hour=10.40#wells",
+    "at": "2026-12-29T16:27:43.691Z"
+  },
+  "hatchments": {
+    "answer": "Could be better",
+    "note": "Mostly good, but the lettering is straight while the banner behind it is curved.",
+    "seen": "?x=-2.60&y=-11.06&yaw=60.5&pitch=36.9&zoom=3.20&hour=10.40#wells",
+    "at": "2026-12-29T16:28:13.761Z"
+  },
+  "candles": {
+    "answer": "Like it",
+    "note": "I like the stands. The candle flames could move a bit.",
+    "seen": "?x=1.65&y=-0.31&yaw=60.7&pitch=-5.3&zoom=1.50&hour=10.40#wells",
+    "at": "2026-12-29T16:28:50.699Z"
+  },
+  "history": {
+    "answer": "Yes, before the screen",
+    "seen": "?x=-1.40&y=22.07&yaw=9.3&pitch=26.9&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T16:29:09.725Z"
+  },
+  "next": {
+    "answer": [
+      9
+    ],
+    "note": "Simulated history, which might mean more arch forms, columns etc.",
+    "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T16:30:11.265Z"
+  }
+}

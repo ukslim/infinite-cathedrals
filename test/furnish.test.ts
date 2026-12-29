@@ -43,7 +43,7 @@ describe('furnishing', () => {
     }
   });
   it('always has one new window, one new work and a tomb, and somewhere to see each from', () => {
-    for (const { s, f } of all) { expect(f.bays.flatMap((b) => b.windows).filter((w) => w === 6).length, s).toBe(1); for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'sculpture', 'new window']) expect(f.spots[name], `${s} ${name}`).toBeDefined(); }
+    for (const { s, f } of all) { expect(f.bays.flatMap((b) => b.windows).filter((w) => w === 6).length, s).toBe(1); for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window']) expect(f.spots[name], `${s} ${name}`).toBeDefined(); }
   });
   it('depends only on the salt', () => { const a = furnish(planOf('a')), b = furnish(planOf('a')); expect(a.letterings).toEqual(b.letterings); expect(new Uint8Array(a.mesh.pack().vertices)).toEqual(new Uint8Array(b.mesh.pack().vertices)); });
 });

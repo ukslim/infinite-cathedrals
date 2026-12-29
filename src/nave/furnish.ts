@@ -84,6 +84,7 @@ export function furnish(p: Plan): Furniture {
     if (!(bay === -2 && side === 1) && !r.chance(0.22)) continue;
     const man = r.int(0, 3), wife = (man + r.int(1, 3)) % 4, layer = boards.push({ kind: 'hatchment', man: families[man], wife: families[wife], died: r.chance(0.6) ? 'husband' : 'wife', seed: r.int(0, 1e6) }) - 1, w = new Wall(b, side, p.wall.nave, (bay + 0.5) * p.bay, 0, 7.75);
     hatchment(w, 0.66, layer);
+    if (bay === -2 && side === 1) spots.hatchment = { from: [-2.6, (bay - 0.35) * p.bay], at: [p.wall.nave, (bay + 0.5) * p.bay, 7.75], zoom: 3.2 };
   }
 
   // The transepts: made as if beside a bay of the nave, then turned into place.

@@ -1,6 +1,7 @@
 /**
- * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|tomb|ledger|tablet|candles|sculpture|new window, ?hour=8..16,
+ * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|tomb|ledger|tablet|candles|hatchment|sculpture|new window, ?hour=8..16,
  * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
+ * ?quiet starts with the panel hidden. `/review` shows this page in a frame, and moves the visitor with `visit`.
  */
 import type { V3 } from './capital';
 import { Baker } from './bake';
@@ -8,7 +9,8 @@ import { Nave, type Look, type Sun } from './nave/renderer';
 import { keepIn, piers } from './nave/walk';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const q = new URLSearchParams(location.search), num = (k: string, or: number) => (q.has(k) ? Number(q.get(k)) : or), RAD = Math.PI / 180;
+let q = new URLSearchParams(location.search);
+const num = (k: string, or: number) => (q.has(k) ? Number(q.get(k)) : or), RAD = Math.PI / 180;
 let failures = 0;
 const fail = (e: unknown) => { const text = (e as Error)?.message ?? String(e); if (failures++ < 5) console.error(text, (e as Error)?.stack ?? ''); $('error').textContent = text; $('wait').style.display = 'none'; };
 const random = () => Math.random().toString(36).slice(2, 8), fromHash = () => decodeURIComponent(location.hash.slice(1));
@@ -46,18 +48,22 @@ async function start() {
     window: () => stand(6.9, -1.1, [nave.plan.aisle.glass, 0, 4.7], 1.05),
     floor: () => stand(-2.6, -1.2 * nave.plan.bay, [1.5, 3, 0.2]),
   };
-  for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'sculpture', 'new window']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
+  for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
   for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; $('views').append(b); }
 
+  /** Stand where the address says. */
+  const arrive = () => {
+    (views[q.get('view') ?? 'nave'] ?? views.nave)();
+    if (q.has('x') || q.has('y') || q.has('z')) look.eye = [num('x', look.eye[0]), num('y', look.eye[1]), num('z', EYE)];
+    look.yaw = q.has('yaw') ? num('yaw', 0) * RAD : look.yaw; look.pitch = q.has('pitch') ? num('pitch', 0) * RAD : look.pitch; zoomTo = num('zoom', zoomTo); look.fov = 2 * Math.atan(Math.tan(WIDE / 2) / zoomTo);
+  };
   async function build() {
     building = true;
     document.body.classList.remove('ready');
     await new Promise((r) => setTimeout(r, 30)); // let the message show
     const t = performance.now(), next = new Nave(d, layouts, pipes, baker, salt), old = nave as Nave | undefined;
     nave = next; round = piers(nave.plan); nave.showAll = q.has('nocull'); nave.share = q.has('share') || still ? num('share', 1) : SHARES[step];
-    (views[q.get('view') ?? 'nave'] ?? views.nave)();
-    if (q.has('x') || q.has('y') || q.has('z')) look.eye = [num('x', look.eye[0]), num('y', look.eye[1]), num('z', EYE)];
-    look.yaw = q.has('yaw') ? num('yaw', 0) * RAD : look.yaw; look.pitch = q.has('pitch') ? num('pitch', 0) * RAD : look.pitch; zoomTo = num('zoom', zoomTo); look.fov = 2 * Math.atan(Math.tan(WIDE / 2) / zoomTo);
+    arrive();
     await nave.settle(look, sunAt(hour), canvas.width, canvas.height);
     old?.destroy();
     building = false;
@@ -65,8 +71,14 @@ async function start() {
     (window as unknown as { made: unknown }).made = { ms: Math.round(performance.now() - t), ...Object.fromEntries(Object.entries(nave.ms).map(([k, v]) => [k, Math.round(v)])), triangles: nave.bay.stone.index.length / 3 };
     (window as unknown as { nave: Nave }).nave = nave; // for the tools
     document.body.classList.add('ready');
+    if (wanted) { const s = wanted; wanted = ''; if (s !== salt) setSalt(s); else arrive(); } // asked for while busy
   }
-  const setSalt = (s: string) => { if (building) return; salt = s; history.replaceState(null, '', `${location.search}#${encodeURIComponent(s)}`); build().catch(fail); };
+  let wanted = '';
+  const setSalt = (s: string) => { if (building) { wanted = s; return; } salt = s; history.replaceState(null, '', `${location.search}#${encodeURIComponent(s)}`); build().catch(fail); };
+  /** For `/review`: go somewhere, given what would follow the ? in the address; and say where the visitor is now, in the same form. */
+  const visit = (query: string, s: string) => { q = new URLSearchParams(query); hour = num('hour', 10.4); slider.value = String(hour); zoomTo = 1; if (building || s !== salt) setSalt(s); else arrive(); };
+  const where = () => { const deg = (a: number) => (a / RAD).toFixed(1); return `?x=${look.eye[0].toFixed(2)}&y=${look.eye[1].toFixed(2)}&yaw=${deg(look.yaw)}&pitch=${deg(look.pitch)}&zoom=${zoomTo.toFixed(2)}&hour=${hour.toFixed(2)}#${encodeURIComponent(salt)}`; };
+  Object.assign(window, { visit, where });
   addEventListener('hashchange', () => { const s = fromHash(); if (s && s !== salt) setSalt(s); });
   $('new').onclick = () => setSalt(random());
   const slider = $<HTMLInputElement>('hour');
@@ -133,7 +145,7 @@ async function start() {
     if (nave.settled) document.body.classList.add('settled');
     if (Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) $('stats').textContent = `${Math.floor(hour)}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}, ${zoom.toFixed(1)}×, ${rest ? 'resting' : `${slow.toFixed(0)} ms a frame, ${Math.round(nave.share ** 2 * 100)}% of pixels fresh`}${nave.carvings.waiting ? `, ${nave.carvings.waiting} carvings to cut` : ''}`;
   };
-  if (still) document.body.classList.add('quiet');
+  if (still || q.has('quiet')) document.body.classList.add('quiet');
   history.replaceState(null, '', `${location.search}#${encodeURIComponent(salt)}`);
   await build();
   requestAnimationFrame(frame);

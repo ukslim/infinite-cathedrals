@@ -11,6 +11,7 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 ## Commands
 
 - `npm run dev`: the nave at `/`, the carving test page at `/capital.html`. `#salt` picks the building or carving. Query options are listed at the top of `src/main.ts` and `src/capital-page.ts`.
+- `/review` on the dev server asks the user what they think of things, showing each one live. See "Asking the user".
 - `npm test`: CPU checks only. One test: `npx vitest run -t "turned parts"`.
 - `npm run build`: type-check, then build both pages.
 - `npm run shots -- <outDir> "name=view=boss&hour=14#wells@1000x700"`: screenshots in headless Chrome; add `page=capital` for the carving page. Shader errors show up here and nowhere else, so run it after any change to WGSL. "Still settling" only means the picture may be a little grainy.
@@ -60,9 +61,15 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - WGSL's `select()` evaluates both sides. Using it to skip work once ran a loop four billion times and hung the GPU.
 - Keep to WebGPU's default limits where possible (256 invocations per workgroup, 8 storage buffers per stage).
 
-## Waiting for the user's verdict
+## What to do next
 
-- Shimmer when zooming through a dusty light shaft, which they found distracting: fixed by remembering the dust from frame to frame, but they have not seen it yet.
+`TODO.md` lists what could be built, the agreed order, and what is waiting for the user's opinion. Keep it current: move finished items to Done with their commit, add new ideas and parked problems with the next free number, and record what the user says about anything on it. Work on what the user has chosen, not on what is merely listed.
+
+## Asking the user
+
+- Questions are in `review/questions.json`; add one for each new thing that needs the user's eye. `view` is what follows the `?` in the nave's address, and `salts` are buildings that contain the thing. Without `options` the answers are "Love it" to "Take it out". `"kind": "order"` offers the items in `TODO.md`.
+- Answers are in `review/answers.json`, written by the page through `tools/review.ts`. Never edit it by hand. Read it at the start of work. `seen` is where the user stood: put it after the page's address, or its query in `npm run shots`, to see what they saw.
+- Once an answer has been acted on, record it in `TODO.md`. To ask again about something that has changed, give the question a new id.
 
 ## Requirements from the user
 
