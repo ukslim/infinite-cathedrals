@@ -24,13 +24,18 @@ export function heightAt({ a, r, spring }: Arch, y: number, out = 0): number {
   return spring + Math.sqrt(Math.max(0, R * R - q * q));
 }
 
+/** A stretch of an index. */
+export interface Piece { first: number; count: number }
+export interface Blocks { index: Uint32Array<ArrayBuffer>; /** The whole mesh, at each level. */ levels: Piece[]; blocks: { box: [V3, V3]; levels: Piece[] }[] }
 export class Builder {
   verts: Vert[] = []; mats: Material[] = []; index: number[] = [];
-  /** Every surface is a grid of points. Remembering them lets `coarse` leave rows and columns out. */
+  /** Nearly every surface is a grid of points. Remembering them lets `coarse` leave rows and columns out. */
   private grids: { at: number; ni: number; nj: number }[] = [];
+  /** Triangles that belong to no grid, which `coarse` keeps as they are. */ private loose: number[] = [];
 
   add(v: Vert, m: Material) { this.mats.push(m); return this.verts.push(v) - 1; }
-  tri(a: number, b: number, c: number, index = this.index) {
+  tri(a: number, b: number, c: number) { const at = this.index.length; this.face(a, b, c, this.index); this.loose.push(...this.index.slice(at)); }
+  private face(a: number, b: number, c: number, index: number[]) {
     const [A, B, C] = [this.verts[a], this.verts[b], this.verts[c]], n = cross(sub(B.p, A.p), sub(C.p, A.p));
     if (Math.hypot(...n) < 1e-10) return;
     if (n[0] * (A.n[0] + B.n[0] + C.n[0]) + n[1] * (A.n[1] + B.n[1] + C.n[1]) + n[2] * (A.n[2] + B.n[2] + C.n[2]) >= 0) index.push(a, b, c); else index.push(a, c, b);
@@ -44,26 +49,49 @@ export class Builder {
   private knit({ at, nj }: { at: number; nj: number }, rows: number[], cols: number[], index: number[]) {
     for (let r = 1; r < rows.length; r++) for (let c = 1; c < cols.length; c++) {
       const a = at + rows[r - 1] * nj, b = at + rows[r] * nj, j = cols[c - 1], k = cols[c];
-      this.tri(a + j, a + k, b + k, index); this.tri(a + j, b + k, b + j, index);
+      this.face(a + j, a + k, b + k, index); this.face(a + j, b + k, b + j, index);
     }
   }
   /** The same surface with fewer triangles: an index into the same points, never further than about `error` metres from the full one. */
   coarse(error: number): number[] {
-    const index: number[] = [];
-    for (const g of this.grids) {
-      const { at, ni, nj } = g, thin = (n: number, lines: number, point: (i: number, line: number) => V3) => {
-        const keep = new Set([0, n - 1]), tries = [...new Set([0, lines >> 2, lines >> 1, (lines * 3) >> 2, lines - 1])];
-        const split = (a: number, b: number) => {
-          let far = error, mid = -1;
-          for (const l of tries) { const A = point(a, l), d = sub(point(b, l), A), len = dot(d, d); for (let i = a + 1; i < b; i++) { const q = sub(point(i, l), A), t = len < 1e-12 ? 0 : Math.min(1, Math.max(0, dot(q, d) / len)), e = Math.hypot(q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t); if (e > far) { far = e; mid = i; } } }
-          if (mid > 0) { keep.add(mid); split(a, mid); split(mid, b); }
-        };
-        split(0, n - 1);
-        return [...keep].sort((a, b) => a - b);
-      };
-      this.knit(g, thin(ni, nj, (i, j) => this.verts[at + i * nj + j].p), thin(nj, ni, (j, i) => this.verts[at + i * nj + j].p), index);
-    }
+    const index = [...this.loose];
+    for (const g of this.grids) this.thinned(g, error, index);
     return index;
+  }
+  private thinned(g: { at: number; ni: number; nj: number }, error: number, index: number[]) {
+    const { at, ni, nj } = g, thin = (n: number, lines: number, point: (i: number, line: number) => V3) => {
+      if (!error) return Array.from({ length: n }, (_, i) => i);
+      const keep = new Set([0, n - 1]), tries = [...new Set([0, lines >> 2, lines >> 1, (lines * 3) >> 2, lines - 1])];
+      const split = (a: number, b: number) => {
+        let far = error, mid = -1;
+        for (const l of tries) { const A = point(a, l), d = sub(point(b, l), A), len = dot(d, d); for (let i = a + 1; i < b; i++) { const q = sub(point(i, l), A), t = len < 1e-12 ? 0 : Math.min(1, Math.max(0, dot(q, d) / len)), e = Math.hypot(q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t); if (e > far) { far = e; mid = i; } } }
+        if (mid > 0) { keep.add(mid); split(a, mid); split(mid, b); }
+      };
+      split(0, n - 1);
+      return [...keep].sort((a, b) => a - b);
+    };
+    this.knit(g, thin(ni, nj, (i, j) => this.verts[at + i * nj + j].p), thin(nj, ni, (j, i) => this.verts[at + i * nj + j].p), index);
+  }
+  /**
+   * The triangles sorted into blocks about `size` metres across, so that each can be as plain as its own distance allows. `index` holds the whole
+   * mesh once for each of `errors`, block by block. A surface is never divided between blocks, or cracks would open across it.
+   */
+  blocks(errors: number[], size = 6): Blocks {
+    const sorted = new Map<string, { box: [V3, V3]; grids: { at: number; ni: number; nj: number }[]; loose: number[] }>(), put = (points: V3[]) => {
+      const lo = [0, 1, 2].map((k) => points.reduce((m, p) => Math.min(m, p[k]), Infinity)) as V3, hi = [0, 1, 2].map((k) => points.reduce((m, p) => Math.max(m, p[k]), -Infinity)) as V3;
+      const key = lo.map((x, k) => Math.floor((x + hi[k]) / 2 / size + (k < 2 ? 0.5 : 0)) + 50).reverse().join(); let block = sorted.get(key);
+      if (!block) sorted.set(key, (block = { box: [lo, hi], grids: [], loose: [] }));
+      block.box = [block.box[0].map((x, k) => Math.min(x, lo[k])) as V3, block.box[1].map((x, k) => Math.max(x, hi[k])) as V3];
+      return block;
+    };
+    for (const g of this.grids) put(this.verts.slice(g.at, g.at + g.ni * g.nj).map((v) => v.p)).grids.push(g);
+    for (let i = 0; i < this.loose.length; i += 3) { const t = this.loose.slice(i, i + 3); put(t.map((v) => this.verts[v].p)).loose.push(...t); }
+    const index: number[] = [], list = [...sorted].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, b]) => b), blocks = list.map(({ box }) => ({ box, levels: [] as Piece[] })), levels = errors.map((error) => {
+      const start = index.length;
+      list.forEach((b, i) => { const first = index.length; for (const v of b.loose) index.push(v); for (const g of b.grids) this.thinned(g, error, index); blocks[i].levels.push({ first, count: index.length - first }); });
+      return { first: start, count: index.length - start };
+    });
+    return { index: Uint32Array.from(index), levels, blocks };
   }
   /** Sweep a profile: `place` puts a profile point at step i of `steps`. */
   sweep(profile: Profile, steps: number, m: Material, place: (i: number, q: ProfilePoint) => { p: V3; n: V3; u: number }) {
@@ -132,14 +160,14 @@ export class Builder {
   /** Add another builder's mesh, optionally reflected in x = 0. */
   append(o: Builder, mirror = false) {
     const at = this.verts.length;
-    this.grids.push(...o.grids.map((g) => ({ ...g, at: g.at + at })));
+    this.grids.push(...o.grids.map((g) => ({ ...g, at: g.at + at }))); for (let i = 0; i < o.loose.length; i += 3) this.loose.push(at + o.loose[i], at + o.loose[i + (mirror ? 2 : 1)], at + o.loose[i + (mirror ? 1 : 2)]);
     o.verts.forEach((v, i) => this.add(mirror ? { ...v, p: [-v.p[0], v.p[1], v.p[2]], n: [-v.n[0], v.n[1], v.n[2]] } : v, o.mats[i]));
     for (let i = 0; i < o.index.length; i += 3) this.index.push(at + o.index[i], at + o.index[i + (mirror ? 2 : 1)], at + o.index[i + (mirror ? 1 : 2)]);
   }
   /** Add another builder's mesh, moved, and turned about the upright axis by some quarter turns (x towards y). */
   place(o: Builder, quarters: number, [x, y]: [number, number] = [0, 0]) {
     const c = [1, 0, -1, 0][quarters & 3], s = [0, 1, 0, -1][quarters & 3], at = this.verts.length;
-    this.grids.push(...o.grids.map((g) => ({ ...g, at: g.at + at })));
+    this.grids.push(...o.grids.map((g) => ({ ...g, at: g.at + at }))); for (const i of o.loose) this.loose.push(at + i);
     o.verts.forEach((v, i) => this.add({ ...v, p: [c * v.p[0] - s * v.p[1] + x, s * v.p[0] + c * v.p[1] + y, v.p[2]], n: [c * v.n[0] - s * v.n[1], s * v.n[0] + c * v.n[1], v.n[2]] }, o.mats[i]));
     for (const i of o.index) this.index.push(at + i);
   }

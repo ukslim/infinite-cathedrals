@@ -25,16 +25,22 @@ export function bounds(e: Eye, points: V3[], edges: [number, number][]): Rect | 
 const BOX: [number, number][] = []; for (let i = 0; i < 8; i++) for (const b of [1, 2, 4]) if (!(i & b)) BOX.push([i, i | b]);
 const RING: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 0]];
 
+/** The part of the screen a level rectangle covers, with a little to spare; undefined if it is out of view. */
+export function onLevel(e: Eye, [x0, y0]: [number, number], [x1, y1]: [number, number], z: number): Rect | undefined {
+  const r = bounds(e, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], RING), m = 0.06;
+  return r && meet([r[0] - m, r[1] - m, r[2] + m, r[3] + m], SCREEN);
+}
+
 export class Sight {
   readonly rooms: Record<Room, Rect[]> = { nave: [], crossing: [], quire: [] };
   /** `mirror`: height of a level mirror in which the building is seen upside down. */
-  constructor(private e: Eye, p: Plan, private mirror?: number, /** Draw whatever is on the screen, hidden or not. */ all = false) {
+  constructor(private e: Eye, p: Plan, private mirror?: number, /** Draw whatever is on the screen, hidden or not. */ all = false, /** The part of the screen that matters. */ within: Rect = SCREEN) {
     const c = p.cross, q = e.at[1] - c.y, order: Room[] = ['nave', 'crossing', 'quire'], at = q < -VERGE ? 0 : q > VERGE ? 2 : 1;
-    if (all) { for (const r of order) this.rooms[r] = [SCREEN]; return; }
-    this.rooms[order[at]] = [SCREEN];
+    if (all) { for (const r of order) this.rooms[r] = [within]; return; }
+    this.rooms[order[at]] = [within];
     // Standing in an opening, or nearly, both sides of it count as here.
     const gate = Math.abs(Math.abs(q) - VERGE) < 0.6;
-    if (gate) for (const r of ['crossing', q < 0 ? 'nave' : 'quire'] as const) this.rooms[r] = [SCREEN];
+    if (gate) for (const r of ['crossing', q < 0 ? 'nave' : 'quire'] as const) this.rooms[r] = [within];
     // The openings at each side of the crossing: the main vessel, two aisles, and between them the start of the last arches of the arcade. Slightly generous.
     const high = p.vault.ridge + 0.4, low = p.aisle.ridge + 0.4, arch = heightAt(p.arcade, p.bay / 2 - (VERGE - c.half), 0) + 0.3, holes: [number, number, number][] = [[-p.wall.nave - 0.1, p.wall.nave + 0.1, high], [p.wall.aisle - 0.1, p.aisle.outer + 0.1, low], [-p.aisle.outer - 0.1, -p.wall.aisle + 0.1, low], [p.wall.nave - 0.1, p.wall.aisle + 0.1, arch], [-p.wall.aisle - 0.1, -p.wall.nave + 0.1, arch]];
     const pass = (from: number, to: number) => {
@@ -42,7 +48,7 @@ export class Sight {
       for (const [x0, x1, z] of holes) {
         // In a mirror, a line of sight may pass through the opening before it is reflected or after, so both the opening and its image count.
         const z0 = this.mirror === undefined ? 0 : 2 * this.mirror - z, r = bounds(e, [[x0, y, z0], [x1, y, z0], [x1, y, z], [x0, y, z]], RING);
-        if (r && !this.rooms[order[to]].includes(SCREEN)) for (const w of this.rooms[order[from]]) { const m = meet(w, r); if (m) this.rooms[order[to]].push(m); }
+        if (r && !this.rooms[order[to]].includes(within)) for (const w of this.rooms[order[from]]) { const m = meet(w, r); if (m) this.rooms[order[to]].push(m); }
       }
     };
     for (let i = at; i > 0; i--) pass(i, i - 1);

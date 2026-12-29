@@ -1,9 +1,12 @@
-// Times a frame of the nave from several places, then the cutting of capitals at each grid size (ten salts). Usage: npm run perf
+// Times a frame of the nave from several places, then the cutting of capitals at each grid size (ten salts). Usage: npm run perf [-- WxH@share ...]
+// Frames follow one another with three under way at a time, as the camera walks, since that is what decides the frame rate. Timing them one by
+// one misleads: the GPU slows its clock when it has little to do. Rows are places; columns are sizes, with the share of pixels shaded across and down.
 // Says how busy the GPU already was (macOS only), since another program using it makes every figure here too high.
 import { execSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
+const sizes = process.argv.length > 2 ? process.argv.slice(2) : ['1920x1080@0.5', '1920x1080@1', '3456x2160@0.5'];
 const busy = () => { try { return execSync('ioreg -r -d 1 -c IOAccelerator', { encoding: 'utf8' }).match(/"Device Utilization %"=(\d+)/)?.[1]; } catch { return undefined; } };
 const before = busy();
 const server = await createServer({ server: { port: 0, forwardConsole: false }, logLevel: 'error' });
@@ -15,24 +18,24 @@ page.on('pageerror', (e) => console.log(e.stack));
 page.on('console', (m) => { if (m.type() === 'error') { console.error(`The page failed, so no times: ${m.text().slice(0, 1500)}`); process.exit(1); } });
 await page.goto(`${server.resolvedUrls.local[0]}?still#wells`);
 await page.waitForSelector('body.ready');
-const frames = await page.evaluate(async () => {
+const frames = await page.evaluate(async (sizes) => {
   window.requestAnimationFrame = () => 0; // stop the page's own drawing
   await new Promise((r) => setTimeout(r, 400));
-  const nave = window.nave, d = nave.d, target = d.createTexture({ size: [1920, 1080], format: navigator.gpu.getPreferredCanvasFormat(), usage: GPUTextureUsage.RENDER_ATTACHMENT }), out = [];
-  const sun = { dir: [0.62, -0.28, 0.73], colour: [16, 13, 10], day: 1 };
-  for (const [name, look] of Object.entries({
-    'down the nave': { eye: [-0.9, -24, 1.65], yaw: 0.03, pitch: 0.1, fov: 1.01 }, 'floor': { eye: [-2.6, -7, 1.65], yaw: 0.4, pitch: -0.3, fov: 1.01 },
-    'vault, 13x': { eye: [0.6, -5.2, 1.65], yaw: -0.1, pitch: 1.28, fov: 0.085 }, 'aisle': { eye: [-8.4, -9, 1.65], yaw: 0.04, pitch: 0.07, fov: 1.01 },
-    'crossing': { eye: [-1.4, nave.plan.cross.y - 9.5, 1.65], yaw: 0.16, pitch: 0.46, fov: 1.01 }, 'transept': { eye: [-3, nave.plan.cross.y - 1.6, 1.65], yaw: 1.48, pitch: 0.22, fov: 1.01 },
-  })) {
-    for (let i = 0; i < 40; i++) { nave.draw(target, look, sun); await d.queue.onSubmittedWorkDone(); if (!nave.carvings.waiting) break; }
-    const ms = [];
-    for (let i = 0; i < 16; i++) { const t = performance.now(); nave.draw(target, { ...look, yaw: look.yaw + i * 1e-4 }, sun); await d.queue.onSubmittedWorkDone(); ms.push(performance.now() - t); }
-    ms.sort((a, b) => a - b);
-    out.push({ 'frame at 1920x1080': name, 'median ms': +ms[8].toFixed(1), 'best ms': +ms[0].toFixed(1), 'worst ms': +ms[15].toFixed(1), carvings: nave.carvings.all.length, 'still waiting': nave.carvings.waiting });
+  const nave = window.nave, d = nave.d, y = nave.plan.cross.y, sun = { dir: [0.614, 0.4, 0.68], colour: [16.6, 14, 10.6], day: 1 }, out = {}, at = (x, y, yaw, pitch, zoom = 1) => ({ eye: [x, y, 1.65], yaw, pitch, fov: 2 * Math.atan(0.554 / zoom) });
+  const views = { 'down the nave': (t) => at(-0.9, -24 + 1.7 * t, 0.03, 0.1), crossing: (t) => at(-1.4, y - 9.5 + 1.7 * t, 0.16, 0.46), transept: (t) => at(-3 + 1.7 * t, y - 1.6, 1.48, 0.22), aisle: (t) => at(8.5, -12 + 1.7 * t, 0.05, 0.1), 'boss, 13x': (t) => at(0.6 + 0.05 * t, -5.2, -0.1, 1.28, 13) };
+  for (const s of sizes) {
+    const [w, h, share] = s.split(/[x@]/).map(Number), target = d.createTexture({ size: [w, h], format: navigator.gpu.getPreferredCanvasFormat(), usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    for (const [name, look] of Object.entries(views)) { nave.share = share || 1;
+      for (let i = 0; i < 40; i++) { nave.draw(target, look(0), sun); await d.queue.onSubmittedWorkDone(); if (i > 4 && !nave.carvings.waiting) break; }
+      nave.rounds = { bay: 999, cross: 999 }; // bounced light is only gathered for a few seconds after the sun moves
+      const flying = []; let cpu = 0; const go = async (n) => { for (let i = 0; i < n; i++) { const t = performance.now(); nave.draw(target, look(i / 60), sun); cpu += performance.now() - t; flying.push(d.queue.onSubmittedWorkDone()); if (flying.length > 2) await flying.shift(); } await Promise.all(flying.splice(0)); };
+      await go(12); cpu = 0; const t = performance.now(); await go(36); out[name] ??= {}; out[name][s] = +((performance.now() - t) / 36).toFixed(1); out[name]['of that, CPU'] = +(cpu / 36).toFixed(1);
+    }
+    target.destroy();
   }
   return out;
-});
+}, sizes);
+console.log('Milliseconds a frame, walking:');
 console.table(frames);
 await page.goto(`${server.resolvedUrls.local[0]}capital.html?still#perf`);
 await page.waitForSelector('body.ready');

@@ -147,10 +147,11 @@ fn gloss(n: vec3f, v: vec3f, l: vec3f, rough: f32) -> f32 {
   return (0.04 + 0.96 * pow(1.0 - max(dot(h, v), 0.0), 5.0)) * a * a / (PI * k * k) * 0.25;
 }
 /** Bright pixels are held back before samples are averaged, or edges against windows would stay jagged. Undone in `post.wgsl`. */
+/** The last number tells `resolve` whether to trust the same spot in earlier frames: 0 for things that change as you walk past them. */
 fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return vec4f(e / (1.0 + max(e.r, max(e.g, e.b))), 1.0); }
 
 @fragment fn fs(in: Out) -> @location(0) vec4f {
-  let foot = fwidth(in.uv); // before any branch, as derivatives must be
+  let foot = fwidth(in.uv) * F.mirror.y; // before any branch, as derivatives must be
   if (F.extra.x > 0.5 && in.p.z < F.mirror.x + 0.004) { discard; }
   if (in.material == 13u) { return hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y))); }
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;
@@ -190,7 +191,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
       c = c * 0.5 + textureSampleLevel(pool, filtered, in.clip.xy / F.extra.zw + ripple, 0.0).rgb * f;
     }
   } else if (s.rough < 0.5 && !metal) { let r = reflect(-v, s.n); c += along(bounceAt(in.p + n0 * 0.25), r, 1.0) * min(f, 0.35) * in.open; }
-  return hold(c);
+  return vec4f(hold(c).rgb, select(1.0, 0.0, in.material == 3u || in.material == 14u));
 }
 
 // Glass: the sky behind it, coloured. Lead and paint are in the picture; the surface has a faint shine of its own.
@@ -200,7 +201,7 @@ fn behindGlass(d: vec3f, p: vec3f) -> vec3f {
   return outside(normalize(d + wave * 0.25)) * (0.62 + 0.3 * noise(p * 30.0)) * 0.75;
 }
 @fragment fn fsGlass(in: Out) -> @location(0) vec4f {
-  let foot = fwidth(in.uv) * vec2f(textureDimensions(glass)); let n = normalize(in.n);
+  let foot = fwidth(in.uv) * vec2f(textureDimensions(glass)) * F.mirror.y; let n = normalize(in.n);
   if (F.extra.x > 0.5 && in.p.z < F.mirror.x) { discard; }
   let c = textureSampleLevel(glass, filtered, in.uv, in.layer, log2(max(0.8 * sqrt(foot.x * foot.y), 1.0))).rgb;
   let l = c * behindGlass(normalize(in.p - F.eye), in.p);

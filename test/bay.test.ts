@@ -41,6 +41,14 @@ describe('bay', () => {
       expect(b.stone.mats.filter((m) => m === M.floor).length).toBeGreaterThan(0);
     }
   });
+  it('can be sorted into blocks that together are the whole of it, each inside its box', () => {
+    const { stone } = buildBay(planOf('wells')), sorted = stone.blocks([0, 0.008]), key = (list: ArrayLike<number>) => { const k: string[] = []; for (let i = 0; i < list.length; i += 3) k.push(`${list[i]},${list[i + 1]},${list[i + 2]}`); return k.sort().join(' '); };
+    sorted.levels.forEach((l, i) => {
+      expect(key(sorted.index.subarray(l.first, l.first + l.count)) === key(i ? stone.coarse(0.008) : stone.index)).toBe(true);
+      expect(sorted.blocks.reduce((n, b) => n + b.levels[i].count, 0)).toBe(l.count);
+      for (const { box: [lo, hi], levels } of sorted.blocks) for (let k = levels[i].first; k < levels[i].first + levels[i].count; k++) if (stone.verts[sorted.index[k]].p.some((x, a) => x < lo[a] - 1e-9 || x > hi[a] + 1e-9)) throw new Error('outside its box');
+    });
+  });
   it('depends only on the salt', () => {
     expect(buildBay(planOf('a')).stone.pack().index.length).toBe(buildBay(planOf('a')).stone.pack().index.length);
     expect(new Uint8Array(buildBay(planOf('a')).stone.pack().vertices)).toEqual(new Uint8Array(buildBay(planOf('a')).stone.pack().vertices));

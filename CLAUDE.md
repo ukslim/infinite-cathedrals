@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A walkable English medieval cathedral, generated procedurally and rendered in real time, with stained glass, tombs, paintings and carving at close to the density of a real one.
 
-**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. The user has not given a verdict on the last two.
+**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. On seeing the crossing the user said "It looks beautiful at rest", but not good enough while moving, which led to a round of work on speed. They want a choir and an ornate rood screen next.
 
 ## Commands
 
@@ -14,7 +14,8 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - `npm test`: CPU checks only. One test: `npx vitest run -t "turned parts"`.
 - `npm run build`: type-check, then build both pages.
 - `npm run shots -- <outDir> "name=view=boss&hour=14#wells@1000x700"`: screenshots in headless Chrome; add `page=capital` for the carving page. Shader errors show up here and nowhere else, so run it after any change to WGSL. "Still settling" only means the picture may be a little grainy.
-- `npm run perf`: times a frame of the nave from four places, and the cutting of capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
+- `npm run motion -- <outDir> walk=walk#wells@0.7`: films a set path (walk, turn, zoom, glass, crossing) and scores how far moving frames are from finished ones, and how much they shimmer. `ROOT=<copy of the repo>` films another version. Run it after changing anything about how frames are combined: single stills cannot show flicker.
+- `npm run perf`: times frames while walking, and the cutting of capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
 - `npm run hidden`: checks that leaving out hidden parts never changes the picture. Run it after touching `sight.ts` or `layout.ts`.
 - `npm run images`: downloads any reference pictures missing from `research/images`, which git ignores.
 
@@ -31,9 +32,14 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - Sunlight looks back along the sun to the glass picture (`sunThrough`), so floor pools, dust shafts and bounce all take their colour from the same windows (`glass.wgsl`).
 - `carvings.ts` cuts capitals and bosses when their size on screen calls for it.
 - `walk.ts` keeps the visitor off piers, walls and furnishings.
-- Most of a frame goes on shading pixels, not on geometry: about 50 of 62 ms looking down the nave at 1920×1080 on an M4 Pro. So hiding rooms saves little, and a question asked at every pixel costs a lot. Everything `farFromCrossing` is drawn by pipelines ending in `Far`, compiled with `CROSSING = false`, which drops the crossing's part of `light.wgsl`. Do the same for the next special room.
+- Walking at 1920×1080 on an M4 Pro takes 7 to 11 ms a frame with every pixel shaded, 2 of them CPU. Shading is most of it, so a question asked at every pixel costs a lot. Everything `farFromCrossing` is drawn by pipelines ending in `Far`, compiled with `CROSSING = false`, which drops the crossing's part of `light.wgsl`. Do the same for the next special room.
+- Triangles are cheap (each piece of stone is sorted into blocks by `Builder.blocks`, each as plain as its distance allows). Indirect draws are not: Chrome checks each in a job of its own, and 500 cost 7 ms. Use `Made.count` once it is known.
+- The GPU slows its clock when it has little to do, so times of single frames mislead. Keep three frames under way, as `tools/perf.mjs` does.
 - To compare speeds, time old and new in turns, each only when the GPU is quiet. The user often runs other GPU work, and a single pair of runs has misled before.
-- `renderer.ts` runs the passes. While nothing moves, frames are averaged; while moving on a slow GPU, `main.ts` lowers the resolution.
+- `renderer.ts` runs the passes. There is no multisampling. Each frame shades `share` of the pixels (across and down), shifted a little each time, and `resolve` in `post.wgsl` adds them to what earlier frames showed, found again by its distance. `settle` does the same for the dust. `fs` returns alpha 0 for floor and water, whose reflections change as you walk, so they are remembered for less long. Anything that moves by itself would need the same care.
+- On a screen over about 4 megapixels the picture is built smaller while moving (`MOVING`), and at full size once still. `pace` in `main.ts` raises `share` until frames come late, and drawing stops once `finished`.
+- Bounced light is gathered only for a few seconds after the sun moves (`rounds`).
+- `Film` in `post.wgsl` must match what `draw` writes to `filmSettings`.
 - `writeFrame` in `renderer.ts` and the `Frame` and `Things` structs in `light.wgsl` must match, field for field.
 
 ## How the furnishings work
@@ -54,9 +60,9 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - WGSL's `select()` evaluates both sides. Using it to skip work once ran a loop four billion times and hung the GPU.
 - Keep to WebGPU's default limits where possible (256 invocations per workgroup, 8 storage buffers per stage).
 
-## Parked
+## Waiting for the user's verdict
 
-- Shimmer when zooming through a dusty light shaft. The user finds it distracting but asked to leave it for later. Likely cause, not checked: the haze pass in `post.wgsl` takes 40 jittered steps at half size, and frames are only averaged while nothing moves.
+- Shimmer when zooming through a dusty light shaft, which they found distracting: fixed by remembering the dust from frame to frame, but they have not seen it yet.
 
 ## Requirements from the user
 

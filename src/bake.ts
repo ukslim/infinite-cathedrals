@@ -6,8 +6,12 @@ import bakeCode from './shaders/bake.wgsl?raw';
 export interface Cut { vertices: GPUBuffer; index: GPUBuffer; indexCount: number; vertexCount: number; voxel: number; ms: number; longest: number }
 export interface Shade { texture: GPUTexture; lo: [number, number, number]; size: [number, number, number] }
 
-/** `tidy` frees what the cutting needed; call it once the commands have been submitted. */
-export interface Made { vertices: GPUBuffer; index: GPUBuffer; draw: GPUBuffer; shade: Shade; tidy: () => void }
+/**
+ * `tidy` frees what the cutting needed; call it once the commands have been submitted. The length of the index is known on the GPU first, in `draw`,
+ * and a moment later here, in `count`. Use that as soon as it is there: the browser checks every indirect draw in a job of its own, which made
+ * 500 small carvings cost 7 ms a frame.
+ */
+export interface Made { vertices: GPUBuffer; index: GPUBuffer; draw: GPUBuffer; count?: number; shade: Shade; tidy: () => void }
 
 const REACH = 0.34, STRIDE = 96;
 /** Grid sizes across the capital, from far away to close. */
@@ -78,10 +82,12 @@ export class Baker {
     enc.copyBufferToBuffer(work.verts, 0, made.vertices, 0, verts * 16); enc.copyBufferToBuffer(work.index, 0, made.index, 0, sixth * 4);
     device.queue.writeBuffer(made.draw, 0, Uint32Array.from([0, 1, 0, 0, 0]));
     enc.copyBufferToBuffer(work.counts, 4, made.draw, 0, 4);
+    const count = device.createBuffer({ size: 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); enc.copyBufferToBuffer(work.counts, 4, count, 0, 4);
     const size = 0.76, sv = size / shadeAcross, sd = [shadeAcross, shadeAcross, up8((c.bell.h + 0.24) / sv)], half = size / 2, shade = this.group(c, sd, sv, [-half + sv / 2, -half + sv / 2, -0.1 + sv / 2], true);
     const texture = device.createTexture({ size: sd, dimension: '3d', format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
     run(['classify', 'measureShade'], shade.bind, sd, device.createBindGroup({ layout: this.shadeLayout, entries: [{ binding: 0, resource: texture.createView() }] }));
-    return { ...made, shade: { texture, lo: [-half, -half, -0.1], size: [size, size, sd[2] * sv] }, tidy: () => { cut.free(); shade.free(); } };
+    const done: Made = { ...made, shade: { texture, lo: [-half, -half, -0.1], size: [size, size, sd[2] * sv] }, tidy: () => { cut.free(); shade.free(); count.mapAsync(GPUMapMode.READ).then(() => { done.count = new Uint32Array(count.getMappedRange())[0]; count.destroy(); }).catch(() => {}); } };
+    return done;
   }
 
   /** The work buffers are shared, so only one capital is cut at a time. */

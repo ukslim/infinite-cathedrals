@@ -1,7 +1,7 @@
 /** Owns the GPU side of the nave: volumes of light, the shadow map, windows, and the passes that make a frame. */
 import type { V3 } from '../capital';
 import type { Baker } from '../bake';
-import { Builder, VERTEX_BYTES } from '../geometry/mesh';
+import { type Blocks, Builder, type Piece, VERTEX_BYTES } from '../geometry/mesh';
 import stoneCode from '../shaders/stone.wgsl?raw';
 import lightCode from '../shaders/light.wgsl?raw';
 import floodCode from '../shaders/flood.wgsl?raw';
@@ -17,7 +17,7 @@ import { furnish, type Furniture } from './furnish';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { cellOf, eastEnd, farFromCrossing, GLASS_LAYER, glazing, layout, PANES, PLACES, type MeshName, type Part, type Room } from './layout';
 import { planOf, type Plan } from './plan';
-import { apart, Sight, type Eye } from './sight';
+import { apart, onLevel, Sight, type Eye } from './sight';
 import { stream } from '../rng';
 import { bayField, crossField, voxelise, type Voxels } from './voxels';
 
@@ -33,22 +33,29 @@ const STORES: Store[] = ['bay', 'cross'];
 
 interface Loaded { vertices: GPUBuffer; index: GPUBuffer; count: number }
 /** A run of an index list that can be left out by itself: what it belongs to, and the box round it. */
-interface Run { first: number; count: number; rooms: Room[]; box: [V3, V3] }
+interface Run { levels: { first: number; count: number }[]; rooms: Room[]; box: [V3, V3] }
 /** How far, in metres, each coarser version of a bay may stray from the full one. */
-const ERRORS = [0, 0.0025, 0.008, 0.025];
+const ERRORS = [0, 0.0025, 0.008, 0.025, 0.06], FINE = [0, 0.0012, 0.004, 0.012, 0.035];
 
-type Pipes = 'first' | 'firstOnce' | 'wide' | 'stone' | 'once' | 'glass' | 'carved' | 'stoneR' | 'onceR' | 'glassR' | 'carvedR' | 'stoneFar' | 'onceFar' | 'carvedFar' | 'stoneRFar' | 'onceRFar' | 'carvedRFar' | 'shadow' | 'haze' | 'gatherUp' | 'half' | 'widen' | 'show' | 'paint' | 'shrink' | 'shrinkLetters';
+type Pipes = 'first' | 'firstOnce' | 'wide' | 'stone' | 'once' | 'glass' | 'carved' | 'stoneR' | 'onceR' | 'glassR' | 'carvedR' | 'stoneFar' | 'onceFar' | 'carvedFar' | 'stoneRFar' | 'onceRFar' | 'carvedRFar' | 'shadow' | 'haze' | 'resolve' | 'settle' | 'gatherUp' | 'half' | 'widen' | 'show' | 'paint' | 'shrink' | 'shrinkLetters';
+
+/** The picture at one size, two of each thing that is remembered from frame to frame, and the glow round bright things. */
+interface Film { size: [number, number]; seen: GPUTexture[]; far: GPUTexture[]; air: GPUTexture[]; whole: GPUTexture; bloom: GPUTexture[] }
+/** While the camera moves, the picture is built up at no more than this many pixels: on a large screen, handling them costs as much as shading. */
+const MOVING = 4.2e6;
 
 export class Nave {
   readonly plan: Plan;
   readonly bay: Bay;
   readonly furniture: Furniture;
   readonly parts: Part[];
+  /** How many pixels are shaded for each pixel of the moving picture, across and down. Earlier frames make up the rest. */ share = 1;
+  /** Milliseconds the GPU needed for a recent frame. */ took = 0; private timing = false;
   /** For tests: draw everything on the screen, even what is hidden, and all of it with the full shaders. */ showAll = false;
   /** What the last frame drew of the room itself. */ readonly drawn = { parts: 0, triangles: 0, furnishings: 0, carvings: 0 };
   carvings!: Carvings;
   /** Each piece of the building once, from full detail to plain, and its roofs. */
-  private stones = {} as Record<MeshName, Loaded[]>; private roofs: Partial<Record<MeshName, Loaded>> = {};
+  private stones = {} as Record<MeshName, Loaded & Omit<Blocks, 'index'>>; private roofs: Partial<Record<MeshName, Loaded>> = {};
   private things!: Loaded; private thingRuns: Run[] = []; private panes!: Loaded; private paneRuns: Run[] = [];
   private voxels: Record<Store, Voxels>;
   private volumes!: Record<Store, GPUTexture>;
@@ -57,20 +64,22 @@ export class Nave {
   private frames: GPUBuffer[] = []; /** By which half of each store of light holds the latest, then by frame. */ private groups: GPUBindGroup[][][] = [];
   private probeGroups!: Record<Store, GPUBindGroup[]>; private probeJobs!: Record<Store, GPUBuffer>; private filmSettings!: GPUBuffer;
   private adapted = false; private metered = 0;
-  private side: Record<Store, number> = { bay: 0, cross: 0 }; private phase = 0; private count = 0; private accumulated = 0;
-  private sizes = ''; private t: Record<string, GPUTexture> = {}; private post: Record<string, GPUBindGroup> = {}; private bloom: GPUTexture[] = [];
+  private rounds: Record<Store, number> = { bay: 0, cross: 0 }; private litFor = ''; /** Whether light is still finding its way round after the sun moved, so that older frames show it wrongly. */ private brightening = false;
+  private side: Record<Store, number> = { bay: 0, cross: 0 }; private phase = 0; /** Whose turn it is among the points of each store. */ private turns: Record<Store, number> = { bay: 0, cross: 0 }; private count = 0; private accumulated = 0;
+  private sizes = ''; private t: Record<string, GPUTexture> = {}; private post: Record<string, GPUBindGroup> = {};
+  /** For when the camera moves, and, on a large screen, another for when it does not. */ private films: Film[] = []; private lastFilm = 0; private inner: [number, number] = [1, 1];
   private exposure = 6; private metering = false;
-  private shadowFor = ''; private wideFor = ''; private wide: number[] = []; private wideParts: number[] = []; private lastLook = '';
+  private shadowFor = ''; private wideFor = ''; private wide: number[] = []; private wideParts: number[] = []; private lastLook = ''; private lastSun = ''; private lastVersion = -1; private last?: Float32Array<ArrayBuffer>;
   readonly ms: Record<string, number> = {};
 
   static layouts(d: GPUDevice) {
-    const F = GPUShaderStage.FRAGMENT, C = GPUShaderStage.COMPUTE, V = GPUShaderStage.VERTEX, tex = (binding: number, visibility: number, viewDimension: GPUTextureViewDimension = '2d', sampleType: GPUTextureSampleType = 'float', multisampled = false): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { viewDimension, sampleType, multisampled } });
+    const F = GPUShaderStage.FRAGMENT, C = GPUShaderStage.COMPUTE, V = GPUShaderStage.VERTEX, tex = (binding: number, visibility: number, viewDimension: GPUTextureViewDimension = '2d', sampleType: GPUTextureSampleType = 'float'): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { viewDimension, sampleType } });
     return {
       frame: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: F | C | V, buffer: {} }, ...[1, 2, 3, 4].map((b) => tex(b, F | C, '3d')), { binding: 5, visibility: F | C, sampler: {} }, tex(6, F | C, '2d', 'depth'), { binding: 7, visibility: F | C, sampler: { type: 'comparison' } }, tex(8, F | C, '2d-array'), { binding: 9, visibility: F | C, sampler: {} }, ...[10, 11, 12, 13].map((b) => tex(b, F | C, '3d')), tex(14, F | C, '2d', 'depth')] }),
       only: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: F | V, buffer: {} }] }),
       room: d.createBindGroupLayout({ entries: [tex(0, F), tex(1, F, '2d-array'), tex(2, F), tex(3, F, '2d-array')] }),
       carved: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: F | V, buffer: {} }, tex(1, F, '3d')] }),
-      post: d.createBindGroupLayout({ entries: [tex(0, F), tex(1, F, '2d', 'depth', true), tex(2, F), tex(3, F), { binding: 4, visibility: F, buffer: {} }] }),
+      post: d.createBindGroupLayout({ entries: [tex(0, F), tex(1, F, '2d', 'depth'), tex(2, F), tex(3, F), { binding: 4, visibility: F, buffer: {} }, tex(5, F, '2d', 'unfilterable-float')] }),
       flood: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: {} }, { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } }, { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } }, { binding: 3, visibility: C, buffer: { type: 'storage' } }, { binding: 4, visibility: C, storageTexture: { format: HDR, viewDimension: '3d' } }] }),
       probes: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: {} }, ...[1, 2, 3].map((binding): GPUBindGroupLayoutEntry => ({ binding, visibility: C, storageTexture: { format: HDR, viewDimension: '3d' } }))] }),
       paint: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, buffer: {} }] }),
@@ -82,12 +91,12 @@ export class Nave {
     const module = (label: string, ...code: string[]) => d.createShaderModule({ label, code: code.join('\n') }), light = module('nave', stoneCode, lightCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
     const lay = (...g: GPUBindGroupLayout[]) => d.createPipelineLayout({ bindGroupLayouts: g }), depth = (): GPUDepthStencilState => ({ format: DEPTH, depthCompare: 'greater-equal', depthWriteEnabled: true });
     // Depth alone, drawn first, so that the costly shading is done only once for each pixel.
-    const first = (entryPoint: string) => d.createRenderPipelineAsync({ label: `first ${entryPoint}`, layout: lay(l.frame), vertex: { module: light, entryPoint, buffers: [VERTEX] }, fragment: { module: light, entryPoint: 'fsNothing', targets: [{ format: HDR, writeMask: 0 }] }, primitive: { cullMode: 'back' }, depthStencil: depth(), multisample: { count: 4 } });
+    const first = (entryPoint: string) => d.createRenderPipelineAsync({ label: `first ${entryPoint}`, layout: lay(l.frame), vertex: { module: light, entryPoint, buffers: [VERTEX] }, fragment: { module: light, entryPoint: 'fsNothing', targets: [{ format: HDR, writeMask: 0 }] }, primitive: { cullMode: 'back' }, depthStencil: depth() });
     const solid = (m: GPUShaderModule, vs: string, fs: string, g: GPUBindGroupLayout, buffers: GPUVertexBufferLayout[], mirrored: boolean, crossing = true) => d.createRenderPipelineAsync({
       label: vs + fs, layout: lay(l.frame, g), vertex: { module: m, entryPoint: vs, buffers }, fragment: { module: m, entryPoint: fs, targets: [{ format: HDR }], constants: { CROSSING: crossing ? 1 : 0 } },
-      primitive: { cullMode: mirrored ? 'front' : 'back' }, depthStencil: depth(), multisample: { count: mirrored ? 1 : 4 },
+      primitive: { cullMode: mirrored ? 'front' : 'back' }, depthStencil: depth(),
     });
-    const flat = (m: GPUShaderModule, entryPoint: string, layout: GPUPipelineLayout, format: GPUTextureFormat) => d.createRenderPipelineAsync({ label: entryPoint, layout, vertex: { module: m, entryPoint: 'vs' }, fragment: { module: m, entryPoint, targets: [{ format }] } });
+    const flat = (m: GPUShaderModule, entryPoint: string, layout: GPUPipelineLayout, ...formats: GPUTextureFormat[]) => d.createRenderPipelineAsync({ label: entryPoint, layout, vertex: { module: m, entryPoint: 'vs' }, fragment: { module: m, entryPoint, targets: formats.map((format) => ({ format })) } });
     const small: GPUVertexBufferLayout = { arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'uint32' }] }, p = lay(l.frame, l.post);
     const jobs: Record<Pipes, Promise<GPURenderPipeline>> = {
       first: first('vs'), firstOnce: first('vsOnce'),
@@ -97,7 +106,7 @@ export class Nave {
       stoneRFar: solid(light, 'vs', 'fs', l.room, [VERTEX], true, false), onceRFar: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], true, false), carvedRFar: solid(carved, 'vs', 'fs', l.carved, [small], true, false),
       shadow: d.createRenderPipelineAsync({ label: 'shadow', layout: lay(l.only), vertex: { module: light, entryPoint: 'vsShadow', buffers: [VERTEX] }, depthStencil: depth() }),
       wide: d.createRenderPipelineAsync({ label: 'wide shadow', layout: lay(l.only), vertex: { module: light, entryPoint: 'vsWide', buffers: [VERTEX] }, depthStencil: depth() }),
-      haze: flat(film, 'haze', p, HDR), gatherUp: flat(film, 'gatherUp', p, HDR), half: flat(film, 'half', p, HDR), widen: flat(film, 'widen', p, HDR), show: flat(film, 'show', p, screen),
+      haze: flat(film, 'haze', p, HDR), resolve: flat(film, 'resolve', p, HDR, 'r32float'), settle: flat(film, 'settle', p, HDR), gatherUp: flat(film, 'gatherUp', p, HDR), half: flat(film, 'half', p, HDR), widen: flat(film, 'widen', p, HDR), show: flat(film, 'show', p, screen),
       paint: flat(paint, 'fs', lay(l.paint), 'rgba8unorm-srgb'), shrink: flat(paint, 'shrink', lay(l.shrink), 'rgba8unorm-srgb'), shrinkLetters: flat(paint, 'shrink', lay(l.shrink), 'r8unorm'),
     };
     const compute = (m: GPUShaderModule, entryPoint: string, layout: GPUPipelineLayout) => d.createComputePipelineAsync({ label: entryPoint, layout, compute: { module: m, entryPoint } });
@@ -114,21 +123,21 @@ export class Nave {
     const more = time('crossing', () => ({ junction: buildJunction(plan), free: buildFree(plan), crossing: buildCrossing(plan), end: buildNaveEnd(plan) })), ends = { sisters: buildEnd(plan, SISTERS, plan.wall.nave, 5.6, 8), gable: buildEnd(plan, GREAT, plan.wall.nave, 5.6, 8) };
     const bays: Partial<Record<MeshName, Bay>> = { bay: this.bay, ...more }, stone: Record<MeshName, Builder> = { bay: this.bay.stone, junction: more.junction.stone, free: more.free.stone, crossing: more.crossing.stone, end: more.end.stone, ...ends };
     this.furniture = time('furniture', () => furnish(plan));
-    const names = Object.keys(stone) as MeshName[], plain = time('plainer', () => Object.fromEntries(names.map((n) => [n, ERRORS.map((e) => (e ? stone[n].coarse(e) : stone[n].index))])) as Record<MeshName, number[][]>);
+    const names = Object.keys(stone) as MeshName[], plain = time('plainer', () => Object.fromEntries(names.map((n) => [n, stone[n].blocks(ERRORS)])) as Record<MeshName, Blocks>);
     this.voxels = time('voxels', () => ({
       bay: voxelise(bayField(plan), [{ b: this.bay.stone }, { b: this.bay.blockers }]),
       // The quarter that runs south and east, with the first bays of the eastern arm.
       cross: voxelise(crossField(plan), this.parts.filter((q) => q.box[1][0] > 0 && q.box[1][1] > c.y && q.box[0][0] < c.gable + 1 && q.box[0][1] < c.y + 9 && q.mesh !== 'sisters').flatMap((q) => {
         const cos = [1, 0, -1, 0][q.quarters], sin = [0, 1, 0, -1][q.quarters], move = (v: V3): V3 => [cos * v[0] - sin * v[1] + q.at[0], sin * v[0] + cos * v[1] + q.at[1] - c.y, v[2]], roof = bays[q.mesh]?.blockers;
-        return [{ b: stone[q.mesh], index: plain[q.mesh][2], move }, ...(roof ? [{ b: roof, move }] : [])];
+        return [{ b: stone[q.mesh], index: plain[q.mesh].index.subarray(plain[q.mesh].levels[2].first, plain[q.mesh].levels[3].first), move }, ...(roof ? [{ b: roof, move }] : [])];
       })),
     }));
     time('upload', () => {
-      for (const n of names) { const full = this.load(stone[n]); this.stones[n] = plain[n].map((list, i) => { if (!i) return full; const index = Uint32Array.from(list); return { vertices: full.vertices, index: this.buffer(index, GPUBufferUsage.INDEX), count: index.length }; }); if (bays[n]) this.roofs[n] = this.load(bays[n].blockers); }
+      for (const n of names) { const { index, levels, blocks } = plain[n]; this.stones[n] = { ...this.load(stone[n], index), levels, blocks }; if (bays[n]) this.roofs[n] = this.load(bays[n].blockers); }
       const rooms = (cell: number): Room[] => this.parts.find((q) => q.cell === cell)!.rooms;
       this.thingRuns = sortByCell(this.furniture.mesh, plan, rooms); this.things = this.load(this.furniture.mesh);
       const g = glazing(plan, this.parts, this.furniture.bays.map((b) => b.windows)); this.panes = this.load(g.mesh);
-      g.owner.forEach((o, i) => { const last = this.paneRuns.at(-1), part = this.parts[o]; if (last && last.box === part.box) last.count += 6; else this.paneRuns.push({ first: i * 6, count: 6, rooms: part.rooms, box: part.box }); });
+      g.owner.forEach((o, i) => { const last = this.paneRuns.at(-1), part = this.parts[o]; if (last && last.box === part.box) last.levels[0].count += 6; else this.paneRuns.push({ levels: [{ first: i * 6, count: 6 }], rooms: part.rooms, box: part.box }); });
       this.volumes = { bay: this.flood(this.voxels.bay, true), cross: this.flood(this.voxels.cross, false) }; this.windows();
     });
     time('writing', () => this.write());
@@ -138,7 +147,7 @@ export class Nave {
     this.wideParts = this.parts.flatMap((q, i) => (q.rooms.includes('crossing') || Math.abs(q.at[1] - c.y) < c.half + 4 * plan.bay ? [i] : []));
     this.bounce = pair((s) => [0, 1].map(() => [0, 1, 2].map(() => d.createTexture({ size: PROBES[s], dimension: '3d', format: HDR, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }))));
     const U = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
-    this.frames = [0, 1, 2].map(() => d.createBuffer({ size: FRAME, usage: U })); this.probeJobs = pair(() => d.createBuffer({ size: 48, usage: U })); this.filmSettings = d.createBuffer({ size: 16, usage: U });
+    this.frames = [0, 1, 2].map(() => d.createBuffer({ size: FRAME, usage: U })); this.probeJobs = pair(() => d.createBuffer({ size: 48, usage: U })); this.filmSettings = d.createBuffer({ size: 112, usage: U });
     const wrapY = d.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeV: 'repeat' }), compare = d.createSampler({ compare: 'greater-equal', magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat' }), filtered = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
     const many = (first: number, list: GPUTexture[]) => list.map((t, i) => ({ binding: first + i, resource: t.createView() }));
     this.groups = this.bounce.bay.map((b) => this.bounce.cross.map((x) => this.frames.map((buffer) => d.createBindGroup({ layout: l.frame, entries: [{ binding: 0, resource: { buffer } }, ...many(1, [this.volumes.bay, ...b]), { binding: 5, resource: wrapY }, ...many(6, [this.shadow]), { binding: 7, resource: compare }, ...many(8, [this.glass]), { binding: 9, resource: filtered }, ...many(10, [this.volumes.cross, ...x, this.wideMap])] }))));
@@ -160,8 +169,8 @@ export class Nave {
     letterings.forEach((l, i) => { drawLettering(page, l); d.queue.copyExternalImageToTexture({ source: page }, { texture: this.lettering, origin: [0, 0, i] }, PAGE); this.shrink(this.lettering, i, 9, 'shrinkLetters'); });
     boards.forEach((b, i) => { drawBoard(panel, b); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, i] }, [PANEL, PANEL]); this.shrink(this.painting, i, 8); });
   }
-  private load(b: Builder): Loaded {
-    const { vertices, index } = b.pack();
+  private load(b: Builder, sorted?: Blocks['index']): Loaded {
+    const { vertices, index = sorted! } = { ...b.pack(), ...(sorted && { index: sorted }) };
     return { vertices: this.buffer(vertices, GPUBufferUsage.VERTEX), index: this.buffer(index, GPUBufferUsage.INDEX), count: index.length };
   }
   private buffer(data: ArrayBuffer | Uint32Array<ArrayBuffer>, usage: number) { const g = this.d.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST }); this.d.queue.writeBuffer(g, 0, data); return g; }
@@ -209,23 +218,35 @@ export class Nave {
     d.queue.submit([enc.finish()]);
   }
 
+  /** Textures the size of the picture (`films`), and of what is shaded in each frame (`inner`). */
   private resize(w: number, h: number) {
-    if (this.sizes === `${w}x${h}`) return;
-    this.sizes = `${w}x${h}`;
-    for (const t of [...Object.values(this.t), ...this.bloom]) t.destroy();
-    const { d, l } = this, A = GPUTextureUsage.RENDER_ATTACHMENT, T = GPUTextureUsage.TEXTURE_BINDING, make = (k: number, format: GPUTextureFormat, usage: number, sampleCount = 1, mipLevelCount = 1) => d.createTexture({ size: [Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k))], format, usage, sampleCount, mipLevelCount });
-    this.t = { many: make(1, HDR, A, 4), depth: make(1, DEPTH, A | T, 4), one: make(1, HDR, A | T), dust: make(2, HDR, A | T), old: make(1, HDR, A | T), fresh: make(1, HDR, A | T), mirror: make(2, HDR, A | T), mirrorDepth: make(2, DEPTH, A), pool: make(this.furniture.pool ? 1 : 8, HDR, A | T), poolDepth: make(this.furniture.pool ? 1 : 8, DEPTH, A) };
-    this.bloom = Array.from({ length: 6 }, (_, i) => make(2 ** (i + 1), HDR, A | T | GPUTextureUsage.COPY_SRC));
-    this.bloom.push(...Array.from({ length: 5 }, (_, i) => make(2 ** (i + 1), HDR, A | T)));
-    const group = (picture: GPUTexture, before: GPUTexture, dust = this.t.dust) => d.createBindGroup({ layout: l.post, entries: [{ binding: 0, resource: picture.createView() }, { binding: 1, resource: this.t.depth.createView() }, { binding: 2, resource: dust.createView() }, { binding: 3, resource: before.createView() }, { binding: 4, resource: { buffer: this.filmSettings } }] });
-    this.post = { haze: group(this.t.one, this.t.old, this.t.old), add0: group(this.t.one, this.t.old), add1: group(this.t.one, this.t.fresh) };
-    for (const [k, src] of [['0', this.t.fresh], ['1', this.t.old]] as const) { this.post[`half${k}`] = group(src, this.t.one); this.post[`show${k}`] = group(src, this.bloom[6]); }
-    for (let i = 1; i < 6; i++) this.post[`down${i}`] = group(this.bloom[i - 1], this.t.one);
-    for (let i = 4; i >= 0; i--) this.post[`up${i}`] = group(this.bloom[i], i === 4 ? this.bloom[5] : this.bloom[7 + i]);
+    const cap = Math.min(1, Math.sqrt(MOVING / (w * h))), size = (k: number): [number, number] => [Math.max(2, Math.ceil(w * k)), Math.max(2, Math.ceil(h * k))], inner = size(this.share * cap), sizes = [w, h, ...inner].join();
+    if (this.sizes === sizes) return;
+    const { d, l } = this, A = GPUTextureUsage.RENDER_ATTACHMENT, T = GPUTextureUsage.TEXTURE_BINDING, make = ([w, h]: [number, number], format: GPUTextureFormat, usage: number, k = 1) => d.createTexture({ size: [Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k))], format, usage });
+    if (!this.sizes.startsWith(`${w},${h},`)) {
+      for (const f of this.films) dropFilm(f);
+      this.films = (cap < 1 ? [size(cap), size(1)] : [size(1)]).map((size) => {
+        const pair = (format: GPUTextureFormat, k = 1) => [0, 1].map(() => make(size, format, A | T, k));
+        return { size, seen: pair(HDR), far: pair('r32float'), air: pair(HDR, 2), whole: make(size, HDR, A | T), bloom: [...Array.from({ length: 6 }, (_, i) => make(size, HDR, A | T | GPUTextureUsage.COPY_SRC, 2 ** (i + 1))), ...Array.from({ length: 5 }, (_, i) => make(size, HDR, A | T, 2 ** (i + 1)))] };
+      });
+      this.last = undefined; this.accumulated = 0; this.lastFilm = 0;
+    }
+    this.sizes = sizes; this.inner = inner;
+    for (const t of Object.values(this.t)) t.destroy();
+    const pool = this.furniture.pool ? 1 : 8;
+    this.t = { one: make(inner, HDR, A | T), depth: make(inner, DEPTH, A | T), dust: make(inner, HDR, A | T, 2), mirror: make(inner, HDR, A | T, 2), mirrorDepth: make(inner, DEPTH, A, 2), pool: make(inner, HDR, A | T, pool), poolDepth: make(inner, DEPTH, A, pool) };
+    const { one, depth, dust } = this.t, group = (picture: GPUTexture, before: GPUTexture, air = dust, far = this.films[0].far[0]) => d.createBindGroup({ layout: l.post, entries: [{ binding: 0, resource: picture.createView() }, { binding: 1, resource: depth.createView() }, { binding: 2, resource: air.createView() }, { binding: 3, resource: before.createView() }, { binding: 4, resource: { buffer: this.filmSettings } }, { binding: 5, resource: far.createView() }] });
+    this.post = { haze: group(one, one, one) };
+    this.films.forEach((f, i) => {
+      // Two copies of whatever is remembered take turns: one is read while the other is written. The one read may belong to the other film.
+      for (const n of [0, 1]) { this.post[`resolve from ${i}${n}`] = group(one, f.seen[n], dust, f.far[n]); this.post[`settle from ${i}${n}`] = group(one, f.air[n]); this.post[`gatherUp${i}${n}`] = group(f.seen[n], one, f.air[n], f.far[n]); }
+      this.post[`half${i}`] = group(f.whole, one); this.post[`show${i}`] = group(f.whole, f.bloom[6]);
+      for (let k = 1; k < 6; k++) this.post[`down${i}${k}`] = group(f.bloom[k - 1], one);
+      for (let k = 4; k >= 0; k--) this.post[`up${i}${k}`] = group(f.bloom[k], k === 4 ? f.bloom[5] : f.bloom[7 + k]);
+    });
     // While a mirror is being drawn it cannot be read, so something else is bound in its place.
     const room = (mirror: GPUTexture, pool: GPUTexture) => d.createBindGroup({ layout: l.room, entries: [mirror, this.lettering, pool, this.painting].map((t, binding) => ({ binding, resource: t.createView({ dimension: binding % 2 ? '2d-array' : '2d' }) })) });
-    this.post.room = room(this.t.mirror, this.t.pool); this.post.roomR = room(this.t.one, this.t.one);
-    this.accumulated = 0;
+    this.post.room = room(this.t.mirror, this.t.pool); this.post.roomR = room(one, one);
   }
 
   private basis(k: Look) {
@@ -242,16 +263,19 @@ export class Nave {
     const l = Math.hypot(sun[0], sun[1]), r: V3 = [-sun[1] / l, sun[0] / l, 0], u: V3 = [-r[1] * sun[2], r[0] * sun[2], r[1] * sun[0] - r[0] * sun[1]], corners = this.wideParts.flatMap((i) => { const [lo, hi] = this.parts[i].box; return Array.from({ length: 8 }, (_, k): V3 => [k & 1 ? hi[0] : lo[0], k & 2 ? hi[1] : lo[1], k & 4 ? hi[2] : lo[2]]); }), size: number[] = [];
     this.wide = [r, u, sun].flatMap((a) => { const d = corners.map((c) => c[0] * a[0] + c[1] * a[1] + c[2] * a[2]), lo = Math.min(...d) - 0.5, s = Math.max(...d) + 0.5 - lo; size.push(s); return [a[0] / s, a[1] / s, a[2] / s, -lo / s]; }).concat(size, 0);
   }
-  private writeFrame(which: number, k: Look, sun: Sun, w: number, h: number, jitter: [number, number]) {
+  /** Takes a point to the screen. Depth runs from 1 at the eye to 0 far away, which keeps it exact down the whole nave. The shift is in halves of the screen. */
+  private matrix(eye: V3, r: V3, u: V3, z: V3, tx: number, ty: number, jx = 0, jy = 0): number[] {
+    const dot = (a: V3) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2], row = (a: V3, s: number, j: number) => [a[0] * s - z[0] * j, a[1] * s - z[1] * j, a[2] * s - z[2] * j, -dot(a) * s + dot(z) * j], X = row(r, 1 / tx, jx), Y = row(u, 1 / ty, jy);
+    return [0, 1, 2, 3].flatMap((i) => [X[i], Y[i], i === 3 ? 0.05 : 0, i === 3 ? dot(z) : -z[i]]);
+  }
+  /** `film` is the size of the picture, `inner` of what is shaded, and `jitter` how far to shift it, in its own pixels. */
+  private writeFrame(which: number, k: Look, sun: Sun, aspect: number, film: [number, number], inner: [number, number], jitter: [number, number]) {
     if (!which) this.aimWide(sun.dir);
-    const { plan } = this, v = this.voxels.bay, x = this.voxels.cross, c = plan.cross, m = which ? -1 : 1, plane = which === 2 ? this.furniture.pool!.at[2] : 0, b = this.basis(k), flip = (a: V3): V3 => [a[0], a[1], a[2] * m], eye: V3 = which ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, r = flip(b.right), u = flip(b.up), z = flip(b.back), ty = Math.tan(k.fov / 2), tx = (ty * w) / h;
-    const dot = (a: V3) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2], jx = jitter[0] / w * 2, jy = jitter[1] / h * 2, near = 0.05, f = new Float32Array(FRAME / 4);
-    // Depth runs from 1 at the eye to 0 far away, which keeps it exact down the whole nave.
-    const row = (a: V3, s: number, j: number) => [a[0] * s - z[0] * j, a[1] * s - z[1] * j, a[2] * s - z[2] * j, -dot(a) * s + dot(z) * j], X = row(r, 1 / tx, jx), Y = row(u, 1 / ty, jy);
-    for (let i = 0; i < 4; i++) { f[i * 4] = X[i]; f[i * 4 + 1] = Y[i]; f[i * 4 + 2] = i === 3 ? near : 0; f[i * 4 + 3] = i === 3 ? dot(z) : -z[i]; }
+    const { plan } = this, v = this.voxels.bay, x = this.voxels.cross, c = plan.cross, m = which ? -1 : 1, plane = which === 2 ? this.furniture.pool!.at[2] : 0, b = this.basis(k), flip = (a: V3): V3 => [a[0], a[1], a[2] * m], eye: V3 = which ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, r = flip(b.right), u = flip(b.up), z = flip(b.back), ty = Math.tan(k.fov / 2), tx = ty * aspect, f = new Float32Array(FRAME / 4);
+    f.set(this.matrix(eye, r, u, z, tx, ty, (jitter[0] / inner[0]) * 2, (jitter[1] / inner[1]) * 2));
     const s = sun.dir, ky = s[1] / s[0], kz = s[2] / s[0], g = panesOf(plan);
-    f.set([...eye, (2 * ty) / h, ...r, tx, ...u, ty, ...z, this.count, ...s, plan.bay, ...sun.colour, (this.count * 0.61803) % 1, ky, kz, -13 * kz - 1, 13 * kz + plan.vault.ridge + 1], 16);
-    f.set([g.aisle.x, g.clerestory.x, plan.strings[1] + 0.3, plan.warmth, g.aisle.a, g.aisle.z0, g.aisle.z1, plan.limewash, g.clerestory.a, g.clerestory.z0, g.clerestory.z1, -plan.reach, ...v.lo, plan.strings[1] + 0.12, ...v.size, 0.8, (-plan.reach - 0.5) * plan.bay, eastEnd(plan), 0, plan.painted, plane, 0, 0, 0, ...plan.stone, plan.floor, which ? 1 : 0, sun.day, w, h,
+    f.set([...eye, (2 * ty) / film[1], ...r, tx, ...u, ty, ...z, this.count, ...s, plan.bay, ...sun.colour, (this.count * 0.61803) % 1, ky, kz, -13 * kz - 1, 13 * kz + plan.vault.ridge + 1], 16);
+    f.set([g.aisle.x, g.clerestory.x, plan.strings[1] + 0.3, plan.warmth, g.aisle.a, g.aisle.z0, g.aisle.z1, plan.limewash, g.clerestory.a, g.clerestory.z0, g.clerestory.z1, -plan.reach, ...v.lo, plan.strings[1] + 0.12, ...v.size, 0.8, (-plan.reach - 0.5) * plan.bay, eastEnd(plan), 0, plan.painted, plane, inner[0] / film[0], 0, 0, ...plan.stone, plan.floor, which ? 1 : 0, sun.day, ...inner,
       c.y, c.half, c.ends[1], c.gable + END_DEPTH, c.glass, g.clerestory.x, c.tower.glass, c.tower.base, c.tower.up, c.tower.apart, c.ends.length - 2, c.quire, ...SISTERS.picture, GLASS_LAYER.sisters, ...GREAT.picture, GLASS_LAYER.gable,
       -x.size[0], -c.half - 2.7, x.lo[2], 0, 2 * x.size[0], 2 * c.half + 5.4, x.size[2], 0, ...x.size, 0, ...this.wide, ...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [[1, 0, -1, 0][q.quarters], [0, 1, 0, -1][q.quarters], ...q.at] : [1, 0, 0, 0]; }).flat(),
       ...this.furniture.bays.flatMap((b) => [...[0, 1].flatMap((i) => { const q = b.boxes[i]; return q ? [...q.lo, 0, ...q.hi, 0] : [0, 0, -60, 0, 0, 0, -59, 0]; }), ...(b.ledger ? [b.ledger.x, b.ledger.y, b.ledger.half, b.ledger.layer] : [0, 0, 0, -1]), ...(b.candles ? [...b.candles.at, b.candles.strength] : [0, 0, 0, 0]), ...b.windows, 0, 0])], 44);
@@ -261,7 +285,7 @@ export class Nave {
   private frameGroup(which: number) { return this.groups[this.side.bay][this.side.cross][which]; }
   /** Let light bounce, in one of the two stores: a round that covers 1/`share` of the points. */
   private light(enc: GPUCommandEncoder, store: Store, share: number, blend: number) {
-    const raw = new ArrayBuffer(48), dims = PROBES[store]; new Uint32Array(raw).set([...dims, this.phase++]); new Float32Array(raw)[4] = blend; new Uint32Array(raw)[5] = share; new Float32Array(raw).set([(this.phase * 0.7548) % 1, (this.phase * 0.5698) % 1], 6); new Uint32Array(raw)[8] = store === 'cross' ? 1 : 0;
+    const raw = new ArrayBuffer(48), dims = PROBES[store]; new Uint32Array(raw).set([...dims, this.turns[store]++]); this.phase++; new Float32Array(raw)[4] = blend; new Uint32Array(raw)[5] = share; new Float32Array(raw).set([(this.phase * 0.7548) % 1, (this.phase * 0.5698) % 1], 6); new Uint32Array(raw)[8] = store === 'cross' ? 1 : 0;
     this.d.queue.writeBuffer(this.probeJobs[store], 0, raw);
     const pass = enc.beginComputePass();
     pass.setPipeline(this.p.gather); pass.setBindGroup(0, this.frameGroup(0)); pass.setBindGroup(1, this.probeGroups[store][1 - this.side[store]]);
@@ -271,7 +295,7 @@ export class Nave {
 
   /** Bring the bounced light up to date before the first frame. */
   async settle(k: Look, sun: Sun, w: number, h: number) {
-    this.writeFrame(0, k, sun, w, h, [0, 0]);
+    this.writeFrame(0, k, sun, w / h, [w, h], [w, h], [0, 0]);
     for (let i = 0; i < 14; i++) {
       const enc = this.d.createCommandEncoder();
       if (!i) this.castShadows(enc, sun, true);
@@ -282,82 +306,109 @@ export class Nave {
   }
   /** Redraw the shadow maps if the sun has moved. The crossing's can wait while the crossing is out of sight, until the sun stops. */
   private castShadows(enc: GPUCommandEncoder, sun: Sun, crossing: boolean) {
-    const key = sun.dir.join(), moved = key !== this.shadowFor, into = (map: GPUTexture, name: Pipes, draw: (put: (m: Loaded, count: number, first: number) => void) => void) => {
+    const key = sun.dir.join(), moved = key !== this.shadowFor, into = (map: GPUTexture, name: Pipes, draw: (put: (m: Loaded, count: number, first: number, level?: Piece) => void) => void) => {
       const pass = enc.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: map.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 } });
       pass.setPipeline(this.p.draw[name]); pass.setBindGroup(0, this.d.createBindGroup({ layout: this.l.only, entries: [{ binding: 0, resource: { buffer: this.frames[0] } }] }));
-      draw((m, count, first) => { pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); pass.drawIndexed(m.count, count, 0, 0, first); });
+      draw((m, count, first, level = { first: 0, count: m.count }) => { pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); pass.drawIndexed(level.count, count, level.first, 0, first); });
       pass.end();
     };
     this.shadowFor = key;
-    if (moved) into(this.shadow, 'shadow', (put) => { put(this.stones.bay[1], 13, 0); put(this.roofs.bay!, 13, 0); });
-    if (key !== this.wideFor && (crossing || !moved)) { this.wideFor = key; into(this.wideMap, 'wide', (put) => { for (const i of this.wideParts) { const { mesh } = this.parts[i], roof = this.roofs[mesh]; put(this.stones[mesh][2], 1, i); if (roof) put(roof, 1, i); } }); }
+    if (moved) into(this.shadow, 'shadow', (put) => { put(this.stones.bay, 13, 0, this.stones.bay.levels[1]); put(this.roofs.bay!, 13, 0); });
+    if (key !== this.wideFor && (crossing || !moved)) { this.wideFor = key; into(this.wideMap, 'wide', (put) => { for (const i of this.wideParts) { const { mesh } = this.parts[i], roof = this.roofs[mesh]; put(this.stones[mesh], 1, i, this.stones[mesh].levels[2]); if (roof) put(roof, 1, i); } }); }
     return moved;
   }
 
-  /** Draw a frame. While nothing moves, frames are averaged, so the picture keeps getting cleaner. */
+  /** Draw a frame. Each adds to what earlier ones have shown, so the picture keeps getting cleaner, even while walking. */
   draw(target: GPUTexture, k: Look, sun: Sun) {
     const { d, p } = this, { width: w, height: h } = target, aspect = w / h;
     this.resize(w, h);
-    const here = JSON.stringify([k, sun, this.carvings.version]);
+    const { inner } = this, bright = sun.dir.join(), here = JSON.stringify([k, bright]);
     if (here !== this.lastLook) { this.accumulated = 0; this.lastLook = here; }
     const still = this.accumulated, halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r - 0.5; };
     this.count++;
-    const jitter: [number, number] = still ? [halton(still, 2), halton(still, 3)] : [0, 0];
-    this.writeFrame(0, k, sun, w, h, jitter); this.writeFrame(1, k, sun, w, h, jitter); if (this.furniture.pool) this.writeFrame(2, k, sun, w, h, jitter);
+    const roll = this.accumulated > 1 ? this.films.length - 1 : 0, film = this.films[roll], held = roll === this.lastFilm ? still : 0; // a film of another size has to be fitted to this one, as after a move
+    const turn = (this.count % 1024) + 1, jitter: [number, number] = [halton(turn, 2), halton(turn, 3)];
+    for (const which of this.furniture.pool ? [0, 1, 2] : [0, 1]) this.writeFrame(which, k, sun, aspect, film.size, inner, jitter);
     const b = this.basis(k), eye: Eye = { at: k.eye, ...b, tanX: Math.tan(k.fov / 2) * aspect, tanY: Math.tan(k.fov / 2) }, { plan, parts } = this, sight = new Sight(eye, plan, undefined, this.showAll);
     const enc = d.createCommandEncoder(), crossing = sight.rooms.crossing.length > 0, moved = this.castShadows(enc, sun, crossing);
-    // Light is kept up to date only where it shows, one store at a time.
-    if (still < 200) { const aisled = sight.rooms.nave.length + sight.rooms.quire.length > 0, s: Store = crossing && (!aisled || this.count % 2) ? 'cross' : 'bay'; this.light(enc, s, moved ? 2 : 4, moved ? 0.35 : 0.1); }
+    // Bounced light is gathered only where it shows, one store at a time, and only until it has settled after the sun moved.
+    if (sun.dir.join() !== this.litFor) { this.litFor = sun.dir.join(); this.rounds = this.last ? { bay: 0, cross: 0 } : { bay: 100, cross: 100 }; } // `settle` has done most of it for the first frame
+    { const aisled = sight.rooms.nave.length + sight.rooms.quire.length > 0, wanted = STORES.filter((s) => (s === 'cross' ? crossing : aisled) && this.rounds[s] < 160).sort((x, y) => this.rounds[x] - this.rounds[y])[0]; this.brightening = !!wanted && this.rounds[wanted] < 90; if (this.brightening) this.accumulated = 0; if (wanted) {
+      // Quickly at first, to be rid of the light from where the sun was, then averaging to be rid of the mottling.
+      const over = this.rounds[wanted]++ / 8; this.light(enc, wanted, moved ? 2 : 8, moved ? 0.35 : over < 3 ? 0.6 : over < 8 ? 0.3 : 1 / (over - 4));
+    } }
     const scale = (Math.tan(k.fov / 2) * 2) / h, ball = (c: V3, r: number): [V3, V3] => [c.map((x) => x - r) as V3, c.map((x) => x + r) as V3];
     this.carvings.update((c) => { const { rooms } = parts[c.part]; return { mm: Math.max(0.4, Math.hypot(c.at[0] - k.eye[0], c.at[1] - k.eye[1], c.at[2] - k.eye[2]) - 0.3) * scale, seen: sight.sees(rooms, ball(c.at, 0.5)), near: rooms.some((r) => sight.rooms[r].length) }; });
-    const far = (c: { at: V3 }) => Math.hypot(c.at[0] - k.eye[0], c.at[1] - k.eye[1]), tidy = this.carvings.cut(enc, this.count < 8 ? 3e7 : 2.5e6), near = this.carvings.all.sort((x, y) => far(x) - far(y));
+    const far = (c: { at: V3 }) => Math.hypot(c.at[0] - k.eye[0], c.at[1] - k.eye[1]), tidy = this.carvings.cut(enc, this.count < 30 ? 6e6 : 2.5e6), near = this.carvings.all.sort((x, y) => far(x) - far(y));
 
-    // How plain each piece may be: its error must stay well under a pixel.
-    const plain = (near: number, slack: number) => { let i = ERRORS.length - 1; while (i && ERRORS[i] > Math.max(0.3, near) * scale * slack) i--; return i; };
+    // How plain each piece may be: its error must stay under a pixel.
+    const plain = (near: number, slack: number, errors = ERRORS) => { let i = errors.length - 1; while (i && errors[i] > Math.max(0.3, near) * scale * slack) i--; return i; };
     const inView = (s: Sight, mirror?: number) => parts.flatMap((q, i) => (s.sees(q.rooms, q.box) ? [{ i, q, near: apart(mirror === undefined ? k.eye : [k.eye[0], k.eye[1], 2 * mirror - k.eye[2]], q.box) }] : [])).sort((x, y) => x.near - y.near);
-    const floorInView = k.pitch - Math.atan(Math.tan(k.fov / 2) * Math.hypot(1, aspect)) < 0, pool = this.furniture.pool, poolInView = !!pool && k.eye[2] > pool.at[2] && sight.sees(['nave'], ball(pool.at, pool.long + 0.3));
+    // Reflections are drawn only where the floor and the table of water show.
+    const { pool } = this.furniture, c = plan.cross, level = [undefined, onLevel(eye, [-c.gable, -(plan.reach + 0.5) * plan.bay], [c.gable, eastEnd(plan)], 0), pool && k.eye[2] > pool.at[2] && sight.sees(['nave'], ball(pool.at, pool.long + 0.3)) ? onLevel(eye, [pool.at[0] - 0.45, pool.at[1] - pool.long], [pool.at[0] + 0.45, pool.at[1] + pool.long], pool.at[2]) : undefined];
 
     /** 0: the room itself. 1: upside down, for the floor. 2: the same, for the table of water. */
     const scene = (which: 0 | 1 | 2) => {
-      const mirrored = which > 0, s = mirrored ? 'R' : '', plane = which === 2 ? pool!.at[2] : 0, eyes = mirrored ? new Sight(eye, plan, plane, this.showAll) : sight, shown = inView(eyes, mirrored ? plane : undefined), pass = enc.beginRenderPass({
-        colorAttachments: [mirrored ? { view: (which === 1 ? this.t.mirror : this.t.pool).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] } : { view: this.t.many.createView(), resolveTarget: this.t.one.createView(), loadOp: 'clear', storeOp: 'discard', clearValue: [0, 0, 0, 1] }],
+      const mirrored = which > 0, s = mirrored ? 'R' : '', plane = which === 2 ? pool!.at[2] : 0, eyes = mirrored ? new Sight(eye, plan, plane, this.showAll, level[which]) : sight, shown = inView(eyes, mirrored ? plane : undefined), pass = enc.beginRenderPass({
+        colorAttachments: [mirrored ? { view: (which === 1 ? this.t.mirror : this.t.pool).createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] } : { view: this.t.one.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
         depthStencilAttachment: { view: (which === 1 ? this.t.mirrorDepth : which ? this.t.poolDepth : this.t.depth).createView(), depthLoadOp: 'clear', depthStoreOp: mirrored ? 'discard' : 'store', depthClearValue: 0 },
       });
+      if (mirrored) { const r = level[which]!, { width: a, height: b } = which === 1 ? this.t.mirror : this.t.pool, x = Math.floor(((r[0] + 1) / 2) * a), y = Math.floor(((1 - r[3]) / 2) * b); pass.setScissorRect(x, y, Math.min(a, Math.ceil(((r[2] + 1) / 2) * a)) - x, Math.min(b, Math.ceil(((1 - r[1]) / 2) * b)) - y); }
       // Things far from the crossing are drawn without the part of the shader that deals with it.
       let set = ''; const use = (name: string, box: [V3, V3]) => { const far = `${name}Far` as Pipes, want = !this.showAll && far in p.draw && farFromCrossing(plan, sun.dir, box) ? far : (name as Pipes); if (want !== set) pass.setPipeline(p.draw[want]); set = want; };
-      const stones = (name: Pipes) => { let n = 0; for (const { i, q, near } of shown) { use(name, q.box); const m = this.stones[q.mesh][plain(near, which === 1 ? 1.5 : 0.5)]; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); pass.drawIndexed(m.count, 1, 0, 0, i); n += m.count / 3; } return n; };
-      const runs = (name: Pipes, m: Loaded, list: Run[]) => { let n = 0; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const r of list) if (eyes.sees(r.rooms, r.box)) { use(name, r.box); pass.drawIndexed(r.count, 1, r.first); n += r.count / 3; } return n; };
+      const stones = (name: Pipes) => { let n = 0; for (const { i, q, pieces } of picked) { use(name, q.box); const m = this.stones[q.mesh]; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const p of pieces) { pass.drawIndexed(p.count, 1, p.first, 0, i); n += p.count / 3; } } return n; };
+      const runs = (name: Pipes, m: Loaded, list: Run[]) => { let n = 0; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const r of list) if (eyes.sees(r.rooms, r.box)) { use(name, r.box); const l = r.levels[Math.min(r.levels.length - 1, plain(apart(from, r.box), slack, FINE))]; pass.drawIndexed(l.count, 1, l.first); n += l.count / 3; } return n; };
+      const from: V3 = mirrored ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, slack = which === 1 ? 2 : 0.4;
+      // Each block of stone as plainly as its own distance allows. Neighbours in the index go in one draw.
+      const picked = shown.map(({ i, q, near }) => {
+        const { levels, blocks } = this.stones[q.mesh], least = plain(near, slack);
+        if (least > 2) return { i, q, pieces: [levels[least]] };
+        const pieces: Piece[] = [], cos = [1, 0, -1, 0][q.quarters], sin = [0, 1, 0, -1][q.quarters];
+        for (const b of blocks) {
+          const [a, c] = b.box.map((v): V3 => [cos * v[0] - sin * v[1] + q.at[0], sin * v[0] + cos * v[1] + q.at[1], v[2]]), box: [V3, V3] = [[Math.min(a[0], c[0]), Math.min(a[1], c[1]), a[2]], [Math.max(a[0], c[0]), Math.max(a[1], c[1]), c[2]]];
+          if (!this.showAll && !eyes.sees(q.rooms, box)) continue;
+          const p = b.levels[plain(apart(from, box), slack)], last = pieces.at(-1);
+          if (last && last.first + last.count === p.first) last.count += p.count; else pieces.push({ ...p });
+        }
+        return { i, q, pieces };
+      });
       pass.setBindGroup(0, this.frameGroup(which));
       if (!mirrored) { this.drawn.furnishings = runs('firstOnce', this.things, this.thingRuns); this.drawn.triangles = stones('first'); this.drawn.parts = shown.length; this.drawn.carvings = 0; }
       for (const c of near) {
         if ((mirrored && (far(c) > 4 * plan.bay || k.pitch > 0.5)) || !eyes.sees(parts[c.part].rooms, ball(c.at, 0.5))) continue;
         if (!mirrored) this.drawn.carvings++;
-        use(`carved${s}`, ball(c.at, 0.5)); pass.setBindGroup(1, c.bind!); pass.setVertexBuffer(0, c.made!.vertices); pass.setIndexBuffer(c.made!.index, 'uint32'); pass.drawIndexedIndirect(c.made!.draw, 0);
+        use(`carved${s}`, ball(c.at, 0.5)); pass.setBindGroup(1, c.bind!); pass.setVertexBuffer(0, c.made!.vertices); pass.setIndexBuffer(c.made!.index, 'uint32'); if (c.made!.count === undefined) pass.drawIndexedIndirect(c.made!.draw, 0); else pass.drawIndexed(c.made!.count);
       }
       pass.setBindGroup(1, mirrored ? this.post.roomR : this.post.room);
       runs(`once${s}`, this.things, this.thingRuns); stones(`stone${s}`); runs(`glass${s}`, this.panes, this.paneRuns);
       pass.end();
     };
-    if (floorInView) scene(1);
-    if (poolInView) scene(2);
+    if (level[1]) scene(1);
+    if (level[2]) scene(2);
     scene(0);
 
-    const flat = (name: Pipes, to: GPUTextureView, group: GPUBindGroup, load: GPULoadOp = 'clear') => { const pass = enc.beginRenderPass({ colorAttachments: [{ view: to, loadOp: load, storeOp: 'store' }] }); pass.setPipeline(p.draw[name]); pass.setBindGroup(0, this.frameGroup(0)); pass.setBindGroup(1, group); pass.draw(3); pass.end(); };
-    const odd = this.count % 2, now = odd ? this.t.old : this.t.fresh;
-    d.queue.writeBuffer(this.filmSettings, 0, Float32Array.from([this.exposure, 1 / (still + 1), 0.055, 0]));
-    flat('haze', this.t.dust.createView(), odd ? this.post.haze : this.post.haze);
-    flat('gatherUp', now.createView(), odd ? this.post.add1 : this.post.add0);
-    flat('half', this.bloom[0].createView(), this.post[`half${odd}`]);
-    for (let i = 1; i < 6; i++) flat('half', this.bloom[i].createView(), this.post[`down${i}`]);
-    for (let i = 4; i >= 0; i--) flat('widen', this.bloom[6 + i].createView(), this.post[`up${i}`]);
-    flat('show', target.createView(), this.post[`show${odd}`]);
-    this.meter(enc);
+    const flat = (name: Pipes, group: GPUBindGroup, ...to: GPUTexture[]) => { const pass = enc.beginRenderPass({ colorAttachments: to.map((t) => ({ view: t.createView(), loadOp: 'clear', storeOp: 'store' })) }); pass.setPipeline(p.draw[name]); pass.setBindGroup(0, this.frameGroup(0)); pass.setBindGroup(1, group); pass.draw(3); pass.end(); };
+    // How much to trust what was seen before: less when the light changes or a carving has just been cut finer.
+    const n = this.count % 2, from = `from ${this.lastFilm}${1 - n}`, dimmed = bright !== this.lastSun, cut = this.carvings.version !== this.lastVersion, most = !this.last ? 0 : dimmed ? 4 : cut ? 6 : this.brightening ? 8 : still ? 400 : 12;
+    const view = this.matrix(k.eye, b.right, b.up, b.back, eye.tanX, eye.tanY);
+    d.queue.writeBuffer(this.filmSettings, 0, Float32Array.from([this.exposure, 0.055, most, this.last ? held : 0, jitter[0], -jitter[1], dimmed ? 1 : 0, 0, ...inner, ...film.size, ...(this.last ?? view)]));
+    this.last = Float32Array.from(view); this.lastSun = bright; this.lastVersion = this.carvings.version; this.lastFilm = roll;
+    flat('haze', this.post.haze, this.t.dust);
+    flat('resolve', this.post[`resolve ${from}`], film.seen[n], film.far[n]);
+    flat('settle', this.post[`settle ${from}`], film.air[n]);
+    flat('gatherUp', this.post[`gatherUp${roll}${n}`], film.whole);
+    flat('half', this.post[`half${roll}`], film.bloom[0]);
+    for (let i = 1; i < 6; i++) flat('half', this.post[`down${roll}${i}`], film.bloom[i]);
+    for (let i = 4; i >= 0; i--) flat('widen', this.post[`up${roll}${i}`], film.bloom[6 + i]);
+    flat('show', this.post[`show${roll}`], target);
+    this.meter(enc, film.bloom[5]);
+    if (!this.timing) { this.timing = true; const t = performance.now(); d.queue.onSubmittedWorkDone().then(() => { this.took = performance.now() - t; this.timing = false; }).catch(() => {}); }
     tidy.forEach((f) => f());
-    this.accumulated = Math.min(this.accumulated + 1, 255);
+    this.accumulated = this.accumulated + 1;
   }
   /** The eye adapts: measure the picture a few times a second, and open or close the exposure. */
-  private meter(enc: GPUCommandEncoder) {
-    const t = this.bloom[5], { width: w, height: h } = t;
+  private meter(enc: GPUCommandEncoder, t: GPUTexture) {
+    const { width: w, height: h } = t;
     if (this.metering) { this.d.queue.submit([enc.finish()]); return; }
     this.metering = true;
     const row = Math.ceil((w * 8) / 256) * 256, buffer = this.d.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
@@ -373,25 +424,30 @@ export class Nave {
     }).catch(() => { this.metering = false; });
   }
   /** Start averaging afresh. */
-  again() { this.accumulated = 0; }
+  again() { this.accumulated = 0; this.last = undefined; }
   /** Nothing in view still to be cut, the eye used to the light, and enough frames averaged to be free of grain. */
-  get settled() { return this.adapted && this.accumulated > 15 && !this.carvings.waitingInView; }
+  get settled() { return this.adapted && this.samples > 15 && !this.carvings.waitingInView; }
+  /** Drawing more would change nothing worth seeing. */
+  get finished() { return this.adapted && this.samples > 48 && this.accumulated > 60 && !this.carvings.waiting; }
+  /** How often each pixel of the picture has been shaded since anything moved. */
+  private get samples() { return this.films.length ? this.accumulated * (this.inner[0] / this.films[this.films.length - 1].size[0]) ** 2 : 0; }
   destroy() {
     this.carvings.destroy();
     for (const m of [...Object.values(this.stones).flat(), ...Object.values(this.roofs), this.things, this.panes]) { m.vertices.destroy(); m.index.destroy(); }
-    for (const t of [...Object.values(this.volumes), this.shadow, this.wideMap, this.glass, this.lettering, this.painting, ...Object.values(this.bounce).flat(2), ...Object.values(this.t), ...this.bloom]) t.destroy();
+    for (const t of [...Object.values(this.volumes), this.shadow, this.wideMap, this.glass, this.lettering, this.painting, ...Object.values(this.bounce).flat(2), ...Object.values(this.t)]) t.destroy();
+    for (const f of this.films) dropFilm(f);
     for (const b of [...this.frames, ...Object.values(this.probeJobs), this.filmSettings]) b.destroy();
   }
 }
-/** Put a mesh's triangles in order of the cell they stand in, so that each cell's can be drawn, or not, by itself. */
+const dropFilm = (f: Film) => { for (const t of [...f.seen, ...f.far, ...f.air, f.whole, ...f.bloom]) t.destroy(); };
+/** Put a mesh's triangles in order of the cell they stand in, so that each cell's can be drawn, or not, by itself, and as plainly as its distance allows. */
 function sortByCell(b: Builder, p: Plan, rooms: (cell: number) => Room[]): Run[] {
-  const cells = new Map<number, number[]>();
-  for (let t = 0; t < b.index.length; t += 3) { const v = b.verts[b.index[t]].p, c = cellOf(p, v[0], v[1]); let list = cells.get(c); if (!list) cells.set(c, (list = [])); list.push(b.index[t], b.index[t + 1], b.index[t + 2]); }
-  const runs: Run[] = []; let first = 0; b.index = [];
-  for (const [cell, list] of [...cells].sort((x, y) => x[0] - y[0])) {
+  const lists = FINE.map((e) => { const cells = new Map<number, number[]>(), index = e ? b.coarse(e) : b.index; for (let t = 0; t < index.length; t += 3) { const v = b.verts[index[t]].p, c = cellOf(p, v[0], v[1]); let list = cells.get(c); if (!list) cells.set(c, (list = [])); list.push(index[t], index[t + 1], index[t + 2]); } return cells; });
+  b.index = [];
+  return [...lists[0]].sort((x, y) => x[0] - y[0]).map(([cell, full]) => {
     const lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
-    for (const i of list) { b.index.push(i); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], b.verts[i].p[k]); hi[k] = Math.max(hi[k], b.verts[i].p[k]); } }
-    runs.push({ first, count: list.length, rooms: rooms(cell), box: [lo, hi] }); first += list.length;
-  }
-  return runs;
+    for (const i of full) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], b.verts[i].p[k]); hi[k] = Math.max(hi[k], b.verts[i].p[k]); }
+    const levels = lists.map((l) => { const list = l.get(cell) ?? [], first = b.index.length; for (const i of list) b.index.push(i); return { first, count: list.length }; });
+    return { levels, rooms: rooms(cell), box: [lo, hi] };
+  });
 }

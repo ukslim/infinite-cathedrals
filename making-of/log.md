@@ -70,7 +70,7 @@ Photographing many salts at once showed two faults that single pictures had not.
 - `10-salts-1-green-blobs-and-all-alike`, `10-salts-2-fixed-and-varied`
 
 ### 13:04 The user finds a shimmer
-"The shimmer is distracting if I zoom through a dusty light shaft. But let's park that as something to fix later." Still parked. There is no footage of it yet, so film it before fixing it.
+"The shimmer is distracting if I zoom through a dusty light shaft. But let's park that as something to fix later." Parked until 15:27, below.
 
 ### 13:11 Furnishing the nave
 - **Flock:** looked like scraps of grey paper, so the birds became gold on one side and dark on the other. `12-flock-1-grey-paper` (top and bottom), `12-flock-2-gold-and-dark`
@@ -102,3 +102,19 @@ A frame of the nave had gone from 55 to 84 ms. The user doubted the measurement,
 ### 14:26 A candle with no reflection
 Comparing pictures with and without the hiding showed one difference: the candles under the tower had lost their reflection in the floor. Hiding had allowed for light that bounces off the floor and then passes through an arch, but not for light that passes through the arch first.
 - `19-lost-reflection-1` (top row: hidden, everything drawn, hidden again)
+
+### 15:27 Fast enough to move
+"It looks beautiful at rest. While moving we get about 22ms per frame and image quality is compromised." The user wanted room for a choir and an ornate screen, without giving up ray tracing. Walking down the nave at 1920×1080, with every pixel shaded, went from 68 ms a frame to 9.
+
+1. **Smoothing edges was the dear part, not ray tracing.** Each pixel was lit up to four times to soften its edges. Now each is lit once, in a slightly different place each frame, and the picture is built from the last dozen or so frames. The building does not move, so a spot seen a moment ago is still right.
+2. **The first try sparkled** along every outline, because the test for "is this the same spot?" kept changing its mind. `20-moving-1-old-and-first-try` (old on the left), then `20-moving-2-old-and-final`.
+3. **Five hundred tiny carvings cost 7 ms.** Only the graphics card knew how many triangles each had, and the browser checks every such drawing in a job of its own. Reading each number back once removed that. It was found late, because an earlier test that left the carvings out had not really left them out, and so "proved" that they cost nothing.
+4. **A graphics card with little to do slows down**, so light frames looked slower than they were, and the page never dared to do more. Frames are now timed three at a time, and the page raises its quality step by step until a frame is late.
+
+### 15:27 The shimmer, at last
+The dusty light shafts shimmered while zooming because each frame guessed afresh where along the shaft to look. The dust now also remembers earlier frames. The user has not judged it yet.
+- `21-shimmer-1-old.mp4`, `21-shimmer-2-fixed.mp4`
+
+### 15:27 Two mistakes made on the way
+- **The morning's sun:** bounced light was no longer worked out once it had settled, but it stopped too soon, so nine o'clock sunlight stayed in the window reveals at three. `23-stale-sun-1-moved-and-fresh` (wrong on the left)
+- **Too plain:** the simplest version of a boss was a dark lump. Triangles turned out to be cheap, so it went back to a finer one. `22-plain-boss-1-too-dark` (right-hand side), `22-plain-boss-2-fixed`

@@ -1,6 +1,6 @@
 /**
  * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|tomb|ledger|tablet|candles|sculpture|new window, ?hour=8..16,
- * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?nocull draws what is hidden too, which must not change the picture.
+ * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
  */
 import type { V3 } from './capital';
 import { Baker } from './bake';
@@ -54,7 +54,7 @@ async function start() {
     document.body.classList.remove('ready');
     await new Promise((r) => setTimeout(r, 30)); // let the message show
     const t = performance.now(), next = new Nave(d, layouts, pipes, baker, salt), old = nave as Nave | undefined;
-    nave = next; round = piers(nave.plan); nave.showAll = q.has('nocull');
+    nave = next; round = piers(nave.plan); nave.showAll = q.has('nocull'); nave.share = q.has('share') || still ? num('share', 1) : SHARES[step];
     (views[q.get('view') ?? 'nave'] ?? views.nave)();
     if (q.has('x') || q.has('y') || q.has('z')) look.eye = [num('x', look.eye[0]), num('y', look.eye[1]), num('z', EYE)];
     look.yaw = q.has('yaw') ? num('yaw', 0) * RAD : look.yaw; look.pitch = q.has('pitch') ? num('pitch', 0) * RAD : look.pitch; zoomTo = num('zoom', zoomTo); look.fov = 2 * Math.atan(Math.tan(WIDE / 2) / zoomTo);
@@ -73,15 +73,22 @@ async function start() {
   slider.value = String(hour); slider.oninput = () => { hour = Number(slider.value); };
   $('pass').onclick = () => { passing = !passing; $('pass').setAttribute('aria-pressed', String(passing)); };
 
-  // While things move and frames come late, draw fewer pixels. Standing still brings them all back.
-  let share = 1, moving = 0, lastSeen = '';
-  const resize = () => { const k = Math.min(devicePixelRatio, 2) * (moving > 0 ? share : 1), w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k)); if (w === canvas.width && h === canvas.height) return; canvas.width = w; canvas.height = h; };
+  // The picture always has every pixel, but only a share of them are shaded in each frame. The rest are remembered from the frames before.
+  const SHARES = [0.34, 0.4, 0.46, 0.52, 0.6, 0.7, 0.85, 1]; // across, and again down
+  let step = 3, waited = 0, late = 16, patience = 1, tried = false, idle = 0, lastSeen = '';
+  const resize = () => { const k = Math.min(devicePixelRatio, 2), w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k)); if (w === canvas.width && h === canvas.height) return; canvas.width = w; canvas.height = h; lastSeen = ''; };
+  /**
+   * Shade as many as the GPU can manage in time for a smooth 60 frames a second. A GPU with little to do slows its clock, so its times
+   * cannot say how much more it could take: the only way to know is to try a step up, and wait longer before the next try if that was too much.
+   */
   const pace = (dt: number) => {
-    const now = JSON.stringify([look, hour]);
-    moving = now === lastSeen ? moving - dt : 0.4; lastSeen = now;
-    if (still) moving = 0;
-    if (moving > 0) { if (slow > 24) { share = Math.max(0.4, share * 0.85); slow = 18; } else if (slow < 17.5 && share < 1) { share = Math.min(1, share * 1.05); slow = 19; } }
-    resize();
+    if (q.has('share') || still) { nave.share = num('share', 1); return; }
+    if (idle > 0.3) { nave.share = SHARES[Math.min(step + 3, SHARES.length - 1)]; late = 16; waited = 0; return; } // nothing moves, so a late frame cannot be seen
+    late = late * 0.9 + Math.min(100, dt * 1000) * 0.1; waited += dt;
+    const go = (by: number) => { step += by; tried = by > 0; waited = 0; late = 16; }, busy = nave.carvings.waiting > 0; // cutting carvings also takes time, but soon ends
+    if (late > 18.5) { if (waited > 0.3 && nave.took > 14 && step > (busy ? 1 : 0)) { patience = tried ? Math.min(60, patience * 2) : 2; go(-1); } }
+    else if (waited > patience && step < SHARES.length - 1 && !busy) go(1);
+    nave.share = SHARES[step];
   };
   resize();
 
@@ -118,10 +125,13 @@ async function start() {
     const zoom = Math.tan(WIDE / 2) / Math.tan(look.fov / 2), eased = Math.abs(zoomTo / zoom - 1) < 0.002 ? zoomTo : zoom * (zoomTo / zoom) ** Math.min(1, dt * 9);
     if (eased !== zoom) look.fov = 2 * Math.atan(Math.tan(WIDE / 2) / eased);
     slow = slow * 0.9 + Math.min(gap, 2) * 100;
-    pace(gap);
-    nave.draw(context.getCurrentTexture(), look, sunAt(hour));
+    resize();
+    // Once nothing moves and the picture is clean, leave the GPU alone.
+    const now_ = JSON.stringify([look, hour, salt]), same = now_ === lastSeen, rest = same && nave.finished; lastSeen = now_; idle = same ? idle + dt : 0;
+    if (!rest) pace(gap);
+    if (!rest) nave.draw(context.getCurrentTexture(), look, sunAt(hour));
     if (nave.settled) document.body.classList.add('settled');
-    if (Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) $('stats').textContent = `${Math.floor(hour)}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}, ${zoom.toFixed(1)}×, ${slow.toFixed(0)} ms a frame${canvas.width < canvas.clientWidth * Math.min(devicePixelRatio, 2) - 2 ? ` at ${Math.round(share * 100)}% size` : ''}${nave.carvings.waiting ? `, ${nave.carvings.waiting} carvings to cut` : ''}`;
+    if (Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) $('stats').textContent = `${Math.floor(hour)}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}, ${zoom.toFixed(1)}×, ${rest ? 'resting' : `${slow.toFixed(0)} ms a frame, ${Math.round(nave.share ** 2 * 100)}% of pixels fresh`}${nave.carvings.waiting ? `, ${nave.carvings.waiting} carvings to cut` : ''}`;
   };
   if (still) document.body.classList.add('quiet');
   history.replaceState(null, '', `${location.search}#${encodeURIComponent(salt)}`);

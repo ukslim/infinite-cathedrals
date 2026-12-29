@@ -19,7 +19,7 @@ struct Frame {
   aisle: vec4f, clere: vec4f,      // half-width, bottom, top; for aisle also the limewash, for clerestory the first bay drawn
   lo: vec4f, size: vec4f,          // box of the volumes; lo.w: height of the warm lamps, size.w: their strength
   endAt: vec4f,                    // y of the west and east walls; spare; strength of the painting on the vault
-  mirror: vec4f,                   // height of the plane being mirrored
+  mirror: vec4f,                   // height of the plane being mirrored; how many pixels are shaded for each pixel of the picture, across
   stone: vec4f,                    // tint of the walls; pattern of the floor: 0 flags with some dark, 1 flags, 2 cornerwise squares, 3 squares with small black ones
   extra: vec4f,                    // 1 when drawing a reflection; day (0..1); width and height of the picture
   cross: vec4f,                    // middle of the crossing along y, half its length along y, x where the transept's own windows begin, x of the glass in its end walls

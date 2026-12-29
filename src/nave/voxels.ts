@@ -21,7 +21,7 @@ export const crossField = (p: Plan, rough = 0.125): Field => {
   };
 };
 /** Part of the building, with the triangles to use and where it is moved to. */
-export interface Piece { b: Builder; index?: number[]; move?: (v: P3) => P3 }
+export interface Piece { b: Builder; index?: ArrayLike<number>; move?: (v: P3) => P3 }
 
 export function voxelise({ lo, size, rough, wraps, from, beyond }: Field, parts: Piece[]): Voxels {
   const dims = size.map((s) => Math.round(s / rough)) as P3;
