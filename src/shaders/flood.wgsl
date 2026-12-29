@@ -1,5 +1,5 @@
-// Distance from every voxel to the nearest stone surface, by jump flooding. Wraps along y.
-struct Job { dims: vec3u, step: u32, voxel: vec3f, pad: f32, stone: vec4f } // stone: its tint
+// Distance from every voxel to the nearest stone surface, by jump flooding. Wraps along y if asked.
+struct Job { dims: vec3u, step: u32, voxel: vec3f, wraps: f32, stone: vec4f } // stone: its tint
 @group(0) @binding(0) var<uniform> J: Job;
 @group(0) @binding(1) var<storage, read> cells: array<u32>;   // material + 1 where stone passes, or 0; bit 8: open air
 @group(0) @binding(2) var<storage, read> was: array<u32>;
@@ -11,7 +11,7 @@ fn pack(c: vec3u) -> u32 { return c.x | (c.y << 10u) | (c.z << 20u); }
 fn gap(c: vec3u, s: u32) -> f32 {
   var d = vec3f(vec3i(c) - vec3i(vec3u(s & 1023u, (s >> 10u) & 1023u, s >> 20u)));
   let n = f32(J.dims.y);
-  d.y -= n * round(d.y / n);
+  if (J.wraps > 0.5) { d.y -= n * round(d.y / n); }
   return length(d * J.voxel);
 }
 @compute @workgroup_size(4, 4, 4) fn start(@builtin(global_invocation_id) c: vec3u) {
@@ -27,7 +27,7 @@ fn gap(c: vec3u, s: u32) -> f32 {
   for (var i = 0; i < 27; i++) {
     var q = vec3i(c) + (vec3i(i % 3, (i / 3) % 3, i / 9) - 1) * i32(J.step);
     if (q.x < 0 || q.z < 0 || q.x >= n.x || q.z >= n.z) { continue; }
-    q.y = ((q.y % n.y) + n.y) % n.y;
+    if (J.wraps > 0.5) { q.y = ((q.y % n.y) + n.y) % n.y; } else if (q.y < 0 || q.y >= n.y) { continue; }
     let s = was[at(vec3u(q))];
     if (s == NONE) { continue; }
     let e = gap(c, s);

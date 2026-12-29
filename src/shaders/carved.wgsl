@@ -48,7 +48,7 @@ fn hold(e: vec3f) -> vec4f { let c = clamp(e, vec3f(0.0), vec3f(4000.0)); return
   var c = albedo * (sum + lamps(in.p, n) / PI);
   let nl = dot(n, F.sun);
   if (nl > 0.0 && dot(n0, F.sun) > -0.05) {
-    let g = sunThrough(in.p) * sunShadow(in.p + F.sun * 0.16, j);
+    let ray = sunRay(in.p); let g = ray.colour * sunShadow(in.p + F.sun * 0.16, ray.wide, j);
     if (max(g.r, max(g.g, g.b)) > 0.001) {
       let d = unrotate(F.sun); let start = in.l + nl0 * voxel * 0.9; var u = voxel * (0.4 + 0.6 * j); var lit = 1.0;
       for (var i = 0; i < 40; i++) {

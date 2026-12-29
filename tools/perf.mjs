@@ -23,6 +23,7 @@ const frames = await page.evaluate(async () => {
   for (const [name, look] of Object.entries({
     'down the nave': { eye: [-0.9, -24, 1.65], yaw: 0.03, pitch: 0.1, fov: 1.01 }, 'floor': { eye: [-2.6, -7, 1.65], yaw: 0.4, pitch: -0.3, fov: 1.01 },
     'vault, 13x': { eye: [0.6, -5.2, 1.65], yaw: -0.1, pitch: 1.28, fov: 0.085 }, 'aisle': { eye: [-8.4, -9, 1.65], yaw: 0.04, pitch: 0.07, fov: 1.01 },
+    'crossing': { eye: [-1.4, nave.plan.cross.y - 9.5, 1.65], yaw: 0.16, pitch: 0.46, fov: 1.01 }, 'transept': { eye: [-3, nave.plan.cross.y - 1.6, 1.65], yaw: 1.48, pitch: 0.22, fov: 1.01 },
   })) {
     for (let i = 0; i < 40; i++) { nave.draw(target, look, sun); await d.queue.onSubmittedWorkDone(); if (!nave.carvings.waiting) break; }
     const ms = [];

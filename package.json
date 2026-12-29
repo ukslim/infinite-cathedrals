@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "shots": "node tools/shots.mjs",
+    "hidden": "node tools/hidden.mjs",
     "perf": "node tools/perf.mjs",
     "passes": "node tools/passes.mjs",
     "images": "node tools/images.mjs"

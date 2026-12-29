@@ -14,7 +14,9 @@ fn unpack(e: vec2f) -> vec3f {
   return normalize(n);
 }
 fn emit(v: In, p: vec3f) -> Out { return Out(F.view * vec4f(p, 1.0), p, unpack(v.n), v.uv, f32((v.kind >> 8u) & 255u) / 255.0, v.kind & 255u, i32((v.kind >> 16u) & 255u)); }
-@vertex fn vs(v: In) -> Out { return emit(v, v.p + vec3f(0.0, (F.clere.w + f32(v.i)) * F.bay, 0.0)); }
+/** Every piece of the building is drawn where its entry in `F.places` puts it. */
+fn put(p: vec3f, i: u32) -> vec3f { let t = F.places[i]; return vec3f(t.x * p.x - t.y * p.y + t.z, t.y * p.x + t.x * p.y + t.w, p.z); }
+@vertex fn vs(v: In) -> Out { var o = emit(v, put(v.p, v.i)); let t = F.places[v.i]; o.n = vec3f(t.x * o.n.x - t.y * o.n.y, t.y * o.n.x + t.x * o.n.y, o.n.z); return o; }
 @vertex fn vsOnce(v: In) -> Out { return emit(v, v.p); }
 
 /** For the pass that lays down depth alone. */
@@ -67,7 +69,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       n = normalize(n + vec3f((hash3(vec3i(i32(row), i32(k), 23)) - 0.5) * 0.007, (hash3(vec3i(i32(row), i32(k), 29)) - 0.5) * 0.007, 0.0) + (vec3f(noise(vec3f(p.xy * 5.0, 1.0)), noise(vec3f(p.xy * 5.0, 2.0)), 0.5) - 0.5) * 0.006);
       gap = joint(d, px);
       // A ledger stone, if this bay has one.
-      let slab = F.bays[bayOf(p.y)].ledger; let hold_ = vec2f(slab.z, slab.z * 2.0);
+      let slab = F.bays[bayOf(p)].ledger; let hold_ = vec2f(slab.z, slab.z * 2.0);
       let q = (p.xy - slab.xy) / max(hold_, vec2f(0.01));
       if (slab.w >= 0.0 && all(abs(q) < vec2f(1.0))) {
         let at = vec2f(q.x, -q.y) * 0.5 + 0.5; let page = i32(slab.w);
@@ -149,7 +151,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
 
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let foot = fwidth(in.uv); // before any branch, as derivatives must be
-  if (F.extra.x > 0.5 && in.p.z < F.endGlass.w + 0.004) { discard; }
+  if (F.extra.x > 0.5 && in.p.z < F.mirror.x + 0.004) { discard; }
   if (in.material == 13u) { return hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y))); }
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;
   let n0 = normalize(in.n);
@@ -167,9 +169,9 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
   let nl = dot(s.n, F.sun);
   if (nl > 0.0 && dot(n0, F.sun) > -0.05) {
     let q = in.p + n0 * 0.012;
-    let g = sunThrough(q);
+    let ray = sunRay(q); let g = ray.colour;
     if (max(g.r, max(g.g, g.b)) > 0.001) {
-      let e = F.sunColour * g * sunShadow(q, j) * tombSun(q) * nl;
+      let e = F.sunColour * g * sunShadow(q + n0 * select(0.0, 0.02, ray.wide), ray.wide, j) * tombSun(q) * nl;
       c += e * select(s.colour / PI + gloss(s.n, v, F.sun, s.rough), s.colour * gloss(s.n, v, F.sun, 0.3) * 8.0, metal);
     }
   }
@@ -192,47 +194,17 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
 }
 
 // Glass: the sky behind it, coloured. Lead and paint are in the picture; the surface has a faint shine of its own.
-struct Pane { @builtin(position) clip: vec4f, @location(0) p: vec3f, @location(1) @interpolate(flat) which: u32 }
-@vertex fn vsGlass(@builtin(vertex_index) k: u32, @builtin(instance_index) i: u32) -> Pane {
-  let which = i % 4u; let upper = which >= 2u; let side = select(1.0, -1.0, (which & 1u) == 1u);
-  let r = select(F.aisle, F.clere, upper);
-  let q = vec2f(f32(k & 1u), f32((k >> 1u) & 1u)); // a strip
-  let p = vec3f(side * (select(F.planes.x, F.planes.y, upper) + 0.012), (q.x * 2.0 - 1.0) * r.x + (F.clere.w + f32(i / 4u)) * F.bay, mix(r.y, r.z, q.y));
-  return Pane(F.view * vec4f(p, 1.0), p, which);
-}
 /** The sky as old glass shows it: bent and mottled, never flat. */
 fn behindGlass(d: vec3f, p: vec3f) -> vec3f {
   let wave = vec3f(noise(p * 9.0 + 80.0), noise(p * 9.0), noise(p * 9.0 + 40.0)) - 0.5;
   return outside(normalize(d + wave * 0.25)) * (0.62 + 0.3 * noise(p * 30.0)) * 0.75;
 }
-@fragment fn fsGlass(in: Pane) -> @location(0) vec4f {
-  let away = F.eye - in.p; let far = length(away); let d = -away / far;
-  let upper = in.which >= 2u; let north = (in.which & 1u) == 1u;
-  let slant = max(abs(d.x), 0.2);
-  let c = glassAt(in.p.y, in.p.z, upper, north, F.pixel * far * 0.8 / sqrt(slant));
-  var l = c * behindGlass(d, in.p);
-  l += vec3f(0.012) * along(bounceAt(in.p - vec3f(sign(in.p.x) * 0.4, 0.0, 0.0)), vec3f(-sign(in.p.x), 0.0, 0.0), 0.6667) * 3.0;
-  return hold(l);
-}
-
-/** The end walls are one mesh, drawn twice; the second is turned to face it. */
-@vertex fn vsEnd(v: In) -> Out {
-  let s = select(1.0, -1.0, v.i == 1u);
-  var o = emit(v, vec3f(v.p.x * s, F.endAt[v.i] + v.p.y * s, v.p.z));
-  o.n = vec3f(o.n.xy * s, o.n.z);
-  return o;
-}
-@vertex fn vsEndGlass(@builtin(vertex_index) k: u32, @builtin(instance_index) i: u32) -> Pane {
-  let r = F.ends[i % 3u]; let end = i / 3u; let s = select(1.0, -1.0, end == 1u);
-  let q = vec2f(f32(k & 1u), f32((k >> 1u) & 1u));
-  let p = vec3f(r.x + (q.x * 2.0 - 1.0) * r.y, F.endAt[end] - s * (F.endAt.z + 0.01), mix(r.z, r.w, q.y));
-  return Pane(F.view * vec4f(p, 1.0), p, 4u + i);
-}
-@fragment fn fsEndGlass(in: Pane) -> @location(0) vec4f {
-  let away = F.eye - in.p; let far = length(away); let d = -away / far; let end = (in.which - 4u) / 3u;
-  let uv = vec2f(in.p.x / (2.0 * F.endGlass.x) + 0.5, (F.endGlass.z - in.p.z) / (F.endGlass.z - F.endGlass.y));
-  let lod = log2(max(F.pixel * far * 0.8 * f32(textureDimensions(glass).y) / (F.endGlass.z - F.endGlass.y), 1.0));
-  return hold(textureSampleLevel(glass, filtered, uv, 4 + i32(end), lod).rgb * behindGlass(d, in.p));
+@fragment fn fsGlass(in: Out) -> @location(0) vec4f {
+  let foot = fwidth(in.uv) * vec2f(textureDimensions(glass)); let n = normalize(in.n);
+  if (F.extra.x > 0.5 && in.p.z < F.mirror.x) { discard; }
+  let c = textureSampleLevel(glass, filtered, in.uv, in.layer, log2(max(0.8 * sqrt(foot.x * foot.y), 1.0))).rgb;
+  let l = c * behindGlass(normalize(in.p - F.eye), in.p);
+  return hold(l + vec3f(0.012) * along(bounceAt(in.p + n * 0.4), n, 0.6667) * 3.0);
 }
 
 struct Shade { @builtin(position) clip: vec4f }
@@ -241,3 +213,5 @@ struct Shade { @builtin(position) clip: vec4f }
   let q = onShadow(v.p + vec3f(0.0, (f32(v.i) - 6.0) * F.bay, 0.0));
   return Shade(vec4f(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, q.z, 1.0));
 }
+/** The same for the crossing, where nothing repeats. */
+@vertex fn vsWide(v: In) -> Shade { let q = onWide(put(v.p, v.i)); return Shade(vec4f(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, q.z, 1.0)); }

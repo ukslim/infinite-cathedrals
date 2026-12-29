@@ -6,19 +6,18 @@ import { stream, type Rng } from '../rng';
 import { familiesOf, type Family } from './families';
 import { ledgerText, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
 import { chestTomb, copedStone, frame, tube, type Box } from './memorials';
+import { armAt, bayAt, CELLS, cellOf, GLASS_LAYER, MIDDLE } from './layout';
 import type { Plan } from './plan';
 
-/** Which picture each aisle window holds. The numbers are layers of the glass texture. */
-export const GLASS_LAYER = { mosaicSouth: 0, mosaicNorth: 1, weather: 6, medallions: 7, grisaille: 8 } as const;
 export interface BayThings {
   /** Up to two solid things, for shade. */ boxes: Box[];
   /** Middle, half its width, and the picture of its lettering. */ ledger?: { x: number; y: number; half: number; layer: number };
   candles?: { at: V3; strength: number };
-  windows: [south: number, north: number];
+  /** Pictures in the lower windows. In a transept, the east side comes first. */ windows: [south: number, north: number];
 }
 export interface Spot { from: [number, number]; at: V3; zoom: number }
 export interface Furniture {
-  mesh: Builder; bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment)[]; families: Family[];
+  mesh: Builder; /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment)[]; families: Family[];
   /** Height, middle and half-length of the table of water, when there is one. */ pool?: { at: V3; long: number };
   /** What a visitor cannot walk through. */ solid: Box[];
   spots: Record<string, Spot>;
@@ -26,7 +25,7 @@ export interface Furniture {
 
 export function furnish(p: Plan): Furniture {
   const b = new Builder(), families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
-  const bays: BayThings[] = Array.from({ length: 2 * p.reach + 1 }, () => ({ boxes: [], windows: [0, 1] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing');
+  const bays: BayThings[] = Array.from({ length: CELLS }, () => ({ boxes: [], windows: [0, 1] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing'), last = p.reach + p.cross.quire, cy = p.cross.y;
   const letter = (l: Lettering) => letterings.push(l) - 1;
 
   // The new work comes first, since it gets the best place. There is one new window and one new piece on the floor or in the air.
@@ -36,41 +35,44 @@ export function furnish(p: Plan): Furniture {
     pool = { at: [0, newBay * p.bay, 0.8], long: 2.1 }; waterTable(b, pool.at, 0.42, pool.long);
     const it: Box = { lo: [-0.42, pool.at[1] - pool.long, 0], hi: [0.42, pool.at[1] + pool.long, 0.8] }; at(newBay).boxes.push(it); solid.push(it);
     spots.sculpture = { from: [-0.5, pool.at[1] - 4.3], at: [0, pool.at[1] + 0.6, 0.9], zoom: 1 };
-  } else { flock(b, stream(p.salt, 'nave', 'flock'), p, newBay * p.bay); spots.sculpture = { from: [-1.6, newBay * p.bay - 7.5], at: [0, newBay * p.bay + 0.5, 10.3], zoom: 1.35 }; }
+  } else { flock(b, stream(p.salt, 'nave', 'flock'), cy); spots.sculpture = { from: [-1.3, cy - 8.6], at: [0, cy, 14.2], zoom: 1.15 }; }
 
   // Windows: old glass of three kinds, and one bay of new.
   const modern: [number, 0 | 1] = [g.pick([-3, -2, 1, 2, 3]), g.chance(0.5) ? 0 : 1];
-  for (let bay = -p.reach; bay <= p.reach; bay++) for (const side of [0, 1] as const) {
+  const old = (side: 0 | 1, r: number) => (r < 0.45 ? side : r < 0.75 ? GLASS_LAYER.medallions : GLASS_LAYER.grisaille);
+  for (let bay = -p.reach; bay <= last; bay++) for (const side of [0, 1] as const) {
     const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'glass').next();
     // The middle bay stands for all of them when bounced light is worked out, so it keeps the commonest kind.
-    at(bay).windows[side] = bay === modern[0] && side === modern[1] ? GLASS_LAYER.weather : bay === 0 || r < 0.45 ? side : r < 0.75 ? GLASS_LAYER.medallions : GLASS_LAYER.grisaille;
+    at(bay).windows[side] = bay === modern[0] && side === modern[1] ? GLASS_LAYER.weather : bay === 0 ? side : old(side, r);
   }
+  for (const s of [-1, 1]) for (let k = 2; k < p.cross.ends.length; k++) for (const side of [0, 1] as const) bays[MIDDLE + s * k].windows[side] = old(side, stream(p.salt, 'transept', s, k, side, 'glass').next());
   spots['new window'] = { from: [(modern[1] ? -1 : 1) * 7.0, modern[0] * p.bay - 1.0], at: [(modern[1] ? -1 : 1) * p.aisle.glass, modern[0] * p.bay, 4.7], zoom: 1.05 };
 
   // Tombs under the arcades. The middle bay always has one.
-  for (let bay = -p.reach + 1; bay < p.reach; bay++) for (const side of [1, -1]) {
+  for (let bay = -p.reach + 1; bay < last; bay++) for (const side of [1, -1]) {
+    if (bay === p.reach) continue;
     const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tomb');
     const always = bay === 0 && side === 1;
     if (!(always || r.chance(0.26)) || (water && bay === newBay) || at(bay).boxes.length > 1) continue;
-    const where: V3 = [side * p.pier.x, bay * p.bay, 0], first = r.int(0, 3), it = always || r.chance(0.68) ? chestTomb(b, r, where, [first, (first + r.int(1, 3)) % 4]) : copedStone(b, r, where);
+    const where: V3 = [side * p.pier.x, bayAt(p, bay), 0], first = r.int(0, 3), it = always || r.chance(0.68) ? chestTomb(b, r, where, [first, (first + r.int(1, 3)) % 4]) : copedStone(b, r, where);
     at(bay).boxes.push(it); solid.push(it);
   }
   spots.tomb = { from: [2.6, -2.0], at: [p.pier.x, 0.1, 0.55], zoom: 1.6 };
 
-  for (let bay = -p.reach; bay <= p.reach; bay++) {
+  for (let bay = -p.reach; bay <= last; bay++) {
     const r = stream(p.salt, 'nave', `bay ${bay}`, 'ledger');
     if (bay !== 0 && !r.chance(0.6)) continue;
     // Clear of the piers, the tombs, and anything standing in the middle.
-    const nave = bay === 0 || r.chance(0.6), x = nave ? (water && bay === newBay ? (r.chance(0.5) ? 1 : -1) * r.range(1.7, 2.6) : r.range(-1.8, 1.8)) : (r.chance(0.5) ? 1 : -1) * r.range(7.9, 9.4), y = bay * p.bay + r.range(-0.6, 0.6);
-    at(bay).ledger = { x, y, half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, bay, families)) };
+    const nave = bay === 0 || r.chance(0.6), x = nave ? (water && bay === newBay ? (r.chance(0.5) ? 1 : -1) * r.range(1.7, 2.6) : r.range(-1.8, 1.8)) : (r.chance(0.5) ? 1 : -1) * r.range(7.9, 9.4), y = bayAt(p, bay) + r.range(-0.6, 0.6);
+    at(bay).ledger = { x, y, half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `bay ${bay}`, families)) };
   }
   const slab = at(0).ledger!; spots.ledger = { from: [slab.x + 0.1, slab.y - 1.7], at: [slab.x, slab.y, 0], zoom: 1.25 };
 
   // Tablets along the aisle walls, between the bench and the sill, one or two to a bay.
-  for (let bay = -p.reach; bay <= p.reach; bay++) for (const side of [1, -1] as const) {
-    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tablets'), n = bay === 0 && side === 1 ? 2 : r.pick([0, 1, 1, 2, 2]);
+  for (let bay = -p.reach; bay <= last; bay++) for (const side of [1, -1] as const) {
+    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tablets'), n = bay === 0 && side === 1 ? 2 : r.pick(bay > p.reach ? [0, 0, 1] : [0, 1, 1, 2, 2]);
     for (let i = 0; i < n; i++) {
-      const s = n === 1 ? r.range(-0.6, 0.6) : (i - 0.5) * r.range(1.75, 1.95), z = r.range(1.24, 1.3), wall = new Wall(b, side, p.aisle.outer, bay * p.bay, s, z);
+      const s = n === 1 ? r.range(-0.6, 0.6) : (i - 0.5) * r.range(1.75, 1.95), z = r.range(1.24, 1.3), wall = new Wall(b, side, p.aisle.outer, bayAt(p, bay), s, z);
       tablet(wall, r, (form, tall) => { const l = tabletText(p.salt, `bay ${bay}/${side}/tablet ${i}`, families, form, tall); return { layer: letter(l), coat: families.indexOf(l.family) }; });
       if (bay === 0 && side === 1 && !i) spots.tablet = { from: [p.aisle.outer - 1.75, bay * p.bay - side * s], at: [p.aisle.outer, bay * p.bay - side * s, z + 0.08], zoom: 1.15 };
     }
@@ -84,9 +86,21 @@ export function furnish(p: Plan): Furniture {
     hatchment(w, 0.66, layer);
   }
 
+  // The transepts: made as if beside a bay of the nave, then turned into place.
+  for (const [name, s] of [['north', -1], ['south', 1]] as const) for (let k = 2; k < p.cross.ends.length; k++) {
+    const r = stream(p.salt, 'transept', name, k), here = new Builder(), cell = bays[MIDDLE + s * k], quarters = s > 0 ? 3 : 1, x0 = s * armAt(p, k), tomb = r.chance(0.6) ? r.pick([1, -1]) : 0, turn = ([x, y, z]: V3): V3 => [x0 + s * y, cy - s * x, z];
+    if (tomb) {
+      const first = r.int(0, 3), it = chestTomb(here, r, [tomb * 3.1, 0, 0], [first, (first + r.int(1, 3)) % 4]), a = turn(it.lo), z = turn(it.hi), box: Box = { lo: [Math.min(a[0], z[0]), Math.min(a[1], z[1]), 0], hi: [Math.max(a[0], z[0]), Math.max(a[1], z[1]), it.hi[2]] };
+      cell.boxes.push(box); solid.push(box);
+    }
+    for (const side of [1, -1] as const) if (r.chance(0.5)) tablet(new Wall(here, side, p.wall.nave, 0, r.range(-0.6, 0.6), r.range(1.24, 1.3)), r, (form, tall) => { const l = tabletText(p.salt, `${name} transept ${k}/${side}`, families, form, tall); return { layer: letter(l), coat: families.indexOf(l.family) }; });
+    b.place(here, quarters, [x0, cy]);
+    if (r.chance(0.6)) cell.ledger = { x: x0 + r.range(-0.8, 0.8), y: cy + s * tomb * 1.0 + r.range(-0.3, 0.3), half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `${name} transept ${k}`, families)) };
+  }
+
   // Candles by two of the tombs, or by a pier if tombs are scarce.
-  const places = solid.filter((q) => q.hi[0] - q.lo[0] < 1.2 && Math.abs(q.lo[0] + q.hi[0]) > 4).map((q): V3 => { const side = Math.sign(q.lo[0]); return [side * (p.pier.x - 1.05), q.hi[1] + 0.12, 0]; });
-  for (const c of [places.find((q) => Math.abs(q[1]) < 2), places.find((q) => q[1] > 4), places.find((q) => q[1] < -4)]) {
+  const places = solid.filter((q) => q.hi[0] - q.lo[0] < 1.2 && Math.abs(q.lo[0] + q.hi[0]) > 4 && Math.abs((q.lo[1] + q.hi[1]) / 2 - cy) > p.cross.half).map((q): V3 => { const side = Math.sign(q.lo[0]); return [side * (p.pier.x - 1.05), q.hi[1] + 0.12, 0]; });
+  for (const c of [places.find((q) => Math.abs(q[1]) < 2), places.find((q) => q[1] > 4 && q[1] < cy), places.find((q) => q[1] < -4)]) {
     if (!c) continue;
     const bay = Math.round(c[1] / p.bay), r = stream(p.salt, 'nave', `bay ${bay}`, 'candles');
     const flames = candleStand(b, r, c);
@@ -94,8 +108,14 @@ export function furnish(p: Plan): Furniture {
     solid.push({ lo: [c[0] - 0.24, c[1] - 0.24, 0], hi: [c[0] + 0.24, c[1] + 0.24, 1.3] });
     spots.candles ??= { from: [c[0] - Math.sign(c[0]) * 2.4, c[1] - 1.5], at: [c[0], c[1], 1.1], zoom: 1.5 };
   }
+  // And one under the tower.
+  const c0: V3 = [r0(p) * -1, cy - r0(p), 0], flames = candleStand(b, stream(p.salt, 'crossing', 'candles'), c0);
+  bays[cellOf(p, c0[0], c0[1])].candles = { at: [c0[0], c0[1], flames.high], strength: flames.count };
+  solid.push({ lo: [c0[0] - 0.24, c0[1] - 0.24, 0], hi: [c0[0] + 0.24, c0[1] + 0.24, 1.3] });
   return { mesh: b, bays, letterings, boards, families, pool, solid, spots };
 }
+
+const r0 = (p: Plan) => p.pier.x - p.cross.rim - 0.75;
 
 // ---- things on walls
 
@@ -224,12 +244,12 @@ function waterTable(b: Builder, at: V3, hx: number, hy: number) {
 /**
  * "Murmuration": a thousand or so small folded birds, gilded on one face and dark on the other,
  * hung in the shape of a flock as it turns, so that it flickers from gold to black as you walk under it. */
-function flock(b: Builder, g: Rng, p: Plan, y0: number) {
+function flock(b: Builder, g: Rng, y0: number) {
   const phase = g.range(0, 6.28), hand = g.chance(0.5) ? 1 : -1, N = 1300;
-  // The flock is a sheet that twists as it goes along the nave, thick in the middle and drawn out to strings at its ends.
+  // The flock is a sheet that twists as it climbs across the crossing into the light of the tower, thick in the middle and drawn out to strings at its ends.
   const sheet = (u: number, v: number): V3 => {
-    const a = hand * 0.75 * Math.sin(u * 4.4 + phase), wide = 0.25 + 2.75 * Math.sin(Math.PI * Math.min(1, Math.max(0, u * 0.94 + 0.03))) ** 1.3, x = 1.0 * Math.sin(u * 4.2 + phase), z = 10.7 + 1.3 * Math.sin(u * 5.1 + 1.3 + phase * 0.5) + 0.8 * u;
-    return [x + Math.cos(a) * wide * v, y0 + lerp(-0.95, 1.05, u) * p.bay * 1.15, z + Math.sin(a) * wide * v * 0.8 + 0.5 * v * v];
+    const a = hand * 0.75 * Math.sin(u * 4.4 + phase), wide = 0.25 + 2.75 * Math.sin(Math.PI * Math.min(1, Math.max(0, u * 0.94 + 0.03))) ** 1.3, x = 1.0 * Math.sin(u * 4.2 + phase), z = 11.2 + 1.2 * Math.sin(u * 5.1 + 1.3 + phase * 0.5) + 6.5 * u;
+    return [x + Math.cos(a) * wide * v, y0 + lerp(-3.9, 3.7, u), z + Math.sin(a) * wide * v * 0.8 + 0.5 * v * v];
   };
   for (let i = 0; i < N; i++) {
     const u = Math.min(0.999, Math.max(0.001, 0.5 + 0.5 * Math.sin((g.next() - 0.5) * Math.PI) * (0.55 + 0.45 * g.next()))), v = Math.sign(g.next() - 0.5) * (g.next() ** 0.8) * (0.35 + 0.65 * g.next()), c = sheet(u, v), q = sheet(u + 0.02, v), side0 = sheet(u, v + 0.05);

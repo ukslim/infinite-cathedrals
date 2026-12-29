@@ -120,7 +120,13 @@ Added the same day, though still unseen by the user:
 - candle stands that light what is near them
 - painted vaults in some buildings, and a choice of floors and stone colours
 - a medallion window, a grisaille window and an abstract modern window in the aisles
-- one of two modern works, "Level" or "Murmuration" (see `07-modern-works.md`). Murmuration hangs in the nave and does not move, since there is no crossing yet
+- one of two modern works, "Level" or "Murmuration" (see `07-modern-works.md`). Murmuration hangs under the tower and does not move
+
+Then, also unseen by the user when this was written:
+
+- a **crossing** with four great arches and a lantern tower: a blind arcade, two groups of windows to a side, and its own vault
+- **transepts** without aisles, one or two bays beyond the crossing. The south one ends in the great lancets, the north one in five tall narrow lights of grisaille, after York
+- an **eastern arm** of three to five plain bays, to be replaced by a quire
 
 ### Questions it must answer
 

@@ -82,3 +82,23 @@ Photographing many salts at once showed two faults that single pictures had not.
 1. `16-chest-1-arches-through-lid` (top row, middle): nine salts side by side showed arch tips poking up through a tomb lid.
 2. `16-chest-2-shields-buried`: lowering the arches fixed that and passed its test, but the shields hung from the arches and sank into the base. The test only looked at the lid. The retaken picture gave it away.
 3. `16-chest-3-fixed`: more, narrower panels on a low chest, shields in the middle of each, and a test for the shields as well.
+
+### 14:06 The crossing
+Four great arches, a tower you can look up into, two transepts and an eastern arm. Unlike the nave, the crossing cannot be one bay repeated, so it needed its own way of storing light. After one clashing name in a shader was put right, the first picture was close to the final one.
+- `17-crossing-1-first-picture`
+- `17-crossing-2-flock-in-tower`: the hanging birds moved from the nave to the tower, into the sun shafts.
+- `17-crossing-3-eight-salts`
+
+### 14:08 The ghost pier
+A black pillar of shadow stood against the east wall with nothing casting it. The stored light assumes a pier at both ends of every bay, but each bay only builds the one at its far end. The nave's west wall had the same fault from the first day, and nobody had looked there.
+- `18-ghost-pier-1-shadow-only`, `18-ghost-pier-2-fixed`
+
+### 14:12 Hiding what cannot be seen
+Rooms are now drawn only where they show through the crossing's arches. A test that looks along thousands of random lines of sight found a mistake at once: a sliver of the crossing can also be seen under the last arch of each arcade. Then the count of what had been saved was a surprise, because from most places it was very little. Things off the screen were being skipped already, and the time goes on lighting pixels, not on drawing shapes.
+
+### 14:19 The crossing makes the nave slower
+A frame of the nave had gone from 55 to 84 ms. The user doubted the measurement, because other work was using the graphics card. So old and new were timed in turns, each only once the card was quiet, and the slowdown was real. The cause was not the new stone but the new lighting: every pixel, even far down the nave, first asked whether it was near the crossing. Now anything the crossing and its sunlight cannot reach is drawn by a version of the shader that never asks. That brought it to 62 ms, with the crossing in view.
+
+### 14:26 A candle with no reflection
+Comparing pictures with and without the hiding showed one difference: the candles under the tower had lost their reflection in the floor. Hiding had allowed for light that bounces off the floor and then passes through an arch, but not for light that passes through the arch first.
+- `19-lost-reflection-1` (top row: hidden, everything drawn, hidden again)

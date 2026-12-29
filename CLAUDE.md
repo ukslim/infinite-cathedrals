@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A walkable English medieval cathedral, generated procedurally and rendered in real time, with stained glass, tombs, paintings and carving at close to the density of a real one.
 
-**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), and furnishings for that nave, which await the user's verdict.
+**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. The user has not given a verdict on the last two.
 
 ## Commands
 
@@ -15,16 +15,24 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - `npm run build`: type-check, then build both pages.
 - `npm run shots -- <outDir> "name=view=boss&hour=14#wells@1000x700"`: screenshots in headless Chrome; add `page=capital` for the carving page. Shader errors show up here and nowhere else, so run it after any change to WGSL. "Still settling" only means the picture may be a little grainy.
 - `npm run perf`: times a frame of the nave from four places, and the cutting of capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
+- `npm run hidden`: checks that leaving out hidden parts never changes the picture. Run it after touching `sight.ts` or `layout.ts`.
 - `npm run images`: downloads any reference pictures missing from `research/images`, which git ignores.
 
 ## How the nave works
 
-- `src/nave/plan.ts` turns a salt into measurements, `build.ts` turns those into the mesh of **one bay**, and the shader repeats it 11 times. Only the carvings, the furnishings and the end walls are not repeated.
+- `src/nave/plan.ts` turns a salt into measurements, `build.ts` turns those into the mesh of **one bay**, and `cross.ts` makes the crossing and the transepts' bays from the same parts. Each piece is built once.
+- `src/nave/layout.ts` says where every copy stands (`Part`: quarter turns, then a move) and which *room* it belongs to: `nave`, `crossing` (with the transepts) or `quire` (the plain eastern arm). The shader gets the same list as `F.places`, indexed by instance.
+- What is in each bay goes by *cell*: 0 to 10 along the nave, 11 to 15 the eastern arm, 16 to 22 across the transepts from north to south, with the crossing at 19. `cellOf` in `layout.ts` and `bayOf` in `light.wgsl` must agree.
+- `src/nave/sight.ts` leaves out what cannot be seen. Each room gets the parts of the screen where it shows through the arches of the crossing; pieces, panes, furnishings and carvings outside them are skipped, in reflections too. `?nocull` turns this off, along with the `Far` shaders. Walls inside a room do not count as hiding anything.
 - Axes: x across (south is +x), y along (east is +y), z up. y = 0 is the middle of a bay; piers stand at its ends.
 - `src/geometry/profile.ts` traces mouldings from 2D solids and works out how shut-in each groove is. `mesh.ts` sweeps them. Every surface is a grid, so `Builder.coarse(error)` can make a plainer version from the same points. Let adjoining pieces overlap slightly: if they only touch, light shows through the crack.
-- Light is stored for one bay and wraps along y (`light.wgsl`): a shadow map sheared along the sun, a volume of distances (`voxels.ts`, `flood.wgsl`), and a grid of bounced light (`probes.wgsl`). Anything that is not in every bay is missing from them, so furnishings and end walls have their own shadow code there. Each bay's exceptions (two solid boxes, a ledger, candles, which picture is in each window) are in `F.bays`, looked up with `bayOf(y)`. The bay must be sealed, or light leaks in; a test checks that.
+- The crossing sits between the nave and the eastern arm and is `2 * cross.half` long, so bays beyond it are shifted by that much (`bayAt`; `along_` in the shader).
+- Light is kept in two stores. The nave's is stored for one bay and wraps along y (`light.wgsl`): a shadow map sheared along the sun, a volume of distances (`voxels.ts`, `flood.wgsl`), and a grid of bounced light (`probes.wgsl`). The crossing has its own, which do not wrap: distances for one quarter of it, mirrored for the rest, bounced light for the whole, and a shadow map looking along the sun (`wideMap`). `bounceAt` blends the two where they meet. Anything that is not in every bay is missing from the nave's, so furnishings and end walls have their own shadow code there. The reverse also happens: the nave's store believes in a pier at both ends of every bay, so one must really stand there. Each bay's exceptions (two solid boxes, a ledger, candles, which picture is in each window) are in `F.bays`, looked up with `bayOf(y)`. The bay and the crossing must be sealed, or light leaks in; tests check that.
 - Sunlight looks back along the sun to the glass picture (`sunThrough`), so floor pools, dust shafts and bounce all take their colour from the same windows (`glass.wgsl`).
 - `carvings.ts` cuts capitals and bosses when their size on screen calls for it.
+- `walk.ts` keeps the visitor off piers, walls and furnishings.
+- Most of a frame goes on shading pixels, not on geometry: about 50 of 62 ms looking down the nave at 1920×1080 on an M4 Pro. So hiding rooms saves little, and a question asked at every pixel costs a lot. Everything `farFromCrossing` is drawn by pipelines ending in `Far`, compiled with `CROSSING = false`, which drops the crossing's part of `light.wgsl`. Do the same for the next special room.
+- To compare speeds, time old and new in turns, each only when the GPU is quiet. The user often runs other GPU work, and a single pair of runs has misled before.
 - `renderer.ts` runs the passes. While nothing moves, frames are averaged; while moving on a slow GPU, `main.ts` lowers the resolution.
 - `writeFrame` in `renderer.ts` and the `Frame` and `Things` structs in `light.wgsl` must match, field for field.
 
@@ -34,7 +42,7 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - `families.ts` invents four families with arms for each salt. Tombs, hatchments, tablets and ledgers all draw on them, so the same names and shields recur through the building.
 - `inscriptions.ts` draws lettering and painted boards with a 2D canvas into two texture arrays. A vertex carries its picture's layer in `kind`, next to its material (`M` in `mesh.ts`) and how open it is to the light.
 - `memorials.ts` makes the tombs. Sizes vary with the salt, so check a new shape over many salts; `test/furnish.test.ts` does this for tombs and tablets.
-- `glass.wgsl` paints nine glass pictures once per building. `GLASS_LAYER` in `furnish.ts` gives their numbers.
+- `glass.wgsl` paints eleven glass pictures once per building. `GLASS_LAYER` in `layout.ts` gives their numbers.
 
 ## How the capital works
 
@@ -74,7 +82,7 @@ We will be creating a making-of video, so keep records, images of failures and f
 
 These came from Claude's suggestions. Confirm them with the user before building on them:
 
-- Three modern commissions, already built from the proposals in `research/07-modern-works.md`: an abstract "weather" window in every building, and either "Level" (a table of still water) or "Murmuration" (a hanging flock of metal birds), by salt.
+- Three modern commissions, already built from the proposals in `research/07-modern-works.md`: an abstract "weather" window in every building, and either "Level" (a table of still water) or "Murmuration" (a flock of metal birds hung under the tower), by salt.
 - Hybrid renderer on WebGPU: distance fields generate the carving, then get baked to meshes as it grows on screen. Both pages work this way.
 - The salt picks a simulated history (region, dates, disasters, donors), and the building follows from it.
 - Each object gets its own random stream (`stream()` in `src/rng.ts`), seeded from the salt plus its address in the building, so results do not depend on the order things are generated.

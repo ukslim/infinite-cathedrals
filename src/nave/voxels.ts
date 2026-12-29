@@ -1,28 +1,50 @@
-/** Marks which voxels of one bay hold stone, and which are open air that a visitor could reach. */
+/** Marks which voxels of one bay, or of the crossing, hold stone, and which are open air that a visitor could reach. */
 import { M, type Builder } from '../geometry/mesh';
+import { END_DEPTH } from './build';
 import type { Plan } from './plan';
 
 export interface Voxels { dims: [number, number, number]; voxel: [number, number, number]; lo: [number, number, number]; size: [number, number, number]; cells: Uint32Array<ArrayBuffer>; air: number }
 
-export function voxelise(p: Plan, parts: Builder[], rough = 0.085): Voxels {
-  const lo: [number, number, number] = [-12.6, -p.bay / 2, -0.35], size: [number, number, number] = [25.2, p.bay, p.vault.ridge + 0.9], dims = size.map((s) => Math.round(s / rough)) as [number, number, number];
+type P3 = [number, number, number];
+/** A box to mark, whether it wraps along y, where a visitor stands in it, and what lies beyond the glass. */
+interface Field { lo: P3; size: P3; rough: number; wraps: boolean; from: P3; beyond: (x: number, y: number, z: number) => boolean }
+export const bayField = (p: Plan, rough = 0.085): Field => ({
+  lo: [-12.6, -p.bay / 2, -0.35], size: [25.2, p.bay, p.vault.ridge + 0.9], rough, wraps: true, from: [0, 0, 1.6],
+  beyond: (x, _, z) => Math.abs(x) > p.aisle.glass + 0.03 || (z > p.strings[1] + 0.1 && Math.abs(x) > p.clerestory.glass + 0.03),
+});
+/** One quarter of the crossing, since the others mirror it: x along the south transept and y eastwards, both from the middle. */
+export const crossField = (p: Plan, rough = 0.125): Field => {
+  const c = p.cross, t = c.tower, nave = bayField(p).beyond;
+  return {
+    lo: [0, 0, -0.35], size: [c.gable + END_DEPTH + 0.5, 8.7, t.ridge + 1.3], rough, wraps: false, from: [0.3, 0.3, 1.6],
+    beyond: (x, y, z) => (z > t.base ? Math.max(x, y) > t.glass + 0.03 : y > c.half ? nave(x, y, z) : x > c.gable + END_DEPTH + 0.03 || (x > c.half && ((z > p.strings[1] + 0.1 && y > p.clerestory.glass + 0.03) || (x > c.ends[1] && z < p.strings[0] && y > c.glass + 0.03)))),
+  };
+};
+/** Part of the building, with the triangles to use and where it is moved to. */
+export interface Piece { b: Builder; index?: number[]; move?: (v: P3) => P3 }
+
+export function voxelise({ lo, size, rough, wraps, from, beyond }: Field, parts: Piece[]): Voxels {
+  const dims = size.map((s) => Math.round(s / rough)) as P3;
   const voxel = size.map((s, i) => s / dims[i]) as [number, number, number], [nx, ny, nz] = dims, cells = new Uint32Array(nx * ny * nz), step = rough * 0.6;
   const mark = (x: number, y: number, z: number, m: number) => {
     const i = Math.floor((x - lo[0]) / voxel[0]), k = Math.floor((z - lo[2]) / voxel[2]);
-    if (i < 0 || k < 0 || i >= nx || k >= nz) return;
-    const j = ((Math.floor((y - lo[1]) / voxel[1]) % ny) + ny) % ny;
+    let j = Math.floor((y - lo[1]) / voxel[1]);
+    if (wraps) j = ((j % ny) + ny) % ny;
+    if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return;
     cells[i + nx * (j + ny * k)] = m + 1;
   };
-  for (const b of parts) for (let t = 0; t < b.index.length; t += 3) {
-    const a = b.verts[b.index[t]].p, q = b.verts[b.index[t + 1]].p, r = b.verts[b.index[t + 2]].p, m = b.mats[b.index[t]];
+  const hi = lo.map((x, i) => x + size[i]);
+  for (const { b, index = b.index, move = (v: P3) => v } of parts) for (let t = 0; t < index.length; t += 3) {
+    const a = move(b.verts[index[t]].p), q = move(b.verts[index[t + 1]].p), r = move(b.verts[index[t + 2]].p), m = b.mats[index[t]];
+    if ([0, 1, 2].some((i) => (i !== 1 || !wraps) && (Math.max(a[i], q[i], r[i]) < lo[i] || Math.min(a[i], q[i], r[i]) > hi[i]))) continue;
     // Rows of points along the longest side.
     const side = (u: number[], v: number[]) => Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]), n1 = Math.max(1, Math.ceil(Math.max(side(a, q), side(a, r)) / step)), n2 = Math.ceil(side(q, r) / step);
     for (let i = 0; i <= n1; i++) { const s = i / n1, w = Math.max(1, Math.ceil(n2 * s)); for (let j = 0; j <= w; j++) { const e = (s * j) / w, d = s - e; mark(a[0] + (q[0] - a[0]) * d + (r[0] - a[0]) * e, a[1] + (q[1] - a[1]) * d + (r[1] - a[1]) * e, a[2] + (q[2] - a[2]) * d + (r[2] - a[2]) * e, m); } }
   }
   // Air: everything that can be reached from the middle of the nave without crossing stone or glass.
-  const AIR = 256, beyond = (i: number, k: number) => { const x = Math.abs(lo[0] + (i + 0.5) * voxel[0]), z = lo[2] + (k + 0.5) * voxel[2]; return x > p.aisle.glass + 0.03 || (z > p.strings[1] + 0.1 && x > p.clerestory.glass + 0.03); };
-  const stack: number[] = [], visit = (i: number, j: number, k: number) => { if (i < 0 || k < 0 || i >= nx || k >= nz) return; const c = i + nx * (((j + ny) % ny) + ny * k); if (cells[c] || beyond(i, k)) return; cells[c] = AIR; stack.push(c); };
-  visit(nx >> 1, ny >> 1, Math.floor((1.6 - lo[2]) / voxel[2]));
+  const AIR = 256, at = (n: number, i: number) => lo[i] + (n + 0.5) * voxel[i];
+  const stack: number[] = [], visit = (i: number, j: number, k: number) => { if (wraps) j = (j + ny) % ny; if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return; const c = i + nx * (j + ny * k); if (cells[c] || beyond(at(i, 0), at(j, 1), at(k, 2))) return; cells[c] = AIR; stack.push(c); };
+  visit(...(from.map((v, i) => Math.floor((v - lo[i]) / voxel[i])) as P3));
   let air = 0;
   while (stack.length) {
     const c = stack.pop()!, i = c % nx, j = Math.floor(c / nx) % ny, k = Math.floor(c / (nx * ny));

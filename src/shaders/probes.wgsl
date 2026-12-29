@@ -1,6 +1,6 @@
 // Gathers light at a grid of points: rays go out through the distance volume until they meet stone or glass. What they bring back
 // includes the light gathered last time, so every pass adds another bounce.
-struct Job { dims: vec3u, phase: u32, blend: f32, share: u32, spin: vec2f }
+struct Job { dims: vec3u, phase: u32, blend: f32, share: u32, spin: vec2f, crossing: u32, spare: u32 }
 @group(1) @binding(0) var<uniform> J: Job;
 @group(1) @binding(1) var outR: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(2) var outG: texture_storage_3d<rgba16float, write>;
@@ -10,12 +10,17 @@ fn incoming(start: vec3f, d: vec3f) -> vec3f {
   var t = 0.0;
   for (var i = 0; i < 64; i++) {
     let p = start + d * t;
-    let upper = p.z > F.planes.z;
-    let wall = select(F.planes.x, F.planes.y, upper) - 0.03;
-    if (abs(p.x) > wall) { // out through a window
-      let north = p.x < 0.0;
-      let c = glassAt(p.y, p.z, upper, north, 0.5);
-      return c * (outside(d) + select(F.sunColour * 0.02, vec3f(0.0), north)); // old glass scatters a little sun
+    let q = past(p.y); let ax = abs(p.x);
+    if (abs(q) < F.cross.y) { // in the crossing, a transept or the tower
+      let gone = select(ax > F.cross.w - 0.03 || (ax > F.cross.y && abs(q) > select(select(9.0, F.sides.x, ax > F.cross.z && p.z < F.aisle.z + 0.4), F.sides.y, p.z > F.planes.z) - 0.03), max(ax, abs(q)) > F.sides.z - 0.03, p.z > F.sides.w);
+      if (gone) { return crossGlass(p, 0.5) * (outside(d) + F.sunColour * 0.01); }
+    } else {
+      let upper = p.z > F.planes.z;
+      if (ax > select(F.planes.x, F.planes.y, upper) - 0.03) { // out through a window
+        let north = p.x < 0.0;
+        return glassAt(p, upper, north, 0.5) * (outside(d) + select(F.sunColour * 0.02, vec3f(0.0), north)); // old glass scatters a little sun
+      }
+      if (J.crossing > 0u && abs(q) > F.crossSize.y * 0.5 + 0.5) { return along(bounceAt(p), d, 1.0); }
     }
     let s = stoneNear(p);
     if (s.a < 0.05) {
@@ -26,7 +31,7 @@ fn incoming(start: vec3f, d: vec3f) -> vec3f {
       let q = p + n * 0.08;
       var light = lamps(q, n) / PI;
       let c = dot(n, F.sun);
-      if (c > 0.0) { light += F.sunColour * c / PI * unshadowed(q) * sunThrough(q); }
+      if (c > 0.0) { let ray = sunRay(q); light += F.sunColour * c / PI * unshadowed(q, ray.wide) * ray.colour; }
       return s.rgb * (light + along(bounceAt(q + n * 0.15), n, 0.6667));
     }
     t += max(s.a * 0.92, 0.04);
@@ -34,19 +39,30 @@ fn incoming(start: vec3f, d: vec3f) -> vec3f {
   return along(bounceAt(start + d * t), d, 1.0);
 }
 
+/** The light of last time, straight from the store. */
+fn stored(c: vec3i) -> Bounce {
+  if (J.crossing > 0u) { return Bounce(textureLoad(crossR, c, 0), textureLoad(crossG, c, 0), textureLoad(crossB, c, 0)); }
+  return Bounce(textureLoad(bounceR, c, 0), textureLoad(bounceG, c, 0), textureLoad(bounceB, c, 0));
+}
+fn placeOf(c: vec3i) -> vec3f {
+  let t = (vec3f(c) + 0.5) / vec3f(J.dims);
+  if (J.crossing > 0u) { return F.crossLo.xyz + vec3f(0.0, F.cross.x, 0.0) + t * F.crossSize.xyz; }
+  return F.lo.xyz + t * F.size.xyz;
+}
 @compute @workgroup_size(4, 4, 4) fn gather(@builtin(global_invocation_id) c: vec3u) {
   if (any(c >= J.dims)) { return; }
-  let p = F.lo.xyz + (vec3f(c) + 0.5) / vec3f(J.dims) * F.size.xyz;
-  var old = Bounce(textureLoad(bounceR, c, 0), textureLoad(bounceG, c, 0), textureLoad(bounceB, c, 0));
-  if (stoneNear(p).a < 0.02) {
+  let p = placeOf(vec3i(c)); let open = stoneNear(p).a;
+  var old = stored(vec3i(c));
+  if (open < -1.2) { old = Bounce(vec4f(0.0), vec4f(0.0), vec4f(0.0)); } // out of reach of any light
+  else if (open < 0.02) {
     // Inside stone: borrow from the neighbours, so that blending near a wall does not pick up black.
     var sum = Bounce(vec4f(0.0), vec4f(0.0), vec4f(0.0)); var n = 0.0;
     for (var i = 0; i < 27; i++) {
       var q = vec3i(c) + vec3i(i % 3, (i / 3) % 3, i / 9) - 1;
-      q.y = (q.y + i32(J.dims.y)) % i32(J.dims.y);
-      if (q.x < 0 || q.z < 0 || q.x >= i32(J.dims.x) || q.z >= i32(J.dims.z)) { continue; }
-      if (stoneNear(F.lo.xyz + (vec3f(q) + 0.5) / vec3f(J.dims) * F.size.xyz).a < 0.02) { continue; }
-      sum.r += textureLoad(bounceR, q, 0); sum.g += textureLoad(bounceG, q, 0); sum.b += textureLoad(bounceB, q, 0); n += 1.0;
+      if (J.crossing == 0u) { q.y = (q.y + i32(J.dims.y)) % i32(J.dims.y); }
+      if (q.x < 0 || q.y < 0 || q.z < 0 || q.y >= i32(J.dims.y) || q.x >= i32(J.dims.x) || q.z >= i32(J.dims.z)) { continue; }
+      if (stoneNear(placeOf(q)).a < 0.02) { continue; }
+      let b = stored(q); sum.r += b.r; sum.g += b.g; sum.b += b.b; n += 1.0;
     }
     if (n > 0.0) { old = Bounce(sum.r / n, sum.g / n, sum.b / n); }
   } else if ((c.x + c.y * 3u + c.z * 5u) % J.share == J.phase % J.share) {

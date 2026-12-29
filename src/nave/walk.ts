@@ -1,0 +1,32 @@
+/** Where a visitor can stand: within the walls, and clear of piers and furnishings. */
+import type { V3 } from '../capital';
+import { eastEnd } from './layout';
+import type { Plan } from './plan';
+
+interface Block { lo: [number, number] | V3; hi: [number, number] | V3 }
+/** Circles to keep out of: x, y and radius. */
+export function piers(p: Plan): V3[] {
+  const c = p.cross, out: V3[] = [], r = p.pier.ring + 0.62, last = p.reach + 0.5;
+  for (const s of [-1, 1]) {
+    for (let k = -last; k <= last; k++) out.push([s * p.pier.x, k * p.bay, r]);
+    for (let k = 0; k <= c.quire; k++) out.push([s * p.pier.x, c.y + c.half + k * p.bay, r]);
+    for (const t of [-1, 1]) out.push([s * p.pier.x, c.y + t * p.pier.x, c.rim + 0.35], [s * c.ends[1], c.y + t * p.pier.x, r]);
+  }
+  return out;
+}
+/** Move a point to the nearest place where a visitor can stand. */
+export function keepIn(p: Plan, round: V3[], solid: Block[], e: V3) {
+  const c = p.cross, side = p.aisle.outer - 0.75, m = 0.35;
+  // The nave with its aisles runs the whole length, and the transepts cross it.
+  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75]];
+  // More than once, since what pushes you off a pier may push you into a tomb.
+  for (let again = 0; again < 4; again++) {
+    const near = floors.map(([x0, x1, y0, y1]) => [Math.min(x1, Math.max(x0, e[0])), Math.min(y1, Math.max(y0, e[1]))]), far = near.map(([x, y]) => Math.hypot(x - e[0], y - e[1])), at = near[far[0] <= far[1] ? 0 : 1];
+    e[0] = at[0]; e[1] = at[1];
+    for (const [x, y, r] of round) { const dx = e[0] - x, dy = e[1] - y, d = Math.hypot(dx, dy) || 1e-3; if (d < r) { e[0] = x + (dx / d) * r; e[1] = y + (dy / d) * r; } }
+    for (const { lo, hi } of solid) if (e[0] > lo[0] - m && e[0] < hi[0] + m && e[1] > lo[1] - m && e[1] < hi[1] + m) {
+      const out = [e[0] - lo[0] + m, hi[0] + m - e[0], e[1] - lo[1] + m, hi[1] + m - e[1]], i = out.indexOf(Math.min(...out));
+      if (i < 2) e[0] += (i ? 1 : -1) * out[i]; else e[1] += (i === 3 ? 1 : -1) * out[i];
+    }
+  }
+}

@@ -49,9 +49,9 @@ describe('bay', () => {
 
 describe('light volume', () => {
   it('is sealed: the air of a bay stays inside its walls, and reaches the aisles', async () => {
-    const { voxelise } = await import('../src/nave/voxels');
+    const { bayField, voxelise } = await import('../src/nave/voxels');
     for (const s of ['salt 1', 'salt 2', 'wells']) {
-      const plan = planOf(s), b = buildBay(plan), v = voxelise(plan, [b.stone, b.blockers], 0.1);
+      const plan = planOf(s), b = buildBay(plan), v = voxelise(bayField(plan, 0.1), [{ b: b.stone }, { b: b.blockers }]);
       const at = (x: number, y: number, z: number) => v.cells[Math.floor((x - v.lo[0]) / v.voxel[0]) + v.dims[0] * (Math.floor((y - v.lo[1]) / v.voxel[1]) + v.dims[1] * Math.floor((z - v.lo[2]) / v.voxel[2]))] & 256;
       const seen = [[0, 0, 15], [9, 0, 2], [-9, 0, 2], [5.1, 0, 3], [0, 0, 19]].map((q) => at(q[0], q[1], q[2]) > 0), hidden = [[0, 0, plan.vault.ridge + 0.6], [9, 0, 12], [-9, 0, 12], [plan.pier.x, plan.bay / 2 - 0.06, 2], [12.4, 0, 1]].map((q) => at(q[0], q[1], q[2]) > 0);
       expect(seen, s).toEqual([true, true, true, true, true]);

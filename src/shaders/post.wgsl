@@ -21,13 +21,12 @@ fn farAt(c: vec2i) -> f32 { return NEAR / max(textureLoad(depth, clamp(c, vec2i(
   for (var i = 0; i < N; i++) {
     let a = pow((f32(i) + j) / f32(N), 1.6); let b = pow((f32(i) + 1.0 + j) / f32(N), 1.6);
     let p = F.eye + d * a * end; let step = (b - a) * end;
-    if (p.z > F.lo.z + F.size.z || p.z < 0.0) { break; }
+    if (p.z > 40.0 || p.z < 0.0) { break; }
     let k = thick * (0.85 + 0.3 * noise(p * vec3f(0.5, 0.5, 0.8)));
     var l = vec3f(0.0);
-    let g = sunThrough(p);
-    if (max(g.r, max(g.g, g.b)) > 0.002) { l = F.sunColour * g * unshadowed(p) * phase * 0.32; }
-    let v = inVolume(p);
-    l += vec3f(textureSampleLevel(bounceR, wrapY, v, 0.0).x, textureSampleLevel(bounceG, wrapY, v, 0.0).x, textureSampleLevel(bounceB, wrapY, v, 0.0).x) * 0.8;
+    let ray = sunRay(p); let g = ray.colour;
+    if (max(g.r, max(g.g, g.b)) > 0.002) { l = F.sunColour * g * unshadowed(p, ray.wide) * phase * 0.32; }
+    let glow = bounceAt(p); l += vec3f(glow.r.x, glow.g.x, glow.b.x) * 0.8;
     let t = exp(-k * step);
     sum += l * clear * (1.0 - t); clear *= t;
   }

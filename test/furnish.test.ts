@@ -22,7 +22,7 @@ describe('furnishing', () => {
   it('never puts two things in the same place, and shades everything solid', () => {
     for (const { s, f } of all) {
       f.solid.forEach((a, i) => f.solid.slice(i + 1).forEach((b) => expect([0, 1, 2].every((k) => a.lo[k] < b.hi[k] && b.lo[k] < a.hi[k]), s).toBe(false)));
-      for (const b of f.bays) { expect(b.boxes.length, s).toBeLessThanOrEqual(2); for (const q of b.boxes) if (b.ledger) expect(Math.abs(b.ledger.x - (q.lo[0] + q.hi[0]) / 2), s).toBeGreaterThan(b.ledger.half + (q.hi[0] - q.lo[0]) / 2); }
+      for (const b of f.bays) { expect(b.boxes.length, s).toBeLessThanOrEqual(2); for (const q of b.boxes) if (b.ledger) expect(Math.max(...[b.ledger.x, b.ledger.y].map((v, k) => Math.abs(v - (q.lo[k] + q.hi[k]) / 2) - b.ledger!.half * [1, 2][k] - (q.hi[k] - q.lo[k]) / 2)), s).toBeGreaterThan(0); }
     }
   });
   it('keeps every part of a tomb under its lid', () => {
@@ -37,8 +37,9 @@ describe('furnishing', () => {
   it('keeps tablets under the sill, over the bench and clear of the shafts', () => {
     for (const { s, plan, f } of all) for (let i = 0; i < f.mesh.verts.length; i++) {
       const [x, y, z] = f.mesh.verts[i].p;
-      if (Math.abs(x) < plan.aisle.outer - 0.2) continue;
-      if (z < 0.48 || z > plan.aisle.sill - 0.2 || Math.abs(y - Math.round(y / plan.bay) * plan.bay) > plan.bay / 2 - 0.3) throw new Error(`${s}: a tablet reaches ${f.mesh.verts[i].p}`);
+      if (Math.abs(x) < plan.aisle.outer - 0.2 || Math.abs(y - plan.cross.y) < plan.cross.half) continue;
+      const from = y > plan.cross.y ? y - 2 * plan.cross.half : y;
+      if (z < 0.48 || z > plan.aisle.sill - 0.2 || Math.abs(from - Math.round(from / plan.bay) * plan.bay) > plan.bay / 2 - 0.3) throw new Error(`${s}: a tablet reaches ${f.mesh.verts[i].p}`);
     }
   });
   it('always has one new window, one new work and a tomb, and somewhere to see each from', () => {

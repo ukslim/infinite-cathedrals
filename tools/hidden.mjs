@@ -1,0 +1,29 @@
+// Checks that leaving out hidden parts, and using plainer shaders far from the crossing, never changes the picture: settles a view, draws everything instead, and compares. Usage: npm run hidden [-- <dir for the pictures if one fails>]
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const jobs = ['view=nave#wells', 'view=crossing#salt 3', 'x=12&y=31&yaw=-60&pitch=8#wells', 'x=9&y=-10&yaw=20&pitch=10#salt 7', 'x=2&y=43&yaw=200&pitch=10&hour=14#wells'];
+const server = await createServer({ server: { port: 0 }, logLevel: 'error' }); await server.listen();
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'] });
+let failed = false;
+const one = async (job) => {
+  const [query, salt] = job.split('#'), page = await browser.newPage({ viewport: { width: 640, height: 480 } });
+  page.on('pageerror', (e) => { failed = true; console.log(e.stack); });
+  await page.goto(`${server.resolvedUrls.local[0]}?still&${query}#${salt}`); await page.waitForSelector('body.settled', { timeout: 30000 });
+  const shoot = async (all) => {
+    const drawn = await page.evaluate(async (all) => { nave.showAll = all; nave.again(); await new Promise((r) => { const t = setInterval(() => { if (nave.settled) { clearInterval(t); r(); } }, 50); setTimeout(() => { clearInterval(t); r(); }, 12000); }); return { ...nave.drawn, settled: nave.settled }; }, all);
+    return { drawn, png: (await page.screenshot()).toString('base64') };
+  };
+  const a = await shoot(false), b = await shoot(true), c = await shoot(false);
+  // Two pictures taken alike show how much is only grain.
+  const [diff, grain, where] = await page.evaluate(async (list) => {
+    const px = await Promise.all(list.map(async (s) => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(160, 120).getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(i, 0, 0, 160, 120); return c.getImageData(0, 0, 160, 120).data; }));
+    let where; const most = [1, 2].map((k) => { let most = 0; px[0].forEach((v, i) => { const d = Math.abs(v - px[k][i]); if (d > most) { most = d; if (k === 1) where = [((i >> 2) % 160) * 4, Math.floor((i >> 2) / 160) * 4]; } }); return most; }); return [...most, where];
+  }, [a.png, b.png, c.png]);
+  if (diff > Math.max(10, 2 * grain)) { failed = true; if (process.argv[2]) { mkdirSync(process.argv[2], { recursive: true }); for (const [n, s] of Object.entries({ hidden: a, all: b, again: c })) writeFileSync(`${process.argv[2]}/${n}.png`, Buffer.from(s.png, 'base64')); } }
+  console.log(`${job}: largest change ${diff} of 255 at ${where} (grain ${grain}); ${a.drawn.parts} of ${b.drawn.parts} parts on the screen, stone ${(a.drawn.triangles / 1e6).toFixed(2)} of ${(b.drawn.triangles / 1e6).toFixed(2)} M triangles, furnishings ${(a.drawn.furnishings / 1e3).toFixed(0)} of ${(b.drawn.furnishings / 1e3).toFixed(0)} k, carvings ${a.drawn.carvings} of ${b.drawn.carvings}${a.drawn.settled && b.drawn.settled ? '' : ' (not settled)'}`);
+  await page.close();
+};
+const queue = [...jobs]; await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()).catch((e) => { failed = true; console.log(String(e)); }); }));
+await browser.close(); await server.close(); process.exit(failed ? 1 : 0);

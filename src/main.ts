@@ -1,10 +1,11 @@
 /**
- * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|capital|boss|window|floor|tomb|ledger|tablet|candles|sculpture|new window, ?hour=8..16,
- * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees).
+ * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|tomb|ledger|tablet|candles|sculpture|new window, ?hour=8..16,
+ * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?nocull draws what is hidden too, which must not change the picture.
  */
 import type { V3 } from './capital';
 import { Baker } from './bake';
 import { Nave, type Look, type Sun } from './nave/renderer';
+import { keepIn, piers } from './nave/walk';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const q = new URLSearchParams(location.search), num = (k: string, or: number) => (q.has(k) ? Number(q.get(k)) : or), RAD = Math.PI / 180;
@@ -29,7 +30,7 @@ async function start() {
   const canvas = $<HTMLCanvasElement>('c'), context = canvas.getContext('webgpu')!, format = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device: d, format, alphaMode: 'opaque' });
   const layouts = Nave.layouts(d), [baker, pipes] = await Promise.all([Baker.create(d), Nave.pipes(d, layouts, format)]), still = q.has('still');
-  let salt = fromHash() || random(), nave: Nave, hour = num('hour', 10.4), passing = false, last = 0, zoomTo = 1, slow = 16, building = false;
+  let salt = fromHash() || random(), nave: Nave, hour = num('hour', 10.4), passing = false, last = 0, zoomTo = 1, slow = 16, building = false, round: V3[] = [];
   const look: Look = { eye: [0, 0, EYE], yaw: 0, pitch: 0, fov: WIDE };
 
   const aim = (at: V3): Partial<Look> => { const v = at.map((x, i) => x - look.eye[i]); return { yaw: Math.atan2(v[0], v[1]), pitch: Math.atan2(v[2], Math.hypot(v[0], v[1])) }; };
@@ -37,6 +38,9 @@ async function start() {
   const views: Record<string, () => void> = {
     nave: () => stand(-0.9, -4.35 * nave.plan.bay, [0.3, 12, 5.2]),
     aisle: () => stand(-8.4, -1.5 * nave.plan.bay, [-7.6, 12, 3.2]),
+    crossing: () => stand(-1.4, nave.plan.cross.y - 9.5, [0.8, nave.plan.cross.y + 4, 8.6]),
+    transept: () => { const c = nave.plan.cross; stand(-3, c.y - 1.6, [c.gable, c.y + 0.7, 7.4]); },
+    tower: () => { const c = nave.plan.cross; stand(-1.6, c.y - 2.6, [0.25, c.y + 0.4, c.tower.ridge], 1.1); },
     capital: () => stand(1.6, -0.6, [nave.plan.pier.x - 0.4, nave.plan.bay / 2, nave.plan.pier.capital + 0.1], 4.2),
     boss: () => stand(0.6, -5.2, [0, 0, nave.plan.vault.ridge - 0.2], 13),
     window: () => stand(6.9, -1.1, [nave.plan.aisle.glass, 0, 4.7], 1.05),
@@ -50,7 +54,7 @@ async function start() {
     document.body.classList.remove('ready');
     await new Promise((r) => setTimeout(r, 30)); // let the message show
     const t = performance.now(), next = new Nave(d, layouts, pipes, baker, salt), old = nave as Nave | undefined;
-    nave = next;
+    nave = next; round = piers(nave.plan); nave.showAll = q.has('nocull');
     (views[q.get('view') ?? 'nave'] ?? views.nave)();
     if (q.has('x') || q.has('y') || q.has('z')) look.eye = [num('x', look.eye[0]), num('y', look.eye[1]), num('z', EYE)];
     look.yaw = q.has('yaw') ? num('yaw', 0) * RAD : look.yaw; look.pitch = q.has('pitch') ? num('pitch', 0) * RAD : look.pitch; zoomTo = num('zoom', zoomTo); look.fov = 2 * Math.atan(Math.tan(WIDE / 2) / zoomTo);
@@ -101,18 +105,9 @@ async function start() {
     const on = (...k: string[]) => (k.some((x) => keys.has(x)) ? 1 : 0), f = on('w', 'arrowup') - on('s', 'arrowdown'), s = on('d') - on('a'), turn = on('arrowright', 'e') - on('arrowleft', 'q');
     look.yaw += turn * dt * 1.1 * (look.fov / WIDE);
     if (!f && !s) return;
-    const l = Math.hypot(f, s), v = (keys.has('shift') ? 4.2 : 1.7) * dt / l, p = nave.plan, e = look.eye;
+    const l = Math.hypot(f, s), v = (keys.has('shift') ? 4.2 : 1.7) * dt / l, e = look.eye;
     e[0] += (Math.sin(look.yaw) * f + Math.cos(look.yaw) * s) * v; e[1] += (Math.cos(look.yaw) * f - Math.sin(look.yaw) * s) * v;
-    const most = p.aisle.outer - 0.75; e[0] = Math.min(most, Math.max(-most, e[0]));
-    const end = (p.reach + 0.5) * p.bay - 0.5; e[1] = Math.min(end, Math.max(-end, e[1]));
-    // More than once, since what pushes you off a pier may push you into a tomb.
-    for (let again = 0; again < 4; again++) {
-      for (const side of [-1, 1]) { const cy = (Math.floor(e[1] / p.bay) + 0.5) * p.bay, dx = e[0] - side * p.pier.x, dy = e[1] - cy, far = Math.hypot(dx, dy) || 1e-3, r = p.pier.ring + 0.62; if (far < r) { e[0] += (dx / far) * (r - far); e[1] += (dy / far) * (r - far); } }
-      for (const { lo, hi } of nave.furniture.solid) {
-        const m = 0.35;
-        if (e[0] > lo[0] - m && e[0] < hi[0] + m && e[1] > lo[1] - m && e[1] < hi[1] + m) { const out = [e[0] - lo[0] + m, hi[0] + m - e[0], e[1] - lo[1] + m, hi[1] + m - e[1]], i = out.indexOf(Math.min(...out)); if (i < 2) e[0] += (i ? 1 : -1) * out[i]; else e[1] += (i === 3 ? 1 : -1) * out[i]; }
-      }
-    }
+    keepIn(nave.plan, round, nave.furniture.solid, e);
   };
   const frame = (now: number) => {
     requestAnimationFrame(frame);
