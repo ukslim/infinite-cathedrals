@@ -11,6 +11,7 @@ struct Film {
   strict: f32, spare: f32,         // strict: 1 when the light has changed, so that memories must fit what is there now
   inner: vec2f, outer: vec2f,      // size of what is shaded, and of the picture. What is remembered may be of another size
   last: mat4x4f,                   // where things were on the screen in the last frame
+  balance: vec4f,                  // what the eye makes of each colour, once used to the light
 }
 @group(1) @binding(4) var<uniform> C: Film;
 @group(1) @binding(5) var distance_: texture_2d<f32>; // of each pixel of the picture, last frame or this one
@@ -152,6 +153,6 @@ fn film(c: vec3f) -> vec3f {
   var c = textureSampleLevel(picture, filtered, in.uv, 0.0).rgb;
   c = mix(c, textureSampleLevel(before, filtered, in.uv, 0.0).rgb, C.bloom);
   let q = in.uv - 0.5;
-  c *= C.exposure * (1.0 - 0.45 * dot(q, q));
+  c *= C.balance.rgb * C.exposure * (1.0 - 0.45 * dot(q, q));
   return vec4f(film(c) + (hash3(vec3i(vec2i(in.clip.xy), 1)) - 0.5) / 255.0, 1.0);
 }

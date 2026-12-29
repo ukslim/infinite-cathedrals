@@ -9,15 +9,15 @@ type P3 = [number, number, number];
 /** A box to mark, whether it wraps along y, where a visitor stands in it, and what lies beyond the glass. */
 interface Field { lo: P3; size: P3; rough: number; wraps: boolean; from: P3; beyond: (x: number, y: number, z: number) => boolean }
 export const bayField = (p: Plan, rough = 0.085): Field => ({
-  lo: [-12.6, -p.bay / 2, -0.35], size: [25.2, p.bay, p.vault.ridge + 0.9], rough, wraps: true, from: [0, 0, 1.6],
+  lo: [-12.6, -p.bay / 2, -0.35], size: [25.2, p.bay, p.tall + 0.9], rough, wraps: true, from: [0, 0, 1.6],
   beyond: (x, _, z) => Math.abs(x) > p.aisle.glass + 0.03 || (z > p.strings[1] + 0.1 && Math.abs(x) > p.clerestory.glass + 0.03),
 });
-/** One quarter of the crossing, since the others mirror it: x along the south transept and y eastwards, both from the middle. */
+/** Half of the crossing, since the north mirrors the south: x along the south transept, y both ways from the middle. */
 export const crossField = (p: Plan, rough = 0.125): Field => {
-  const c = p.cross, t = c.tower, nave = bayField(p).beyond;
+  const c = p.cross, t = c.tower, nave = bayField(p).beyond, reach = 8.7;
   return {
-    lo: [0, 0, -0.35], size: [c.gable + END_DEPTH + 0.5, 8.7, t.ridge + 1.3], rough, wraps: false, from: [0.3, 0.3, 1.6],
-    beyond: (x, y, z) => (z > t.base ? Math.max(x, y) > t.glass + 0.03 : y > c.half ? nave(x, y, z) : x > c.gable + END_DEPTH + 0.03 || (x > c.half && ((z > p.strings[1] + 0.1 && y > p.clerestory.glass + 0.03) || (x > c.ends[1] && z < p.strings[0] && y > c.glass + 0.03)))),
+    lo: [0, -reach, -0.35], size: [c.gable + END_DEPTH + 0.5, 2 * reach, t.ridge + 1.3], rough, wraps: false, from: [0.3, 0.3, 1.6],
+    beyond: (x, y0, z) => { const y = Math.abs(y0); return z > t.base ? Math.max(x, y) > t.glass + 0.03 : y > c.half ? nave(x, y, z) : x > c.gable + END_DEPTH + 0.03 || (x > c.half && ((z > p.strings[1] + 0.1 && y > p.clerestory.glass + 0.03) || (x > c.ends[1] && z < p.strings[0] && y > c.glass + 0.03))); },
   };
 };
 /** Part of the building, with the triangles to use and where it is moved to. */
@@ -31,7 +31,7 @@ export function voxelise({ lo, size, rough, wraps, from, beyond }: Field, parts:
     let j = Math.floor((y - lo[1]) / voxel[1]);
     if (wraps) j = ((j % ny) + ny) % ny;
     if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return;
-    cells[i + nx * (j + ny * k)] = m + 1;
+    cells[i + nx * (j + ny * k)] = (m === M.incised ? M.ashlar : m === M.timber ? M.floor : m) + 1;
   };
   const hi = lo.map((x, i) => x + size[i]);
   for (const { b, index = b.index, move = (v: P3) => v } of parts) for (let t = 0; t < index.length; t += 3) {

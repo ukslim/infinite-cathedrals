@@ -1,5 +1,5 @@
 // Distance from every voxel to the nearest stone surface, by jump flooding. Wraps along y if asked.
-struct Job { dims: vec3u, step: u32, voxel: vec3f, wraps: f32, stone: vec4f } // stone: its tint
+struct Job { dims: vec3u, step: u32, voxel: vec3f, wraps: f32, stone: vec4f } // stone: its tint, and how far up the texture to write
 @group(0) @binding(0) var<uniform> J: Job;
 @group(0) @binding(1) var<storage, read> cells: array<u32>;   // material + 1 where stone passes, or 0; bit 8: open air
 @group(0) @binding(2) var<storage, read> was: array<u32>;
@@ -46,5 +46,5 @@ const COLOUR = array<vec3f, 7>(vec3f(0.55, 0.505, 0.44), vec3f(0.08, 0.078, 0.06
     colour = COLOUR[kind];
     if (kind != 1u && kind != 3u && kind != 6u) { colour *= J.stone.rgb; } // not marble, floor or alabaster
   }
-  textureStore(result, c, vec4f(colour, select(-d, d, (cells[at(c)] & 256u) != 0u)));
+  textureStore(result, c + vec3u(0u, 0u, u32(J.stone.w)), vec4f(colour, select(-d, d, (cells[at(c)] & 256u) != 0u)));
 }

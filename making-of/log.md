@@ -118,3 +118,18 @@ The dusty light shafts shimmered while zooming because each frame guessed afresh
 ### 15:27 Two mistakes made on the way
 - **The morning's sun:** bounced light was no longer worked out once it had settled, but it stopped too soon, so nine o'clock sunlight stayed in the window reveals at three. `23-stale-sun-1-moved-and-fresh` (wrong on the left)
 - **Too plain:** the simplest version of a boss was a dark lump. Triangles turned out to be cheap, so it went back to a finer one. `22-plain-boss-1-too-dark` (right-hand side), `22-plain-boss-2-fixed`
+
+### 17:15 A building with a past
+The user asked for a simulated history before the rood screen, noting that it "might mean more arch forms, columns etc." It did. The salt now invents a founder, fires, falling towers, pilgrims' money, soldiers and architects, and each part of the church is built in the style of the year it was last rebuilt: Norman, Early English, Decorated or Perpendicular. At least two styles always stand side by side. The History button tells the story.
+- `24-history-1-first-picture`, then `24-history-11-final`. The panel: `24-history-6-panel`
+
+What went wrong on the way:
+1. **Loose sticks.** The first Norman zigzags were rods standing clear of the wall. Now each is one carved band that meets its neighbour in a clean line. `24-history-2-loose-chevrons`, `24-history-4-canopies-and-chevrons`
+2. **Cones with blobs for heads.** So said the great east window, seen up close. The saints were repainted with mantles, books and staffs, under canopies that line up with the stone bars. `24-history-3-cone-saints`, `24-history-4-canopies-and-chevrons`
+3. **Holes in a capital.** Where the scallops met the square block above, a crease was so sharp that some triangles turned their backs. There is now a test for torn surfaces.
+4. **Arches wider than their piers.** Under the tower one could look up into the hollow ends of the mouldings. The new piers had been drawn too thin for the arches they carry. `24-history-7-open-arch-ends`
+5. **A pink cathedral.** More red glass meant pink light everywhere. An eye gets used to that, so the page now corrects part of the tint, as it already did for brightness. The first try corrected too much and turned the candles green. `24-history-8-pink-cast`, `24-history-11-final`
+
+### 17:15 Making things old
+"This one looks very new. The clean lines shout CG. The shields are misshapen." Tombs now have chipped edges, stains, lost paint and one corner lower than the rest. Ledgers are rubbed away where feet have passed, and some have cracked. Three tries went wrong: dents like squiggles, a lid that seemed to flake because it kept patches of polish, and a slab that looked made of pixels.
+- `24-history-5-squiggle-dents`, `24-history-9-flaking-lid`, `24-history-10-blocky-ledger`

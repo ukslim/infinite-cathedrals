@@ -42,7 +42,7 @@ export class Sight {
     const gate = Math.abs(Math.abs(q) - VERGE) < 0.6;
     if (gate) for (const r of ['crossing', q < 0 ? 'nave' : 'quire'] as const) this.rooms[r] = [within];
     // The openings at each side of the crossing: the main vessel, two aisles, and between them the start of the last arches of the arcade. Slightly generous.
-    const high = p.vault.ridge + 0.4, low = p.aisle.ridge + 0.4, arch = heightAt(p.arcade, p.bay / 2 - (VERGE - c.half), 0) + 0.3, holes: [number, number, number][] = [[-p.wall.nave - 0.1, p.wall.nave + 0.1, high], [p.wall.aisle - 0.1, p.aisle.outer + 0.1, low], [-p.aisle.outer - 0.1, -p.wall.aisle + 0.1, low], [p.wall.nave - 0.1, p.wall.aisle + 0.1, arch], [-p.wall.aisle - 0.1, -p.wall.nave + 0.1, arch]];
+    const high = p.tall + 0.4, low = p.aisle.ridge + 0.4, arch = Math.max(...Object.values(p.arms).map((q) => heightAt(q.arcade, p.bay / 2 - (VERGE - c.half), 0))) + 0.3, holes: [number, number, number][] = [[-p.wall.nave - 0.1, p.wall.nave + 0.1, high], [p.wall.aisle - 0.1, p.aisle.outer + 0.1, low], [-p.aisle.outer - 0.1, -p.wall.aisle + 0.1, low], [p.wall.nave - 0.1, p.wall.aisle + 0.1, arch], [-p.wall.aisle - 0.1, -p.wall.nave + 0.1, arch]];
     const pass = (from: number, to: number) => {
       const y = c.y + (from + to < 2 ? -VERGE : VERGE);
       for (const [x0, x1, z] of holes) {

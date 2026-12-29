@@ -62,5 +62,64 @@
     "note": "Simulated history, which might mean more arch forms, columns etc.",
     "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
     "at": "2026-12-29T16:30:11.265Z"
+  },
+  "history-panel": {
+    "note": "Yes but make it hidden - user doesn't find it unless they look for it.",
+    "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T17:22:51.115Z"
+  },
+  "style-norman": {
+    "answer": "Love it",
+    "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T17:22:57.401Z"
+  },
+  "style-decorated": {
+    "answer": "Love it",
+    "seen": "?x=-0.90&y=-22.32&yaw=2.0&pitch=5.9&zoom=1.00&hour=10.40#salt%203",
+    "at": "2026-12-29T17:23:18.251Z"
+  },
+  "style-perp": {
+    "answer": "Love it",
+    "seen": "?x=-0.90&y=-22.64&yaw=2.0&pitch=5.8&zoom=1.00&hour=10.40#york",
+    "at": "2026-12-29T17:23:50.524Z"
+  },
+  "great-windows": {
+    "answer": "Like it",
+    "note": "These are good placeholders until we improve windows later.",
+    "seen": "?x=-0.80&y=38.76&yaw=2.2&pitch=11.8&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T20:49:47.818Z"
+  },
+  "style-mix": {
+    "answer": "Love it",
+    "seen": "?x=-1.40&y=22.64&yaw=142.6&pitch=22.9&zoom=1.00&hour=10.40#salt%2024",
+    "at": "2026-12-29T20:50:15.954Z"
+  },
+  "tombs-worn": {
+    "answer": "Like it",
+    "seen": "?x=1.32&y=-0.03&yaw=88.9&pitch=-24.7&zoom=1.60&hour=10.40#salt%207",
+    "at": "2026-12-29T20:50:50.276Z"
+  },
+  "ledgers-worn": {
+    "answer": "Love it",
+    "seen": "?x=-1.50&y=-1.87&yaw=-3.4&pitch=-44.1&zoom=1.25&hour=10.40#york",
+    "at": "2026-12-29T20:51:32.125Z"
+  },
+  "hatchment-motto": {
+    "answer": "Yes",
+    "seen": "?x=-2.60&y=-11.06&yaw=60.5&pitch=36.9&zoom=3.20&hour=10.40#wells",
+    "at": "2026-12-29T20:51:43.472Z"
+  },
+  "flames": {
+    "answer": "Too little",
+    "note": "They seem to move well when the camera moves, then freeze. Could we cheat and treat them as a static light source, but keep them moving?",
+    "seen": "?x=0.95&y=0.88&yaw=83.1&pitch=-9.5&zoom=4.02&hour=10.40#wells",
+    "at": "2026-12-29T20:53:04.861Z"
+  },
+  "next-2": {
+    "answer": [
+      2
+    ],
+    "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T20:53:30.364Z"
   }
 }

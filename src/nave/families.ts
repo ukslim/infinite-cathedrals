@@ -29,12 +29,12 @@ function chargeAt(x: Draw, kind: Arms['charge'], cx: number, cy: number, r: numb
   x.closePath(); x.fill();
 }
 /** Paint a shield about the middle of the canvas's own axes, `s` being half its width. With `plain`, only what would be cut into stone: one colour. */
-export function shield(x: Draw, arms: Arms, cx: number, cy: number, s: number, plain?: { ink: string }, /** Which way to push the shield's contents, for half of a divided one. */ half = 0) {
+export function shield(x: Draw, arms: Arms, cx: number, cy: number, s: number, plain?: { ink: string }, /** Which way to push the shield's contents, for half of a divided one. */ half = 0, /** Fill the whole square, for a shield whose own shape will cut it out. */ whole = false) {
   x.save(); x.translate(cx, cy);
   outline(x, s);
   if (half) { x.clip(); x.beginPath(); x.rect(half < 0 ? -s : 0, -2 * s, s, 4 * s); x.clip(); x.translate(half * s * 0.5, 0); x.scale(0.52, 1); x.fillStyle = arms.field; x.fillRect(-s, -2 * s, 2 * s, 4 * s); s *= 0.98; }
-  else if (!plain) { x.fillStyle = arms.field; x.fill(); }
-  x.save(); if (!half) { outline(x, s); x.clip(); }
+  else if (!plain && !whole) { x.fillStyle = arms.field; x.fill(); }
+  x.save(); if (!half && !whole) { outline(x, s); x.clip(); }
   const w = s * 0.46; x.fillStyle = x.strokeStyle = plain?.ink ?? arms.bar; x.lineWidth = w; x.lineCap = 'butt';
   const line = (...p: [number, number][]) => { x.beginPath(); p.forEach((q, i) => (i ? x.lineTo(q[0] * s, q[1] * s) : x.moveTo(q[0] * s, q[1] * s))); x.stroke(); };
   let spots: [number, number][] = [[-0.52, -0.66], [0.52, -0.66], [0, 0.72]];
@@ -50,7 +50,7 @@ export function shield(x: Draw, arms: Arms, cx: number, cy: number, s: number, p
   x.fillStyle = plain?.ink ?? arms.charges;
   for (const [a, b] of spots) chargeAt(x, arms.charge, a * s, b * s, s * 0.19);
   x.restore();
-  if (!half) { outline(x, s); x.lineWidth = s * 0.06; x.strokeStyle = plain?.ink ?? '#1a1512'; x.stroke(); }
+  if (!half && !whole) { outline(x, s); x.lineWidth = s * 0.06; x.strokeStyle = plain?.ink ?? '#1a1512'; x.stroke(); }
   x.restore();
 }
 /** Arms of husband and wife side by side on one shield. */

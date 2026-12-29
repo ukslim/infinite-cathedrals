@@ -12,7 +12,7 @@ fn incoming(start: vec3f, d: vec3f) -> vec3f {
     let p = start + d * t;
     let q = past(p.y); let ax = abs(p.x);
     if (abs(q) < F.cross.y) { // in the crossing, a transept or the tower
-      let gone = select(ax > F.cross.w - 0.03 || (ax > F.cross.y && abs(q) > select(select(9.0, F.sides.x, ax > F.cross.z && p.z < F.aisle.z + 0.4), F.sides.y, p.z > F.planes.z) - 0.03), max(ax, abs(q)) > F.sides.z - 0.03, p.z > F.sides.w);
+      let gone = select(ax > F.cross.w - 0.03 || (ax > F.cross.y && abs(q) > select(select(9.0, F.sides.x, ax > F.cross.z && p.z < F.aisle[2].z + 0.4), F.sides.y, p.z > F.planes.z) - 0.03), max(ax, abs(q)) > F.sides.z - 0.03, p.z > F.sides.w);
       if (gone) { return crossGlass(p, 0.5) * (outside(d) + F.sunColour * 0.01); }
     } else {
       let upper = p.z > F.planes.z;
@@ -45,12 +45,15 @@ fn stored(c: vec3i) -> Bounce {
   return Bounce(textureLoad(bounceR, c, 0), textureLoad(bounceG, c, 0), textureLoad(bounceB, c, 0));
 }
 fn placeOf(c: vec3i) -> vec3f {
-  let t = (vec3f(c) + 0.5) / vec3f(J.dims);
+  var t = (vec3f(c) + 0.5) / vec3f(J.dims);
   if (J.crossing > 0u) { return F.crossLo.xyz + vec3f(0.0, F.cross.x, 0.0) + t * F.crossSize.xyz; }
-  return F.lo.xyz + t * F.size.xyz;
+  // The second half is for the eastern arm: a bay so far down it that no ray can reach the crossing.
+  var far = 0.0; if (F.crossStone.w > 1.5) { t.z *= 2.0; if (t.z > 1.0) { t.z -= 1.0; far = 2.0 * F.cross.y + 30.0 * F.bay; } }
+  return F.lo.xyz + t * F.size.xyz + vec3f(0.0, far, 0.0);
 }
 @compute @workgroup_size(4, 4, 4) fn gather(@builtin(global_invocation_id) c: vec3u) {
   if (any(c >= J.dims)) { return; }
+  endless = J.crossing == 0u;
   let p = placeOf(vec3i(c)); let open = stoneNear(p).a;
   var old = stored(vec3i(c));
   if (open < -1.2) { old = Bounce(vec4f(0.0), vec4f(0.0), vec4f(0.0)); } // out of reach of any light
@@ -61,7 +64,7 @@ fn placeOf(c: vec3i) -> vec3f {
       var q = vec3i(c) + vec3i(i % 3, (i / 3) % 3, i / 9) - 1;
       if (J.crossing == 0u) { q.y = (q.y + i32(J.dims.y)) % i32(J.dims.y); }
       if (q.x < 0 || q.y < 0 || q.z < 0 || q.y >= i32(J.dims.y) || q.x >= i32(J.dims.x) || q.z >= i32(J.dims.z)) { continue; }
-      if (stoneNear(placeOf(q)).a < 0.02) { continue; }
+      let there = placeOf(q); if ((abs(there.y - p.y) > 9.0 && J.crossing == 0u) || stoneNear(there).a < 0.02) { continue; }
       let b = stored(q); sum.r += b.r; sum.g += b.g; sum.b += b.b; n += 1.0;
     }
     if (n > 0.0) { old = Bounce(sum.r / n, sum.g / n, sum.b / n); }

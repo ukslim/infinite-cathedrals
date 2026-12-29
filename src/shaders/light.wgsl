@@ -1,12 +1,12 @@
 // Everything that reaches a point in the nave: sun through the glass, its shadows, and light that has bounced.
-// The nave repeats every bay, so all of this is stored for one bay and wraps along y. The eastern arm uses the same store: it is the
-// same bays again, further on. The crossing and transepts have a volume and a shadow map of their own.
+// The nave repeats every bay, so all of this is stored for one bay and wraps along y. The eastern arm does the same. If its style is
+// another, its bay is stored after the nave's in the same textures (`stack`). The crossing and transepts have a volume and a shadow map of their own.
 /** What one bay holds that others do not. */
 struct Things {
   lo0: vec4f, hi0: vec4f, lo1: vec4f, hi1: vec4f, // two solid boxes, in world space, for shade; far below the floor if there are none
   ledger: vec4f,                   // centre x, y, half its width (it is twice as long), and the picture of its lettering or -1
   candles: vec4f,                  // where the flames are, and how strong
-  windows: vec4f,                  // pictures in the aisle windows, south and north
+  windows: vec4f,                  // pictures in the aisle windows, south and north; how worn the ledger is
 }
 struct Frame {
   view: mat4x4f,
@@ -16,10 +16,10 @@ struct Frame {
   sunColour: vec3f, wander: f32,   // wander: changes every frame, for noise
   shear: vec4f,                    // y and z per x along the sun, and the range of z covered by the shadow map
   planes: vec4f,                   // x of the aisle glass and of the clerestory glass, height that divides them, warmth of the stone
-  aisle: vec4f, clere: vec4f,      // half-width, bottom, top; for aisle also the limewash, for clerestory the first bay drawn
+  aisle: array<vec4f, 3>, clere: array<vec4f, 3>, // by arm (nave, eastern arm, transepts): half-width, bottom, top; for the clerestory also its picture
   lo: vec4f, size: vec4f,          // box of the volumes; lo.w: height of the warm lamps, size.w: their strength
-  endAt: vec4f,                    // y of the west and east walls; spare; strength of the painting on the vault
-  mirror: vec4f,                   // height of the plane being mirrored; how many pixels are shaded for each pixel of the picture, across
+  endAt: vec4f,                    // y of the west and east walls; limewash; strength of the painting on the vault
+  mirror: vec4f,                   // height of the plane being mirrored; how many pixels are shaded for each pixel of the picture, across; the first bay drawn; seconds, for flames
   stone: vec4f,                    // tint of the walls; pattern of the floor: 0 flags with some dark, 1 flags, 2 cornerwise squares, 3 squares with small black ones
   extra: vec4f,                    // 1 when drawing a reflection; day (0..1); width and height of the picture
   cross: vec4f,                    // middle of the crossing along y, half its length along y, x where the transept's own windows begin, x of the glass in its end walls
@@ -27,7 +27,7 @@ struct Frame {
   tower: vec4f,                    // height its pictures are raised above the clerestory's, their distance from the middle of a side; bays in each transept; bays east of the crossing
   gables: array<vec4f, 2>,         // north and south: half-width, bottom, top and layer of the picture
   crossLo: vec4f, crossSize: vec4f, // box of the crossing's bounced light, about the middle of the crossing
-  crossStone: vec4f,               // size of its volume of distances, which holds one quarter: x and y both away from the middle
+  crossStone: vec4f,               // size of its volume of distances, which holds the south half, both ways from the middle; w: how many arms have a store of their own
   wide: array<vec4f, 3>,           // rows of the matrix that takes a point to the crossing's shadow map: across, down, towards the sun
   wideScale: vec4f,                // metres to a whole map, across, down and in depth
   places: array<vec4f, 32>,        // where each piece stands: cos and sin of its turn, then the move
@@ -44,7 +44,7 @@ struct Frame {
 @group(0) @binding(8) var glass: texture_2d_array<f32>; // see GLASS_LAYER in layout.ts
 @group(0) @binding(9) var filtered: sampler;
 
-@group(0) @binding(10) var quarter: texture_3d<f32>;    // like volume, for the crossing
+@group(0) @binding(10) var half_: texture_3d<f32>;    // like volume, for the crossing
 @group(0) @binding(11) var crossR: texture_3d<f32>;
 @group(0) @binding(12) var crossG: texture_3d<f32>;
 @group(0) @binding(13) var crossB: texture_3d<f32>;
@@ -60,16 +60,20 @@ fn along_(y: f32) -> f32 { return select(y, y - 2.0 * F.cross.y, y > F.cross.x);
 fn armBay(ax: f32) -> f32 { return select(F.cross.z + (floor((ax - F.cross.z) / F.bay) + 0.5) * F.bay, 0.5 * (F.cross.y + F.cross.z), ax < F.cross.z); }
 /** Which cell of `F.bays` a point is in. `cellOf` in layout.ts does the same. */
 fn bayOf(p: vec3f) -> i32 {
-  if (!CROSSING || abs(past(p.y)) >= F.cross.y) { return clamp(i32(floor(along_(p.y) / F.bay + 0.5) - F.clere.w), 0, 15); }
+  if (!CROSSING || abs(past(p.y)) >= F.cross.y) { return clamp(i32(floor(along_(p.y) / F.bay + 0.5) - F.mirror.z), 0, 15); }
   let ax = abs(p.x);
   let k = select(select(min(3, 2 + i32(floor((ax - F.cross.z) / F.bay))), 1, ax < F.cross.z), 0, ax < F.cross.y);
   return 19 + select(k, -k, p.x < 0.0);
 }
-fn inVolume(p: vec3f) -> vec3f { return (vec3f(p.x, along_(p.y), p.z) - F.lo.xyz) / F.size.xyz; }
+/** 0 in the nave, 1 east of the crossing. */
+fn armOf(y: f32) -> i32 { return select(0, 1, y > F.cross.x); }
+/** Where a height (0..1) in one arm's store is in a texture that holds both, one after the other. `edge` is half a texel, to keep them apart. */
+fn stack(z: f32, y: f32, edge: f32) -> f32 { if (F.crossStone.w < 1.5) { return z; } return 0.5 * (clamp(z, edge, 1.0 - edge) + f32(armOf(y))); }
+fn inVolume(p: vec3f, edge: f32) -> vec3f { let v = (vec3f(p.x, along_(p.y), p.z) - F.lo.xyz) / F.size.xyz; return vec3f(v.xy, stack(v.z, p.y, edge)); }
 fn stoneNear(p: vec3f) -> vec4f {
-  let q = abs(past(p.y));
-  if (CROSSING && q < F.cross.y + 1.6) { return textureSampleLevel(quarter, filtered, vec3f(abs(p.x), q, p.z - F.lo.z) / F.crossStone.xyz, 0.0); }
-  return textureSampleLevel(volume, wrapY, inVolume(p), 0.0);
+  let q = past(p.y);
+  if (CROSSING && abs(q) < F.cross.y + 1.6) { return textureSampleLevel(half_, filtered, vec3f(abs(p.x), q + 0.5 * F.crossStone.y, p.z - F.lo.z) / F.crossStone.xyz, 0.0); }
+  return textureSampleLevel(volume, wrapY, inVolume(p, 0.002), 0.0);
 }
 
 struct Bounce { r: vec4f, g: vec4f, b: vec4f }
@@ -78,7 +82,7 @@ fn bounceAt(p: vec3f) -> Bounce {
   let q = past(p.y); let w = smoothstep(F.cross.y + 0.4, F.cross.y + 2.6, abs(q));
   var b = Bounce(vec4f(0.0), vec4f(0.0), vec4f(0.0));
   if (!CROSSING || w > 0.0) {
-    let v = inVolume(p);
+    let v = inVolume(p, 0.0097);
     b = Bounce(textureSampleLevel(bounceR, wrapY, v, 0.0), textureSampleLevel(bounceG, wrapY, v, 0.0), textureSampleLevel(bounceB, wrapY, v, 0.0));
     if (!CROSSING || w >= 1.0) { return b; }
   }
@@ -97,26 +101,28 @@ fn pane(w: f32, z: f32, r: vec3f, layer: i32, blur: f32) -> vec3f {
 /** Colour of the glass at a point on the side walls of the nave or the eastern arm. */
 fn glassAt(p: vec3f, upper: bool, north: bool, blur: f32) -> vec3f {
   let y = along_(p.y); let w = y - F.bay * floor(y / F.bay + 0.5);
-  if (upper) { return pane(w, p.z, F.clere.xyz, select(2, 3, north), blur); }
+  let r = F.clere[armOf(p.y)]; if (upper) { return pane(w, p.z, r.xyz, i32(r.w), blur); }
   let held = F.bays[bayOf(p)].windows; // each lower window has its own picture
-  return pane(w, p.z, F.aisle.xyz, i32(select(held.x, held.y, north)), blur);
+  return pane(w, p.z, F.aisle[armOf(p.y)].xyz, i32(select(held.x, held.y, north)), blur);
 }
 /** The same for the walls of the transepts and the tower. p lies on the glass, or nearly. */
 fn crossGlass(p: vec3f, blur: f32) -> vec3f {
   let q = past(p.y); let ax = abs(p.x); let aq = abs(q);
   if (p.z > F.sides.w) {
     let onX = ax > aq; let w = select(ax, aq, onX) - F.tower.y;
-    return pane(w, p.z - F.tower.x, vec3f(F.tower.y, F.clere.yz), select(2, 3, select(q, p.x, onX) < 0.0), blur);
+    return pane(w, p.z - F.tower.x, vec3f(F.tower.y, F.clere[2].yz), i32(F.clere[2].w), blur);
   }
   if (ax > F.cross.w - 0.1) { let g = F.gables[select(0, 1, p.x > 0.0)]; return pane(q, p.z, g.xyz, i32(g.w), blur); }
   let w = ax - armBay(ax);
-  if (p.z > F.planes.z) { return pane(w, p.z, F.clere.xyz, select(2, 3, q < 0.0), blur); }
+  if (p.z > F.planes.z) { return pane(w, p.z, F.clere[2].xyz, i32(F.clere[2].w), blur); }
   if (ax < F.cross.z) { return vec3f(0.0); }
   let held = F.bays[bayOf(vec3f(p.x, F.cross.x, 0.0))].windows;
-  return pane(w, p.z, F.aisle.xyz, i32(select(held.x, held.y, q < 0.0)), blur);
+  return pane(w, p.z, F.aisle[2].xyz, i32(select(held.x, held.y, q < 0.0)), blur);
 }
 /** What the sun shines through on its way to a point, and which shadow map tells whether anything is in the way. */
 struct Ray { colour: vec3f, wide: bool }
+/** Set where an arm is taken to go on for ever: when light is gathered for its store, which stands for all its bays. */
+var<private> endless: bool = false;
 fn dark(wide: bool) -> Ray { return Ray(vec3f(0.0), wide); }
 /** The sun is a disc, so the picture blurs by 1/107 of the distance. */
 fn sunRay(p: vec3f) -> Ray {
@@ -124,7 +130,7 @@ fn sunRay(p: vec3f) -> Ray {
   // Where the ray would leave a building that was all nave.
   let upper = c > 0.0 && p.z + F.sun.z * c > F.planes.z; let t = select(a, c, upper); let out = p + F.sun * t; let q = past(p.y); let far = past(out.y);
   let nave = Ray(glassAt(out, upper, false, max(t, 0.0) / 107.0), false);
-  if (!CROSSING || (abs(q) >= F.cross.y && q * far > 0.0 && abs(far) >= F.cross.y)) { if (out.y < F.endAt.x || out.y > F.endAt.y) { return dark(false); } return nave; }
+  if (!CROSSING || (abs(q) >= F.cross.y && q * far > 0.0 && abs(far) >= F.cross.y)) { if (!endless && (out.y < F.endAt.x || out.y > F.endAt.y)) { return dark(false); } return nave; }
   // Otherwise it passes through the crossing. First, the tower.
   let sy = select(-1.0, 1.0, F.sun.y > 0.0); let dy = sy * max(abs(F.sun.y), 1e-4);
   let up = min((F.sides.z - p.x) / F.sun.x, (sy * F.sides.z - q) / dy); let high = p + F.sun * up;
@@ -145,7 +151,7 @@ fn onShadow(p: vec3f) -> vec3f { return vec3f((p.y - p.x * F.shear.x) / F.bay, (
 fn onWide(p: vec3f) -> vec3f { let v = vec4f(p, 1.0); return vec3f(dot(F.wide[0], v), dot(F.wide[1], v), dot(F.wide[2], v)); }
 fn unshadowed(p0: vec3f, wide: bool) -> f32 {
   if (CROSSING && wide) { let q = onWide(p0); return textureSampleCompareLevel(wideMap, compare, q.xy, q.z + 0.03 / F.wideScale.z); }
-  let q = onShadow(vec3f(p0.x, along_(p0.y), p0.z)); return textureSampleCompareLevel(shadowMap, compare, q.xy, q.z + 0.0008);
+  let q = onShadow(vec3f(p0.x, along_(p0.y), p0.z)); return textureSampleCompareLevel(shadowMap, compare, vec2f(q.x, stack(q.y, p0.y, 0.0003)), q.z + 0.0008);
 }
 /** Shadow whose edge widens with the distance to whatever casts it. */
 fn sunShadow(p0: vec3f, wide: bool, jitter: f32) -> f32 {
@@ -157,7 +163,7 @@ fn sunShadow(p0: vec3f, wide: bool, jitter: f32) -> f32 {
   for (var i = 0; i < 9; i++) {
     let a = 2.4 * f32(i) + jitter * 6.283; let r = sqrt((f32(i) + 0.5) / 9.0) * 0.06;
     let uv = q.xy + vec2f(cos(a), sin(a)) * r * metre;
-    let d = textureLoad(shadowMap, vec2i(i32(floor(fract(uv.x) * f32(size.x))), clamp(i32(uv.y * f32(size.y)), 0, size.y - 1)), 0);
+    let d = textureLoad(shadowMap, vec2i(i32(floor(fract(uv.x) * f32(size.x))), clamp(i32(stack(uv.y, p0.y, 0.0003) * f32(size.y)), 0, size.y - 1)), 0);
     if (d > q.z + 0.0012) { sum += d; n += 1.0; }
   }
   if (n < 0.5) { return unshadowed(p0, false); }
@@ -166,7 +172,7 @@ fn sunShadow(p0: vec3f, wide: bool, jitter: f32) -> f32 {
   var lit = 0.0;
   for (var i = 0; i < 14; i++) {
     let a = 2.4 * f32(i) + jitter * 6.283; let r = sqrt((f32(i) + 0.5) / 14.0) * soft;
-    lit += textureSampleCompareLevel(shadowMap, compare, q.xy + vec2f(cos(a), sin(a)) * r * metre, q.z + 0.0008 + r * 0.02);
+    let at = q.xy + vec2f(cos(a), sin(a)) * r * metre; lit += textureSampleCompareLevel(shadowMap, compare, vec2f(at.x, stack(at.y, p0.y, 0.0003)), q.z + 0.0008 + r * 0.02);
   }
   return lit / 14.0;
 }

@@ -1,0 +1,70 @@
+/** Which pictures the windows hold, and the panes that show them. Each arm needs its own, because the shape of its windows goes with its style. */
+import { Builder, M } from '../geometry/mesh';
+import { stream } from '../rng';
+import { END_DEPTH, endOf, eyeOf, panesOf, type End } from './build';
+import { ARMS, type Arm } from './history';
+import type { Part } from './layout';
+import type { Plan } from './plan';
+
+/** What glass.wgsl can draw. The first six know the lancets and paired lights of the 13th century, and paint their stonework black; the rest leave that to the stone in front. */
+const DRAW = { mosaic: 0, lancets: 1, lights: 2, weather: 3, medallions: 4, grisaille: 5, bands: 6, canopies: 7, mosaicAll: 8, weatherAll: 9, roundels: 10, quarries: 11 } as const;
+/** Layers of the glass texture. */
+export interface Pictures {
+  /** The sixteen numbers of `Design` in glass.wgsl, by layer. */ designs: number[][];
+  /** For the lower windows of an arm: two kinds of old glass, the commonest first, and one of broken pieces. */ lower: Record<Arm, { whole: [number, number]; broken: number }>;
+  upper: Record<Arm, number>; west: number; east: number; gable: number; sisters: number; /** Only if the building has a new window. */ weather?: number; /** The arm it is in. */ newIn: Arm;
+}
+export function picturesOf(p: Plan): Pictures {
+  const g = stream(p.salt, 'nave', 'glass'), rich = g.range(0.3, 1), designs: number[][] = [], add = (d: number[]) => designs.push(d) - 1, seed = () => g.range(1, 40), made = new Map<Plan, { lower: Pictures['lower'][Arm]; upper: number }>();
+  const lower = (q: Plan, kind: 'mosaic' | 'first' | 'second' | 'weather') => {
+    const r = panesOf(q).aisle, { window: w, bars, sill } = q.aisle, pitch = (2 * w.a) / bars.lights, D = DRAW;
+    if (bars.kind === 'plate') { const eye = eyeOf(q); return add([r.a, r.z0, r.z1, { mosaic: D.mosaic, first: D.medallions, second: D.grisaille, weather: D.weather }[kind], w.a, w.r, w.spring, sill + 0.3, w.a / 2 - 0.02, (w.a / 2) * (w.r / w.a), w.spring - 0.12, p.ruby ? 0 : 1, eye.z, eye.r, seed(), rich]); }
+    const old = { norman: [D.roundels, D.quarries], decorated: [D.bands, D.quarries], perp: [D.canopies, D.canopies], early: [D.roundels, D.quarries] }[q.style];
+    return add([r.a, r.z0, r.z1, { mosaic: D.mosaicAll, first: old[0], second: old[1], weather: D.weatherAll }[kind], w.a, pitch / 2, w.spring, sill + 0.3, bars.lights, pitch, bars.transoms?.[0] ?? 0, p.ruby ? 1 : 0, bars.transoms?.[1] ?? 0, 0, seed(), rich]);
+  };
+  const upper = (q: Plan) => {
+    const r = panesOf(q).clerestory, c = q.clerestory;
+    if (c.bars.kind === 'none') return add([r.a, r.z0, r.z1, DRAW.lancets, c.arch.a, c.arch.r, c.arch.spring, c.sill + 0.09, c.lights, c.gap, c.taller, 0, 0, 0, seed(), 0]);
+    const pitch = (2 * c.arch.a) / c.bars.lights; return add([r.a, r.z0, r.z1, q.style === 'perp' ? DRAW.canopies : DRAW.quarries, c.arch.a, pitch / 2, c.arch.spring, c.sill + 0.09, c.bars.lights, pitch, 0, 0, 0, 0, seed(), 0.2]);
+  };
+  const end = (q: Plan, e: End, ruby: boolean, blank = false) => {
+    const { spring } = e.rows[0].holes[0].arch, { sill } = e.rows[0].holes[0];
+    if (q.style === 'early') return add([...e.picture, blank ? DRAW.lancets : DRAW.lights, e.half, e.rows[0].holes[0].arch.r, spring, sill + 0.15, e.lights, e.pitch, e.middle, ruby ? 1 : 0, 0, 0, seed(), 1]);
+    return add([...e.picture, q.style === 'norman' ? DRAW.roundels : q.style === 'perp' ? DRAW.canopies : DRAW.bands, e.picture[0], e.half, q.style === 'norman' ? 99 : spring, sill + 0.15, e.lights, e.pitch, e.bars.transoms?.[0] ?? 0, ruby ? 1 : 0, e.bars.transoms?.[1] ?? 0, 0, seed(), 1]);
+  };
+  for (const a of ARMS) { const q = p.arms[a]; if (!made.has(q)) made.set(q, { lower: { whole: [lower(q, 'first'), lower(q, 'second')], broken: lower(q, 'mosaic') }, upper: upper(q) }); }
+  const by = <T>(f: (a: Arm) => T) => Object.fromEntries(ARMS.map((a) => [a, f(a)])) as Record<Arm, T>, { nave, quire, crossing } = p.arms, newIn: Arm = nave.style === 'norman' && quire.style !== 'norman' ? 'quire' : 'nave';
+  return {
+    designs, newIn, lower: by((a) => made.get(p.arms[a])!.lower), upper: by((a) => made.get(p.arms[a])!.upper), west: end(nave, endOf(nave), p.ruby), east: end(quire, endOf(quire), p.ruby),
+    gable: end(crossing, endOf(crossing), !p.ruby), sisters: end(crossing, endOf(crossing, true), false, true), weather: p.history.window ? lower(p.arms[newIn], 'weather') : undefined,
+  };
+}
+
+/** All the glass, as one mesh in the building's own place. `windows` gives the pictures in the lower windows of each cell. Returns which part each run of six indices belongs to. */
+export function glazing(p: Plan, parts: Part[], windows: [number, number][], pictures: Pictures): { mesh: Builder; owner: number[] } {
+  const b = new Builder(), owner: number[] = [], c = p.cross, t = c.tower, back = 0.012;
+  /** An upright pane: `mid` is its middle at floor level, `along` the way its picture runs, `n` the way it faces. */
+  const pane = (i: number, mid: [number, number], along: [number, number], n: [number, number], a: number, z0: number, z1: number, layer: number) => {
+    b.grid(2, 2, M.glass, (j, k) => ({ p: [mid[0] - n[0] * back + along[0] * a * (2 * j - 1), mid[1] - n[1] * back + along[1] * a * (2 * j - 1), k ? z1 : z0], n: [...n, 0], u: j, v: 1 - k, open: 1, layer })); owner.push(i);
+  };
+  parts.forEach((q, i) => {
+    const [x, y] = q.at, held = windows[q.cell], arm: Arm = q.arm, { aisle, clerestory } = panesOf(p.arms[arm]), upper = pictures.upper[arm];
+    if (q.kind === 'bay') for (const s of [1, -1]) {
+      pane(i, [s * aisle.x, y], [0, 1], [-s, 0], aisle.a, aisle.z0, aisle.z1, held[s > 0 ? 0 : 1]);
+      pane(i, [s * clerestory.x, y], [0, 1], [-s, 0], clerestory.a, clerestory.z0, clerestory.z1, upper);
+    }
+    if (q.kind === 'junction' || q.kind === 'free') for (const s of [1, -1]) {
+      const out: [number, number] = [Math.sign(x), 0]; // pictures run away from the crossing
+      if (q.kind === 'free') pane(i, [x, y + s * c.glass], out, [0, -s], aisle.a, aisle.z0, aisle.z1, held[s > 0 ? 0 : 1]);
+      pane(i, [x, y + s * clerestory.x], out, [0, -s], clerestory.a, clerestory.z0, clerestory.z1, upper);
+    }
+    if (q.kind === 'crossing') for (let k = 0; k < 4; k++) for (const s of [1, -1]) {
+      const n: [number, number] = [[-1, 0], [0, -1], [1, 0], [0, 1]][k] as [number, number], l: [number, number] = [Math.abs(n[1]) * s, Math.abs(n[0]) * s];
+      pane(i, [x - n[0] * t.glass + l[0] * t.apart, y - n[1] * t.glass + l[1] * t.apart], l, n, t.apart, clerestory.z0 + t.up, clerestory.z1 + t.up, upper);
+    }
+    if (q.kind === 'end') { const s = q.quarters ? -1 : 1; pane(i, [x, y - s * END_DEPTH], [1, 0], [0, s], ...endOf(p.arms[arm]).picture, s > 0 ? pictures.west : pictures.east); }
+    if (q.mesh === 'gable') pane(i, [x + END_DEPTH, y], [0, 1], [-1, 0], ...endOf(p.arms.crossing).picture, pictures.gable);
+    if (q.mesh === 'sisters') pane(i, [x - END_DEPTH, y], [0, 1], [1, 0], ...endOf(p.arms.crossing, true).picture, pictures.sisters);
+  });
+  return { mesh: b, owner };
+}

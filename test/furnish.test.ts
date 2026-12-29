@@ -42,8 +42,8 @@ describe('furnishing', () => {
       if (z < 0.48 || z > plan.aisle.sill - 0.2 || Math.abs(from - Math.round(from / plan.bay) * plan.bay) > plan.bay / 2 - 0.3) throw new Error(`${s}: a tablet reaches ${f.mesh.verts[i].p}`);
     }
   });
-  it('always has one new window, one new work and a tomb, and somewhere to see each from', () => {
-    for (const { s, f } of all) { expect(f.bays.flatMap((b) => b.windows).filter((w) => w === 6).length, s).toBe(1); for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window']) expect(f.spots[name], `${s} ${name}`).toBeDefined(); }
+  it('always has a new work and a tomb, a new window if its history has one, and somewhere to see each from', () => {
+    for (const { s, plan, f } of all) { const has = plan.history.window !== undefined; expect(f.bays.flatMap((b) => b.windows).filter((w) => w === f.pictures.weather).length, s).toBe(has ? 1 : 0); for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', ...(has ? ['new window'] : [])]) expect(f.spots[name], `${s} ${name}`).toBeDefined(); }
   });
   it('depends only on the salt', () => { const a = furnish(planOf('a')), b = furnish(planOf('a')); expect(a.letterings).toEqual(b.letterings); expect(new Uint8Array(a.mesh.pack().vertices)).toEqual(new Uint8Array(b.mesh.pack().vertices)); });
 });

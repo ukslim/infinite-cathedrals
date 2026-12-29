@@ -1,10 +1,11 @@
 /**
- * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|tomb|ledger|tablet|candles|hatchment|sculpture|new window, ?hour=8..16,
+ * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|tomb|ledger|tablet|candles|hatchment|sculpture|new window, ?hour=8..16,
  * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
- * ?quiet starts with the panel hidden. `/review` shows this page in a frame, and moves the visitor with `visit`.
+ * ?quiet starts with the panel hidden, ?history with the building's story open. ?time=seconds holds the candle flames as they are then. `/review` shows this page in a frame, and moves the visitor with `visit`.
  */
 import type { V3 } from './capital';
 import { Baker } from './bake';
+import { NAMES } from './nave/history';
 import { Nave, type Look, type Sun } from './nave/renderer';
 import { keepIn, piers } from './nave/walk';
 
@@ -32,7 +33,7 @@ async function start() {
   const canvas = $<HTMLCanvasElement>('c'), context = canvas.getContext('webgpu')!, format = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device: d, format, alphaMode: 'opaque' });
   const layouts = Nave.layouts(d), [baker, pipes] = await Promise.all([Baker.create(d), Nave.pipes(d, layouts, format)]), still = q.has('still');
-  let salt = fromHash() || random(), nave: Nave, hour = num('hour', 10.4), passing = false, last = 0, zoomTo = 1, slow = 16, building = false, round: V3[] = [];
+  let salt = fromHash() || random(), nave: Nave, hour = num('hour', 10.4), passing = false, last = 0, zoomTo = 1, slow = 16, building = false, round: V3[] = [], drawn = 0;
   const look: Look = { eye: [0, 0, EYE], yaw: 0, pitch: 0, fov: WIDE };
 
   const aim = (at: V3): Partial<Look> => { const v = at.map((x, i) => x - look.eye[i]); return { yaw: Math.atan2(v[0], v[1]), pitch: Math.atan2(v[2], Math.hypot(v[0], v[1])) }; };
@@ -45,11 +46,24 @@ async function start() {
     tower: () => { const c = nave.plan.cross; stand(-1.6, c.y - 2.6, [0.25, c.y + 0.4, c.tower.ridge], 1.1); },
     capital: () => stand(1.6, -0.6, [nave.plan.pier.x - 0.4, nave.plan.bay / 2, nave.plan.pier.capital + 0.1], 4.2),
     boss: () => stand(0.6, -5.2, [0, 0, nave.plan.vault.ridge - 0.2], 13),
-    window: () => stand(6.9, -1.1, [nave.plan.aisle.glass, 0, 4.7], 1.05),
+    quire: () => { const c = nave.plan.cross; stand(-0.8, c.y + c.half + 1.5, [0.3, c.y + c.half + 30, 7.6]); },
     floor: () => stand(-2.6, -1.2 * nave.plan.bay, [1.5, 3, 0.2]),
   };
-  for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
-  for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; $('views').append(b); }
+  for (const name of ['window', 'tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
+  for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; b.dataset.view = name; $('views').append(b); }
+  /** What happened here, with a way to go and see what is left of it. */
+  const tell = () => {
+    const { history: h, arms } = nave.plan, make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => { const e = document.createElement(tag); e.textContent = text; return e; }, list = make('ol');
+    for (const { year, text, see } of h.events) {
+      const li = make('li'), what = make('span', text); li.append(make('time', String(year)), what); list.append(li);
+      if (see) { const go = make('button', 'See it'); go.setAttribute('aria-label', `See it: ${text}`); go.onclick = views[see]; what.append(' ', go); }
+    }
+    $('story').replaceChildren(make('h2', `The cathedral church of St ${h.saint}`), make('p', `Today: ${NAMES[arms.nave.style]} nave, ${NAMES[arms.crossing.style]} crossing, ${NAMES[arms.quire.style]} quire.`), list);
+    for (const b of $('views').querySelectorAll('button')) { const name = b.dataset.view!; b.hidden = ['new window', 'hatchment', 'sculpture', 'candles'].includes(name) && !nave.furniture.spots[name]; }
+  };
+  const open = (yes: boolean) => { $('story').hidden = !yes; $('tell').setAttribute('aria-expanded', String(yes)); };
+  $('tell').onclick = () => open(!!$('story').hidden); /** With ?history in the address, the story opens by itself, even where the panels start hidden. */
+  const asked = () => { open(q.has('history')); if (q.has('history')) document.body.classList.remove('quiet'); };
 
   /** Stand where the address says. */
   const arrive = () => {
@@ -62,12 +76,12 @@ async function start() {
     document.body.classList.remove('ready');
     await new Promise((r) => setTimeout(r, 30)); // let the message show
     const t = performance.now(), next = new Nave(d, layouts, pipes, baker, salt), old = nave as Nave | undefined;
-    nave = next; round = piers(nave.plan); nave.showAll = q.has('nocull'); nave.share = q.has('share') || still ? num('share', 1) : SHARES[step];
+    nave = next; round = piers(nave.plan); nave.showAll = q.has('nocull'); nave.time = num('time', 0); nave.share = q.has('share') || still ? num('share', 1) : SHARES[step];
     arrive();
     await nave.settle(look, sunAt(hour), canvas.width, canvas.height);
     old?.destroy();
     building = false;
-    $('name').textContent = salt;
+    $('name').textContent = salt; tell();
     (window as unknown as { made: unknown }).made = { ms: Math.round(performance.now() - t), ...Object.fromEntries(Object.entries(nave.ms).map(([k, v]) => [k, Math.round(v)])), triangles: nave.bay.stone.index.length / 3 };
     (window as unknown as { nave: Nave }).nave = nave; // for the tools
     document.body.classList.add('ready');
@@ -76,7 +90,7 @@ async function start() {
   let wanted = '';
   const setSalt = (s: string) => { if (building) { wanted = s; return; } salt = s; history.replaceState(null, '', `${location.search}#${encodeURIComponent(s)}`); build().catch(fail); };
   /** For `/review`: go somewhere, given what would follow the ? in the address; and say where the visitor is now, in the same form. */
-  const visit = (query: string, s: string) => { q = new URLSearchParams(query); hour = num('hour', 10.4); slider.value = String(hour); zoomTo = 1; if (building || s !== salt) setSalt(s); else arrive(); };
+  const visit = (query: string, s: string) => { q = new URLSearchParams(query); hour = num('hour', 10.4); slider.value = String(hour); zoomTo = 1; asked(); if (building || s !== salt) setSalt(s); else arrive(); };
   const where = () => { const deg = (a: number) => (a / RAD).toFixed(1); return `?x=${look.eye[0].toFixed(2)}&y=${look.eye[1].toFixed(2)}&yaw=${deg(look.yaw)}&pitch=${deg(look.pitch)}&zoom=${zoomTo.toFixed(2)}&hour=${hour.toFixed(2)}#${encodeURIComponent(salt)}`; };
   Object.assign(window, { visit, where });
   addEventListener('hashchange', () => { const s = fromHash(); if (s && s !== salt) setSalt(s); });
@@ -139,13 +153,15 @@ async function start() {
     slow = slow * 0.9 + Math.min(gap, 2) * 100;
     resize();
     // Once nothing moves and the picture is clean, leave the GPU alone.
-    const now_ = JSON.stringify([look, hour, salt]), same = now_ === lastSeen, rest = same && nave.finished; lastSeen = now_; idle = same ? idle + dt : 0;
+    const now_ = JSON.stringify([look, hour, salt]), same = now_ === lastSeen, rest = same && nave.finished && (still || now - drawn < 40 || !nave.flickers(look, canvas.height)); lastSeen = now_; idle = same ? idle + dt : 0;
     if (!rest) pace(gap);
-    if (!rest) nave.draw(context.getCurrentTexture(), look, sunAt(hour));
+    if (!still) nave.time = now / 1000;
+    if (!rest) { drawn = now; nave.draw(context.getCurrentTexture(), look, sunAt(hour)); }
     if (nave.settled) document.body.classList.add('settled');
     if (Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) $('stats').textContent = `${Math.floor(hour)}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}, ${zoom.toFixed(1)}×, ${rest ? 'resting' : `${slow.toFixed(0)} ms a frame, ${Math.round(nave.share ** 2 * 100)}% of pixels fresh`}${nave.carvings.waiting ? `, ${nave.carvings.waiting} carvings to cut` : ''}`;
   };
   if (still || q.has('quiet')) document.body.classList.add('quiet');
+  asked();
   history.replaceState(null, '', `${location.search}#${encodeURIComponent(salt)}`);
   await build();
   requestAnimationFrame(frame);

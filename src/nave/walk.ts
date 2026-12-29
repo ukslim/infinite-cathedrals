@@ -6,11 +6,11 @@ import type { Plan } from './plan';
 interface Block { lo: [number, number] | V3; hi: [number, number] | V3 }
 /** Circles to keep out of: x, y and radius. */
 export function piers(p: Plan): V3[] {
-  const c = p.cross, out: V3[] = [], r = p.pier.ring + 0.62, last = p.reach + 0.5;
+  const c = p.cross, out: V3[] = [], room = (q: Plan) => q.pier.ring + 0.62, r = room(p.arms.nave), last = p.reach + 0.5;
   for (const s of [-1, 1]) {
     for (let k = -last; k <= last; k++) out.push([s * p.pier.x, k * p.bay, r]);
-    for (let k = 0; k <= c.quire; k++) out.push([s * p.pier.x, c.y + c.half + k * p.bay, r]);
-    for (const t of [-1, 1]) out.push([s * p.pier.x, c.y + t * p.pier.x, c.rim + 0.35], [s * c.ends[1], c.y + t * p.pier.x, r]);
+    for (let k = 0; k <= c.quire; k++) out.push([s * p.pier.x, c.y + c.half + k * p.bay, room(p.arms.quire)]);
+    for (const t of [-1, 1]) out.push([s * p.pier.x, c.y + t * p.pier.x, c.rim + 0.35], [s * c.ends[1], c.y + t * p.pier.x, room(p.arms.crossing)]);
   }
   return out;
 }

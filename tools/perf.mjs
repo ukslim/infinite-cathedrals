@@ -1,4 +1,4 @@
-// Times a frame of the nave from several places, then the cutting of capitals at each grid size (ten salts). Usage: npm run perf [-- WxH@share ...]
+// Times a frame of the nave from several places, then the cutting of capitals at each grid size (ten salts). Usage: npm run perf [-- WxH@share ...]. SALT=york times another building, ONLY=walk leaves out the capitals.
 // Frames follow one another with three under way at a time, as the camera walks, since that is what decides the frame rate. Timing them one by
 // one misleads: the GPU slows its clock when it has little to do. Rows are places; columns are sizes, with the share of pixels shaded across and down.
 // Says how busy the GPU already was (macOS only), since another program using it makes every figure here too high.
@@ -16,7 +16,7 @@ const watchdog = setTimeout(() => { console.error('Gave up after 50 s'); process
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log(e.stack));
 page.on('console', (m) => { if (m.type() === 'error') { console.error(`The page failed, so no times: ${m.text().slice(0, 1500)}`); process.exit(1); } });
-await page.goto(`${server.resolvedUrls.local[0]}?still#wells`);
+await page.goto(`${server.resolvedUrls.local[0]}?still#${encodeURIComponent(process.env.SALT ?? 'wells')}`);
 await page.waitForSelector('body.ready');
 const frames = await page.evaluate(async (sizes) => {
   window.requestAnimationFrame = () => 0; // stop the page's own drawing
@@ -37,6 +37,7 @@ const frames = await page.evaluate(async (sizes) => {
 }, sizes);
 console.log('Milliseconds a frame, walking:');
 console.table(frames);
+if (process.env.ONLY === 'walk') { console.log(`GPU ${before}% busy before`); clearTimeout(watchdog); await browser.close(); await server.close(); process.exit(0); }
 await page.goto(`${server.resolvedUrls.local[0]}capital.html?still#perf`);
 await page.waitForSelector('body.ready');
 const rows = await page.evaluate(async () => {

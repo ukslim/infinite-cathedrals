@@ -6,14 +6,18 @@
 
 struct In { @location(0) p: vec3f, @location(1) n: vec2f, @location(2) kind: u32, @location(3) uv: vec2f, @builtin(instance_index) i: u32 }
 // Centroid: at the edge of a triangle smaller than a pixel, plain interpolation runs far outside the values at its corners.
-struct Out { @builtin(position) @invariant clip: vec4f, @location(0) @interpolate(perspective, centroid) p: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f, @location(2) @interpolate(perspective, centroid) uv: vec2f, @location(3) @interpolate(perspective, centroid) open: f32, @location(4) @interpolate(flat) material: u32, @location(5) @interpolate(flat) layer: i32 }
+struct Out { @builtin(position) @invariant clip: vec4f, @location(0) @interpolate(perspective, centroid) p: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f, @location(2) @interpolate(perspective, centroid) uv: vec2f, @location(3) @interpolate(perspective, centroid) open: f32, @location(4) @interpolate(flat) material: u32, @location(5) @interpolate(flat) layer: i32, @location(6) @interpolate(flat) wear: f32 }
 fn unpack(e: vec2f) -> vec3f {
   let o = e * 2.0 - 1.0;
   var n = vec3f(o, 1.0 - abs(o.x) - abs(o.y));
   if (n.z < 0.0) { n = vec3f((1.0 - abs(n.yx)) * select(vec2f(-1.0), vec2f(1.0), n.xy >= vec2f(0.0)), n.z); }
   return normalize(n);
 }
-fn emit(v: In, p: vec3f) -> Out { return Out(F.view * vec4f(p, 1.0), p, unpack(v.n), v.uv, f32((v.kind >> 8u) & 255u) / 255.0, v.kind & 255u, i32((v.kind >> 16u) & 255u)); }
+fn emit(v: In, p0: vec3f) -> Out {
+  var p = p0; let m = v.kind & 255u;
+  if (m == 13u) { let t = F.mirror.w; let s = v.uv.y * v.uv.y; let a = p.x * 11.0 + p.y * 7.0; p += s * vec3f(0.0045 * sin(t * 2.3 + a) + 0.0022 * sin(t * 7.1 + 2.0 * a), 0.004 * sin(t * 2.9 + 1.7 * a), 0.006 * sin(t * 5.3 + 3.0 * a) - 0.002); } // flames lean and stretch in the draught
+  return Out(F.view * vec4f(p, 1.0), p, unpack(v.n), v.uv, f32((v.kind >> 8u) & 255u) / 255.0, m, i32((v.kind >> 16u) & 255u), f32(v.kind >> 24u) / 255.0);
+}
 /** Every piece of the building is drawn where its entry in `F.places` puts it. */
 fn put(p: vec3f, i: u32) -> vec3f { let t = F.places[i]; return vec3f(t.x * p.x - t.y * p.y + t.z, t.y * p.x + t.x * p.y + t.w, p.z); }
 @vertex fn vs(v: In) -> Out { var o = emit(v, put(v.p, v.i)); let t = F.places[v.i]; o.n = vec3f(t.x * o.n.x - t.y * o.n.y, t.y * o.n.x + t.x * o.n.y, o.n.z); return o; }
@@ -34,6 +38,39 @@ fn courses(u: f32, z: f32, high: f32, wide: f32, px: f32) -> vec3f {
   return vec3f(id, joint(d, px), split);
 }
 fn lettering(in: Out, foot: vec2f) -> f32 { return textureSampleLevel(inscription, filtered, in.uv, in.layer, log2(max(max(foot.x * 1024.0, foot.y * 2048.0), 1.0))).r; }
+/** How deep a drum is cut, 0 to 1. u runs round it from 0 to 1. Every other pier is left plain, and the rest take turns. */
+fn incised(u: f32, z: f32, kind: i32) -> f32 {
+  let on = smoothstep(0.95, 1.0, z) * smoothstep(4.62, 4.57, z); if (kind == 0 || on <= 0.0) { return 0.0; }
+  var f = z / 0.37 + abs(fract(u * 8.0) - 0.5) * 1.9;
+  if (kind == 2) { f = z / 0.5 + u * 7.0; }
+  if (kind == 4) { f = u * 22.0; }
+  var d = abs(fract(f) - 0.5);
+  if (kind == 3) { d = min(abs(fract(z / 0.62 + u * 7.0) - 0.5), abs(fract(z / 0.62 - u * 7.0) - 0.5)); }
+  return on * smoothstep(0.2, 0.05, d);
+}
+/** A painted timber ceiling: lozenges within lozenges, zigzag borders, and a device in the middle of each. */
+fn lozenges(p: vec2f, px: f32, bay: i32) -> vec3f {
+  // Two to a bay, so that the bays join.
+  let g = vec2f(p.x / 3.1 + p.y * 2.0, p.x / 3.1 - p.y * 2.0); let id = floor(g); let f = fract(g) - 0.5; let d = 0.5 - max(abs(f.x), abs(f.y));
+  let side = select(g.y, g.x, abs(f.x) < abs(f.y)); let tooth = abs(fract(side * 11.0) - 0.5) * 0.07; let blur = 0.4 * px + 0.002;
+  let black = vec3f(0.035, 0.03, 0.032); let cream = vec3f(0.6, 0.49, 0.32); let r = hash3(vec3i(vec2i(id), bay));
+  let field = select(select(vec3f(0.36, 0.07, 0.04), vec3f(0.09, 0.15, 0.1), r > 0.5), vec3f(0.07, 0.09, 0.17), r > 0.78);
+  var c = cream;
+  c = mix(c, black, smoothstep(0.02 - blur, 0.02 + blur, d)); c = mix(c, cream, smoothstep(0.075 - blur, 0.075 + blur, d)); c = mix(c, field * 0.7, smoothstep(0.1 - blur, 0.1 + blur, d));
+  c = mix(c, cream, smoothstep(0.17 - blur, 0.17 + blur, d)); c = mix(c, black, smoothstep(-blur, blur, d - 0.2 - tooth)); c = mix(c, cream, smoothstep(0.29 - blur, 0.29 + blur, d)); c = mix(c, field, smoothstep(0.305 - blur, 0.305 + blur, d));
+  // The device: a flower, a cross or a star in gold.
+  let q = vec2f(f.x + f.y, f.x - f.y); let l = length(q); let n = 4.0 + 2.0 * floor(r * 2.99); let petal = 0.1 + 0.05 * cos(atan2(q.y, q.x) * n);
+  c = mix(c, vec3f(0.62, 0.42, 0.13), smoothstep(blur, -blur, l - petal)); return mix(c, field * 1.4, smoothstep(blur, -blur, l - 0.045));
+}
+/** Marks of age on a monument: 0 where it is sound, 1 where it is rubbed, stained or bruised. */
+fn aged(p: vec3f, wear: f32) -> f32 { return wear * smoothstep(0.42, 0.72, noise(p * 7.0) * 0.5 + noise(p * 19.0 + 5.0) * 0.32 + noise(p * 61.0) * 0.18); }
+/** Knocks and scratches too small to be worth cutting in the mesh. */
+fn scarred(p: vec3f, n: vec3f, px: f32, wear: f32) -> vec3f {
+  if (px > 0.012) { return n; }
+  let e = max(0.0012, px); let h = pock(p, px); let g = vec3f(pock(p + vec3f(e, 0.0, 0.0), px), pock(p + vec3f(0.0, e, 0.0), px), pock(p + vec3f(0.0, 0.0, e), px)) - h;
+  return normalize(n - (g - n * dot(g, n)) / e * wear);
+}
+fn pock(p: vec3f, px: f32) -> f32 { return (noise(p * 11.0) - 0.5) * 0.007 - pow(smoothstep(0.58, 1.0, noise(p * 31.0 + 3.0 + 1.5 * noise(p * 23.0))), 1.5) * 0.0026 * seen(0.03, px) + (noise(p * 130.0) - 0.5) * 0.0006 * seen(0.008, px); }
 fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   let p = in.p; let warmth = F.planes.w;
   let shift = 13.7; // so that noise cells do not line up with the axes
@@ -41,7 +78,33 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   var tone = 0.5; var gap = 0.0; var tooled = 0.5; var rough = 0.85;
   var n = n0;
   switch (in.material) {
-    case 1u: { let m = marble(p + shift, px); return Surface(m.colour, 0.34, n); }
+    case 1u: {
+      var m = marble(p + shift, px).colour; var r = 0.34;
+      if (in.wear > 0.0) {
+        // Purbeck loses its polish and goes grey, first where it is touched.
+        let a = aged(p, in.wear); let top = smoothstep(0.7, 1.0, n.z) * in.wear; m = mix(m, vec3f(0.17, 0.165, 0.15) * (0.7 + 0.6 * noise(p * 40.0)), clamp(a * 0.75 + top * 0.25, 0.0, 0.85)); r = mix(0.36, 0.62, smoothstep(0.0, 0.4, in.wear)) + 0.14 * clamp(a + top * 0.4, 0.0, 1.0); // dull all over: patches that kept their polish would mirror the windows
+        n = scarred(p, n, px, in.wear);
+      }
+      return Surface(m, r, n);
+    }
+    case 18u: {
+      // A drum of coursed blocks, cut with a pattern that takes no notice of the joints.
+      let R = 0.78 * 2.0 * PI; let k = i32(round(along_(p.y) / F.bay - 0.5)) + in.layer; let turn = k & 7; let kind = select(0, turn / 2 + 1, (turn & 1) == 0); let e = max(0.0025, px);
+      let c = courses(in.uv.x * R, p.z, 0.34, 0.7, px); tone = c.x; gap = c.y; tooled = 0.9;
+      let cut = incised(in.uv.x, p.z, kind);
+      if (kind > 0) {
+        let gu = (incised(in.uv.x + e / R, p.z, kind) - incised(in.uv.x - e / R, p.z, kind)) / (2.0 * e); let gz = (incised(in.uv.x, p.z + e, kind) - incised(in.uv.x, p.z - e, kind)) / (2.0 * e);
+        n = normalize(n + (vec3f(-n0.y, n0.x, 0.0) * gu + vec3f(0.0, 0.0, 1.0) * gz) * 0.05);
+        s.colour *= 1.0 - 0.3 * cut; gap *= 1.0 - cut;
+      }
+    }
+    case 19u: {
+      let along = in.uv.y * F.bay; let grain = noise(vec3f(in.uv.x * 9.0, along * 70.0, p.x + p.y)); let wood = mix(vec3f(0.13, 0.085, 0.05), vec3f(0.24, 0.165, 0.1), grain);
+      if (in.layer > 0) { return Surface(wood * 0.75, 0.6, n); }
+      let kept = smoothstep(0.34, 0.5, noise(vec3f(in.uv.x * 3.0, along * 11.0, p.y * 0.3)) * 0.6 + noise(vec3f(in.uv.x * 17.0, along * 60.0, p.y * 0.3)) * 0.4);
+      let board = abs(fract(along / 0.27) - 0.5); let crack = smoothstep(0.004 + px, 0.0, (0.5 - board) * 0.27) * min(0.006 / px, 1.0);
+      return Surface(mix(wood, lozenges(in.uv, px, bayOf(p)) * (0.75 + 0.3 * grain), kept * 0.92) * (1.0 - 0.7 * crack), 0.6, n);
+    }
     case 0u: { let c = courses(in.uv.x, p.z, 0.29, 0.62, px); tone = c.x; gap = c.y; tooled = 0.8; }
     case 2u: {
       let k = floor(in.uv.x / 0.37 + 0.45); tone = hash3(vec3i(i32(k), i32(floor(p.x * 0.7)), 5));
@@ -74,21 +137,28 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       if (slab.w >= 0.0 && all(abs(q) < vec2f(1.0))) {
         let at = vec2f(q.x, -q.y) * 0.5 + 0.5; let page = i32(slab.w);
         let l = log2(max(px * f32(textureDimensions(inscription).x) / (2.0 * slab.z), 1.0));
-        let cut = textureSampleLevel(inscription, filtered, at, page, l).r;
+        // Feet have rubbed it away in patches, most along the middle, and taken the corners off.
+        let age = F.bays[bayOf(p)].windows.z; let trod = smoothstep(0.35, 0.75, noise(vec3f(p.xy * 2.3, 40.0 + slab.w)) * 0.55 + noise(vec3f(p.xy * 6.0, 9.0)) * 0.25 + 0.3 * (1.0 - abs(q.x))) * age;
+        let cut = textureSampleLevel(inscription, filtered, at, page, l).r * (1.0 - 0.88 * trod);
+        // Some have cracked across.
+        let lean = hash3(vec3i(page, 3, 8)) - 0.5; let crack = select(9.0, abs(q.y - lean - 0.35 * lean * q.x - 0.05 * (noise(vec3f(p.xy * 5.0, 2.0)) - 0.5) - 0.012 * noise(vec3f(p.xy * 40.0, 2.0))) * hold_.y, hash3(vec3i(page, 1, 8)) < age * 0.6);
+        let bitten = noise(vec3f(p.xy * 21.0, 5.0)) * 0.05 * age;
         let e = vec2f(1.0 / 1024.0, 0.0);
         let gx = textureSampleLevel(inscription, filtered, at + e.xy, page, l).r - textureSampleLevel(inscription, filtered, at - e.xy, page, l).r;
         let gy = textureSampleLevel(inscription, filtered, at + e.yx, page, l).r - textureSampleLevel(inscription, filtered, at - e.yx, page, l).r;
         c = (vec3f(0.052, 0.054, 0.055) + 0.03 * noise(vec3f(p.xy * 6.0, 6.0 + slab.w))) * mix(1.0, 2.6, cut); // letters show paler
-        rough = mix(0.22 + 0.12 * worn, 0.8, cut);
-        n = normalize(vec3f(gx * 0.7, -gy * 0.7, 1.0));
-        gap = joint(min((1.0 - abs(q.x)) * hold_.x, (1.0 - abs(q.y)) * hold_.y), px);
+        c = mix(c, vec3f(0.135, 0.128, 0.115) * (0.82 + 0.2 * noise(vec3f(p.x * 41.0 + p.y * 23.0, p.y * 41.0 - p.x * 23.0, 1.4)) + 0.16 * noise(vec3f(p.x * 71.0 - p.y * 97.0, p.y * 71.0 + p.x * 97.0, 1.6)) * seen(0.02, px)), trod * 0.75 + 0.12 * age);
+        rough = mix(0.22 + 0.12 * worn + 0.25 * age * noise(vec3f(p.xy * 14.0, 3.0)), 0.8, cut);
+        n = normalize(vec3f(gx * 0.7, -gy * 0.7, 1.0) * vec3f(1.0 - 0.85 * trod, 1.0 - 0.85 * trod, 1.0) + vec3f(noise(vec3f(p.xy * 7.0, 11.0)) - 0.5, noise(vec3f(p.xy * 7.0, 17.0)) - 0.5, 0.0) * 0.05 * age);
+        let rim = min((1.0 - abs(q.x)) * hold_.x, (1.0 - abs(q.y)) * hold_.y); let corner = (1.0 - abs(q.x)) * hold_.x + (1.0 - abs(q.y)) * hold_.y;
+        gap = max(joint(min(rim, crack), px), max(smoothstep(0.0, -0.004, rim - max(bitten - 0.026, 0.0) * 0.9), smoothstep(0.0, -0.004, corner - bitten * 2.0 + 0.02)) * 0.8);
       }
       return Surface(mix(c, c * 0.3, gap * 0.8), mix(rough, 0.9, gap), n);
     }
     case 4u: {
       let c = courses(in.uv.x + 3.0, in.uv.y, 0.17, 0.42, px); tone = c.x; gap = c.y * 0.7; tooled = 0.5;
       // Limewash, thin and uneven; the stones show through.
-      let wash = F.aisle.w * smoothstep(0.1, 0.5, noise(p * 1.3) * 0.6 + noise(p * 4.0) * 0.4);
+      let wash = F.endAt.z * smoothstep(0.1, 0.5, noise(p * 1.3) * 0.6 + noise(p * 4.0) * 0.4);
       s.colour = mix(s.colour, vec3f(0.78, 0.745, 0.66), wash); gap *= 1.0 - 0.6 * wash; tone = mix(tone, 0.5, wash * 0.7);
       if (F.endAt.w > 0.0) {
         // Painted to look like finer masonry than it is: double red lines, and a flower on each block. Much of it has gone.
@@ -105,14 +175,22 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     }
     case 6u: {
       let v = noise(p * 7.0 + 3.0 * noise(p * 3.0)); let vein = smoothstep(0.05, 0.0, abs(v - 0.5)) * noise(p * 11.0);
-      return Surface(mix(vec3f(0.74, 0.69, 0.6), vec3f(0.42, 0.25, 0.16), vein * 0.6), 0.42, n);
+      return Surface(mix(vec3f(0.74, 0.69, 0.6), vec3f(0.42, 0.25, 0.16), vein * 0.6) * (1.0 - 0.45 * aged(p, in.wear)) * mix(vec3f(1.0), vec3f(0.42, 0.35, 0.27), in.wear * clamp(1.0 - in.open, 0.0, 1.0)), mix(0.42, 0.65, in.wear), scarred(p, n, px, in.wear * 0.8));
     }
     case 7u, 8u: {
       // White marble: nearly plain, with thin grey veins.
       let w = p + 0.12 * vec3f(noise(p * 6.0), noise(p * 6.0 + 30.0), noise(p * 6.0 + 60.0)); let v = noise(w * 5.0 + 9.0);
       var c = mix(vec3f(0.7, 0.69, 0.66), vec3f(0.42, 0.43, 0.44), smoothstep(0.035, 0.0, abs(v - 0.5)) * 0.5 * noise(p * 9.0)) * (0.94 + 0.1 * noise(p * 2.0));
-      if (in.material == 8u) { c = mix(c, vec3f(0.035, 0.032, 0.03), lettering(in, foot) * (0.75 + 0.25 * noise(p * 160.0))); }
-      return Surface(c, 0.42, n);
+      let lost = in.wear * smoothstep(0.5, 0.68, noise(p * 9.0 + 7.0) * 0.6 + noise(p * 37.0) * 0.4);
+      if (in.material == 8u) { let l = lettering(in, foot); c = mix(c, vec3f(0.035, 0.032, 0.03), l * (0.75 + 0.25 * noise(p * 160.0)) * (1.0 - 0.8 * lost)); n = select(n, normalize(n + (noise(p * 90.0) - 0.5) * 0.06 * l), px < 0.004); }
+      if (in.wear > 0.0) {
+        // Yellowed, with soot run down from every ledge and settled in the corners.
+        let run = noise(vec3f(p.xy * 26.0, p.z * 1.7)) * 0.6 + noise(vec3f(p.xy * 70.0, p.z * 4.0)) * 0.4;
+        c *= mix(vec3f(1.0), vec3f(0.86, 0.76, 0.58), in.wear * (0.45 + 0.4 * noise(p * 5.0))); c *= 1.0 - in.wear * 0.5 * smoothstep(0.45, 0.8, run); c = mix(c, c * vec3f(0.36, 0.32, 0.27), in.wear * clamp(1.0 - in.open, 0.0, 1.0) * 1.1);
+        let vein = abs(noise(p * vec3f(2.6, 2.6, 2.1) + 0.25 * noise(p * 21.0)) - 0.5); c *= 1.0 - in.wear * 0.65 * smoothstep(0.004 + px * 0.6, 0.0, vein) * step(0.5, noise(p * 1.9 + 60.0)); // hairline cracks
+        n = scarred(p, n, px, in.wear * 0.55);
+      }
+      return Surface(c, mix(0.42, 0.7, in.wear), n);
     }
     case 9u: { let cut = lettering(in, foot); return Surface(mix(vec3f(0.022, 0.022, 0.024), vec3f(0.62, 0.42, 0.13) * (0.7 + 0.5 * noise(p * 120.0)), cut), mix(0.26, 0.4, cut), n); }
     case 10u: { return Surface(vec3f(0.028, 0.027, 0.027) * (0.7 + 0.7 * noise(p * 90.0)), 0.48, n); }
@@ -123,13 +201,17 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       let l = log2(max(max(foot.x, foot.y) * f32(textureDimensions(painting).x), 1.0));
       let c = textureSampleLevel(painting, filtered, in.uv, in.layer, l).rgb;
       // Old paint: dulled, crazed, and flaked away in places to the wood or stone.
-      let gone = smoothstep(0.7, 0.78, noise(p * 13.0 + 4.0) * 0.6 + noise(p * 55.0) * 0.4);
-      return Surface(mix(c * vec3f(0.86, 0.82, 0.74) * (0.8 + 0.3 * noise(p * 30.0)), s.colour * 0.7, gone * 0.8), 0.55, n);
+      let bare = 0.7 - 0.2 * in.wear; let gone = smoothstep(bare, bare + 0.08, noise(p * 13.0 + 4.0) * 0.6 + noise(p * 55.0) * 0.4);
+      return Surface(mix(mix(c, vec3f(dot(c, vec3f(0.35))), 0.3 * in.wear) * vec3f(0.86, 0.82, 0.74) * (0.8 + 0.3 * noise(p * 30.0)) * (1.0 - 0.25 * in.wear), s.colour * 0.7, gone * 0.85), 0.55, n);
     }
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
     default: {}
   }
   s.colour = calm(s.colour) * F.stone.rgb;
+  if (in.wear > 0.0) {
+    let a = aged(p, in.wear); s.colour *= mix(vec3f(1.0), vec3f(0.62, 0.56, 0.47), a * 0.8); s.colour = mix(s.colour, s.colour * vec3f(0.34, 0.29, 0.23), in.wear * clamp(1.0 - in.open, 0.0, 1.0));
+    s.colour = mix(s.colour, s.colour * 0.55, in.wear * smoothstep(0.35, 0.0, p.z) * 0.6); n = scarred(p, n, px, in.wear); // boots and mops along the foot
+  }
   var c = s.colour * (0.9 + 0.22 * tone) * mix(vec3f(1.0), vec3f(1.03, 0.98, 0.9), hash3(vec3i(i32(tone * 997.0), 3, 3)));
   c *= 0.93 + 0.14 * noise(vec3f(p.xy * 0.9, p.z * 0.35)); // damp, soot and cleaning
   c = mix(c, c * vec3f(0.62, 0.58, 0.52), gap);
@@ -153,7 +235,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let foot = fwidth(in.uv) * F.mirror.y; // before any branch, as derivatives must be
   if (F.extra.x > 0.5 && in.p.z < F.mirror.x + 0.004) { discard; }
-  if (in.material == 13u) { return hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y))); }
+  if (in.material == 13u) { return vec4f(hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y)) * (0.93 + 0.07 * sin(F.mirror.w * 6.1 + in.p.x * 30.0))).rgb, 0.0); }
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;
   let n0 = normalize(in.n);
   let s = surface(in, n0, px / max(abs(dot(n0, v)), 0.25), foot);

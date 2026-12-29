@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A walkable English medieval cathedral, generated procedurally and rendered in real time, with stained glass, tombs, paintings and carving at close to the density of a real one.
 
-**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. On seeing the crossing the user said "It looks beautiful at rest", but not good enough while moving, which led to a round of work on speed. They want a choir and an ornate rood screen next.
+**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. On seeing the crossing the user said "It looks beautiful at rest", but not good enough while moving, which led to a round of work on speed. They then chose a simulated history, now built and waiting for their opinion. They want a choir and an ornate rood screen next.
 
 ## Commands
 
@@ -16,20 +16,23 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - `npm run build`: type-check, then build both pages.
 - `npm run shots -- <outDir> "name=view=boss&hour=14#wells@1000x700"`: screenshots in headless Chrome; add `page=capital` for the carving page. Shader errors show up here and nowhere else, so run it after any change to WGSL. "Still settling" only means the picture may be a little grainy.
 - `npm run motion -- <outDir> walk=walk#wells@0.7`: films a set path (walk, turn, zoom, glass, crossing) and scores how far moving frames are from finished ones, and how much they shimmer. `ROOT=<copy of the repo>` films another version. Run it after changing anything about how frames are combined: single stills cannot show flicker.
-- `npm run perf`: times frames while walking, and the cutting of capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
+- `npm run perf`: times frames while walking, and the cutting of capitals. `SALT=york` picks the building and `ONLY=walk` leaves out the capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
 - `npm run hidden`: checks that leaving out hidden parts never changes the picture. Run it after touching `sight.ts` or `layout.ts`.
 - `npm run images`: downloads any reference pictures missing from `research/images`, which git ignores.
 
 ## How the nave works
 
-- `src/nave/plan.ts` turns a salt into measurements, `build.ts` turns those into the mesh of **one bay**, and `cross.ts` makes the crossing and the transepts' bays from the same parts. Each piece is built once.
+- `src/nave/history.ts` tells what happened to the building, and gives each *arm* (`nave`, `crossing` with the transepts, `quire`) a style: `norman`, `early`, `decorated` or `perp`. At least two styles always stand. How much glass is broken, how worn things are and whether there is a new window follow from it too. An event's `see` names the view that shows what is left of it.
+- `src/nave/plan.ts` turns that into measurements, `build.ts` turns those into the mesh of **one bay**, and `cross.ts` makes the crossing and the transepts' bays from the same parts. Each piece is built once. `planOf` returns the nave's `Plan`, and `plan.arms` has one for each arm. Arms alike in style share the same object, so `arms.nave === arms.quire` means one bay serves both.
+- What differs between styles is in `STYLES` in `plan.ts`, `parts.ts` (piers, capitals, tracery, ornament), `profiles.ts` (mouldings) and `vaults.ts`. A new shape must be checked in all four: `wells` and `lincoln` have Norman naves, `ely` Early English, `salt 3` Decorated, `york` and `exeter` Perpendicular.
+- `loft` carries mouldings round a pier, and works only if a line from the middle crosses the outline once: shafts must overlap the body. Normals must roughly agree with their triangles, or those are turned round and leave holes (`test/parts.test.ts`).
 - `src/nave/layout.ts` says where every copy stands (`Part`: quarter turns, then a move) and which *room* it belongs to: `nave`, `crossing` (with the transepts) or `quire` (the plain eastern arm). The shader gets the same list as `F.places`, indexed by instance.
 - What is in each bay goes by *cell*: 0 to 10 along the nave, 11 to 15 the eastern arm, 16 to 22 across the transepts from north to south, with the crossing at 19. `cellOf` in `layout.ts` and `bayOf` in `light.wgsl` must agree.
 - `src/nave/sight.ts` leaves out what cannot be seen. Each room gets the parts of the screen where it shows through the arches of the crossing; pieces, panes, furnishings and carvings outside them are skipped, in reflections too. `?nocull` turns this off, along with the `Far` shaders. Walls inside a room do not count as hiding anything.
 - Axes: x across (south is +x), y along (east is +y), z up. y = 0 is the middle of a bay; piers stand at its ends.
 - `src/geometry/profile.ts` traces mouldings from 2D solids and works out how shut-in each groove is. `mesh.ts` sweeps them. Every surface is a grid, so `Builder.coarse(error)` can make a plainer version from the same points. Let adjoining pieces overlap slightly: if they only touch, light shows through the crack.
 - The crossing sits between the nave and the eastern arm and is `2 * cross.half` long, so bays beyond it are shifted by that much (`bayAt`; `along_` in the shader).
-- Light is kept in two stores. The nave's is stored for one bay and wraps along y (`light.wgsl`): a shadow map sheared along the sun, a volume of distances (`voxels.ts`, `flood.wgsl`), and a grid of bounced light (`probes.wgsl`). The crossing has its own, which do not wrap: distances for one quarter of it, mirrored for the rest, bounced light for the whole, and a shadow map looking along the sun (`wideMap`). `bounceAt` blends the two where they meet. Anything that is not in every bay is missing from the nave's, so furnishings and end walls have their own shadow code there. The reverse also happens: the nave's store believes in a pier at both ends of every bay, so one must really stand there. Each bay's exceptions (two solid boxes, a ledger, candles, which picture is in each window) are in `F.bays`, looked up with `bayOf(y)`. The bay and the crossing must be sealed, or light leaks in; tests check that.
+- Light is kept in two stores, or three if nave and quire differ in style: the quire's is then stacked on the nave's in the same textures (`stack` in `light.wgsl`), because no more textures can be bound. The nave's is stored for one bay and wraps along y (`light.wgsl`): a shadow map sheared along the sun, a volume of distances (`voxels.ts`, `flood.wgsl`), and a grid of bounced light (`probes.wgsl`). The crossing has its own, which do not wrap: distances for its south half, mirrored for the north, bounced light for the whole, and a shadow map looking along the sun (`wideMap`). `bounceAt` blends the two where they meet. Anything that is not in every bay is missing from the nave's, so furnishings and end walls have their own shadow code there. The reverse also happens: the nave's store believes in a pier at both ends of every bay, so one must really stand there. Each bay's exceptions (two solid boxes, a ledger, candles, which picture is in each window) are in `F.bays`, looked up with `bayOf(y)`. The bay and the crossing must be sealed, or light leaks in; tests check that.
 - Sunlight looks back along the sun to the glass picture (`sunThrough`), so floor pools, dust shafts and bounce all take their colour from the same windows (`glass.wgsl`).
 - `carvings.ts` cuts capitals and bosses when their size on screen calls for it.
 - `walk.ts` keeps the visitor off piers, walls and furnishings.
@@ -41,6 +44,8 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - On a screen over about 4 megapixels the picture is built smaller while moving (`MOVING`), and at full size once still. `pace` in `main.ts` raises `share` until frames come late, and drawing stops once `finished`.
 - Bounced light is gathered only for a few seconds after the sun moves (`rounds`).
 - `Film` in `post.wgsl` must match what `draw` writes to `filmSettings`.
+- The eye adapts to brightness and, in part, to tint (`meter` and `balance` in `renderer.ts`).
+- Candle flames move with `nave.time`, so while one is in view the page goes on drawing about 20 frames a second (`flickers`). `?time=` holds them still.
 - `writeFrame` in `renderer.ts` and the `Frame` and `Things` structs in `light.wgsl` must match, field for field.
 
 ## How the furnishings work
@@ -49,7 +54,8 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - `families.ts` invents four families with arms for each salt. Tombs, hatchments, tablets and ledgers all draw on them, so the same names and shields recur through the building.
 - `inscriptions.ts` draws lettering and painted boards with a 2D canvas into two texture arrays. A vertex carries its picture's layer in `kind`, next to its material (`M` in `mesh.ts`) and how open it is to the light.
 - `memorials.ts` makes the tombs. Sizes vary with the salt, so check a new shape over many salts; `test/furnish.test.ts` does this for tombs and tablets.
-- `glass.wgsl` paints eleven glass pictures once per building. `GLASS_LAYER` in `layout.ts` gives their numbers.
+- `windows.ts` decides which pictures the windows hold and places the panes; `glass.wgsl` paints them once per building. `DRAW` lists the kinds, which must match the numbers in the shader.
+- `wear`, 0 to 1, travels with each vertex (`Builder.wear`). Edges are chipped in the mesh, by `batter` in `memorials.ts`; stains, lost paint and small dents are in `nave.wgsl` (`aged`, `scarred`). Ledgers take theirs from `F.bays`.
 
 ## How the capital works
 
@@ -80,7 +86,10 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - The building is invented and randomised. A salt can be supplied; otherwise a random one is picked, as eigengrau does with its URL hash.
 - The visitor stays on the floor but can zoom a long way, like a person with binoculars. Vault bosses and high windows must stand close inspection.
 - No modern clutter for now (chairs, cables, signs). Show the building tidied up, at its best. Modern artworks stay.
-- Contents run from medieval work to 21st-century semi-abstract pieces.
+- Contents run from medieval work to 21st-century semi-abstract pieces. The user likes the three modern works: the "weather" window, where the history allows one, and either the table of water or the metal birds.
+- The salt picks a simulated history, and the building follows from it.
+- Old things must look old: worn, chipped and stained, without clean CG lines.
+- Every building should eventually have a font, ancient or modern.
 
 ## Making-of video
 
@@ -95,9 +104,7 @@ We will be creating a making-of video, so keep records, images of failures and f
 
 These came from Claude's suggestions. Confirm them with the user before building on them:
 
-- Three modern commissions, already built from the proposals in `research/07-modern-works.md`: an abstract "weather" window in every building, and either "Level" (a table of still water) or "Murmuration" (a flock of metal birds hung under the tower), by salt.
 - Hybrid renderer on WebGPU: distance fields generate the carving, then get baked to meshes as it grows on screen. Both pages work this way.
-- The salt picks a simulated history (region, dates, disasters, donors), and the building follows from it.
 - Each object gets its own random stream (`stream()` in `src/rng.ts`), seeded from the salt plus its address in the building, so results do not depend on the order things are generated.
 
 ## Research

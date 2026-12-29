@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { box, circle, join, trace } from '../src/geometry/profile';
 import { heightAt, M } from '../src/geometry/mesh';
 import { planOf } from '../src/nave/plan';
-import { buildBay, eyeOf, OUTER } from '../src/nave/build';
+import { buildBay, eyeOf } from '../src/nave/build';
+import { OUTER } from '../src/nave/profiles';
 
 describe('profiles', () => {
   it('trace a circle closely, with outward normals', () => {

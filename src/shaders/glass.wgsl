@@ -1,9 +1,11 @@
 // Paints the windows, once, into textures: what fraction of each colour gets through. Black where there is lead, iron or stone.
 struct Design {
-  rect: vec4f,        // half-width, bottom, top, what is drawn: 0 mosaic, 1 clerestory, 2 great windows, 3 weather, 4 medallions, 5 grisaille
+  rect: vec4f,        // half-width, bottom, top, what is drawn: see `DRAW` in windows.ts
   arch: vec4f,        // half-width, radius, springing, sill
   sub: vec4f,         // the same for each light under it (aisle), or: number of lights, gap, extra height of the middle one, 1 for a red ground (great windows)
   eye: vec4f,         // height and radius of the circle; seed; how much colour
+  // From 6 on, the stone in front hides whatever is outside the lights. Then arch is: half-width, half the width of a light, springing, sill;
+  // and sub: number of lights, distance between them, height of the lowest bar across, 1 to start with a red ground. eye starts with the height of the second bar.
 }
 @group(0) @binding(0) var<uniform> D: Design;
 struct Out { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
@@ -85,7 +87,7 @@ fn grisaille(p: vec2f, inside: f32, c: vec2f) -> vec3f {
     if (r < 0.018) { colour = vec3f(0.8, 0.85, 0.75); }
     return colour * leadLine(min(min(abs(r - petal), abs(r - 0.018)), 0.105 - r), 0.003) * (0.8 + 0.3 * noise(vec3f(p * 60.0, 2.0)));
   }
-  return colour * leadLine(min(edge, r - 0.105), 0.0028) * (0.88 + 0.2 * noise(vec3f(p * 40.0, 5.0)));
+  return colour * 0.62 * leadLine(min(edge, r - 0.105), 0.0028) * (0.88 + 0.2 * noise(vec3f(p * 40.0, 5.0)));
 }
 /** One figure of a scene, standing at x = 0 with its feet at y = 0: robe, mantle, face, halo. w is the distance to the nearest lead. */
 fn figure(p: vec2f, high: f32, k: vec2f) -> vec4f {
@@ -107,6 +109,40 @@ fn figure(p: vec2f, high: f32, k: vec2f) -> vec4f {
     let fold = ink(sin(lean * 210.0 / (0.6 + high) + 2.5 * sin(p.y * 14.0 + k.x * 3.0)) * 0.004, 0.0008);
     let c = potMetal(0.3 + 0.66 * rnd(k + step(0.0, mantle), 5.0), rnd(k, 6.0));
     return vec4f(c * mix(0.45, 1.0, fold), min(-body, abs(mantle)));
+  }
+  return vec4f(0.0, 0.0, 0.0, min(body, halo));
+}
+/** A tall saint for a canopy, swaying a little: a robe seen between the edges of a mantle, and something held. Same terms as `figure`. */
+fn saint(p0: vec2f, high: f32, k: vec2f) -> vec4f {
+  let side = select(-1.0, 1.0, rnd(k, 1.0) > 0.5); let t = p0.y / high; let p = vec2f((p0.x - side * high * 0.022 * sin(t * 5.2)) * side, p0.y) / high; let u = abs(p.x);
+  let head = p - vec2f(0.008, 0.875); let face = (length(head * vec2f(1.22, 1.0)) - 0.056) * high; let halo = (length(head) - 0.102) * high;
+  if (face < 0.0) {
+    let f = head / 0.056; let eyes = length(vec2f(abs(f.x + 0.1) - 0.33, (f.y - 0.12) * 1.9)); let beard = rnd(k, 14.0) > 0.4 && f.y < -0.28 - 0.5 * (0.5 - abs(f.x)) * step(abs(f.x), 0.5) + 0.2 * abs(f.x);
+    let lines = step(0.15, eyes) * step(0.07, abs(f.x + 0.12) + step(0.1, f.y) * 9.0 + step(f.y, -0.25) * 9.0) * step(0.08, abs(f.y + 0.45) + step(0.28, abs(f.x)) * 9.0) * step(0.07, abs(f.y - 0.36) + step(0.62, abs(f.x)) * 9.0 + step(abs(f.x), 0.14) * 9.0);
+    let hair = f.y > 0.52 - 0.35 * f.x * f.x || abs(f.x) > 0.68; let skin = vec3f(0.74, 0.58, 0.47);
+    return vec4f(select(select(skin, skin * 0.42 * ink(fract(f.x * 3.0 + 0.4 * f.y) - 0.5, 0.12), beard), vec3f(0.5, 0.3, 0.1) * (0.6 + 0.4 * ink(fract(f.x * 3.5) - 0.5, 0.14)), hair) * mix(0.25, 1.0, lines), -face);
+  }
+  // What they carry: a book, or a staff with a cross, a key or a sword's hilt at its head.
+  let staff = rnd(k, 15.0) > 0.45; let hand = length((p - vec2f(select(0.03, 0.135, staff), 0.575)) * vec2f(1.0, 1.25)) - 0.024;
+  if (hand < 0.0) { return vec4f(vec3f(0.74, 0.58, 0.47) * ink(fract((p.y - 0.575) / 0.012) * 0.012 * high - 0.006 * high, 0.0007), -hand * high); }
+  if (staff) {
+    let rod = max(abs(p.x - 0.15) - 0.008, abs(p.y - 0.48) - 0.45); let top = min(max(abs(p.x - 0.15) - 0.036, abs(p.y - 0.865) - 0.009), abs(length(p - vec2f(0.15, 0.93)) - 0.02) - 0.008);
+    let d = select(rod, min(rod, top), true); if (d < 0.0) { return vec4f(vec3f(0.9, 0.66, 0.16), -d * high * 1.6); }
+  } else {
+    let q = turnBy(p - vec2f(-0.035, 0.6), 0.2); let d = max(abs(q.x) - 0.042, abs(q.y) - 0.056); if (d < 0.0) { return vec4f(mix(vec3f(0.62, 0.05, 0.03), vec3f(0.9, 0.66, 0.16), step(-0.012, d) + step(length(q), 0.014)), -d * high); }
+  }
+  if (halo < 0.0) { return vec4f(select(vec3f(0.9, 0.62, 0.12), vec3f(0.6, 0.04, 0.03), rnd(k, 4.0) < 0.25) * mix(0.6, 1.0, ink(abs(halo) - 0.016 * high, 0.0012)), min(-halo, face)); }
+  // Shoulders, waist and a hem that spreads on the ground.
+  let wide = 0.125 + 0.05 * smoothstep(0.42, 0.0, t) + 0.018 * exp(-pow((t - 0.56) / 0.09, 2.0)) - 0.115 * pow(clamp((t - 0.68) / 0.13, 0.0, 1.0), 2.2) + 0.005 * sin(t * 70.0 + k.x * 9.0) * smoothstep(0.5, 0.1, t);
+  let body = max(u - wide, max(0.022 - t, t - 0.81)) * high;
+  if (body < 0.0) {
+    let open = 0.024 + 0.06 * smoothstep(0.74, 0.1, t) + 0.012 * sin(t * 24.0 + k.y); let within = p.x + 0.02 - 0.07 * smoothstep(0.5, 0.2, t);
+    let robe = abs(within) < open && t < 0.76; let border = abs(abs(within) - open); let c = potMetal(0.38 + 0.58 * fract(rnd(k, 5.0) + select(0.0, 0.41, robe)), rnd(k, 6.0));
+    // Folds hang straight in the robe, and swing across from the raised arm in the mantle.
+    let s = select(p.x * 46.0 - side * 3.0 * t + 9.0 * p.x * smoothstep(0.65, 0.0, t) + 13.0 * pow(abs(t - 0.56), 1.4) * sign(p.x), within * 62.0 + 0.5 * sin(t * 13.0 + k.x), robe);
+    let f = abs(fract(s) - 0.5) * 2.0; let shade = 0.5 + 0.5 * smoothstep(0.0, 0.75, f); let line = smoothstep(0.05, 0.14, f);
+    if (!robe && border < 0.013 && t < 0.77) { return vec4f(vec3f(0.9, 0.66, 0.16) * mix(0.35, 1.0, ink((fract(t * 60.0) - 0.5) * 0.016 * high, 0.0016)), min(-body, abs(border - 0.013) * high)); }
+    return vec4f(c * shade * mix(0.3, 1.0, line), min(-body, select(9.0, border * high, robe)));
   }
   return vec4f(0.0, 0.0, 0.0, min(body, halo));
 }
@@ -174,10 +210,82 @@ fn weather(p: vec2f) -> vec3f {
   let etched = smoothstep(0.55, 0.8, noise(vec3f(s * vec2f(1.6, 7.0), 3.0)) * 0.7 + 0.3 * noise(vec3f(s * vec2f(5.0, 21.0), 8.0)));
   return mix(c * (0.8 + 0.35 * rnd(id, 9.0)), vec3f(0.75, 0.85, 0.88), etched * 0.35) * leadLine(edge, 0.0035);
 }
+/** A saint under a canopy, in a panel `half` wide each way from the middle and `high` tall. `pale` glass is mostly silvery white with yellow stain; before that it was all colour. */
+fn niche(q: vec2f, half: f32, high: f32, id: vec2f, red: bool, pale: bool) -> vec3f {
+  let lead = 0.0036; let grain = 0.84 + 0.28 * noise(vec3f(q * 35.0, id.y)); let white = mix(vec3f(0.44, 0.5, 0.45), vec3f(0.56, 0.56, 0.45), rnd(floor(q * 9.0), 3.0)) * (0.75 + 0.4 * noise(vec3f(q * 11.0, id.x))); let gold = vec3f(0.92, 0.7, 0.2);
+  let ground = select(mix(vec3f(0.03, 0.09, 0.5), vec3f(0.08, 0.22, 0.68), rnd(floor(q * 7.0), 4.0)), mix(vec3f(0.42, 0.012, 0.012), vec3f(0.64, 0.05, 0.03), rnd(floor(q * 7.0), 4.0)), red);
+  let edge = half - abs(q.x); let t = q.y / high;
+  // Side shafts.
+  let shaft = min(half * 0.17, 0.055);
+  if (edge < shaft) { let y = q.y / 0.21; return select(gold, white, pale) * grain * (0.72 + 0.28 * step(0.25, fract(y))) * leadLine(min(edge, shaft - edge), lead * 0.6) * leadLine(abs(fract(y) - 0.5) * 0.21, 0.002); }
+  let w = half - shaft; let x = abs(q.x);
+  // A stepped gable, with a pinnacle over it.
+  let spring = high * 0.6; let arch = q.y - spring - sqrt(max(0.0, 1.0 - (x / w) * (x / w))) * w * 0.75; let gable = q.y - (high * 0.93 - x / w * high * 0.17);
+  if (arch > 0.0 && pale) {
+    // A tabernacle: a tall turret between two shorter ones, each with a gable, crockets, a finial, and rows of tiny windows.
+    let y0 = spring; let room = high * 0.985 - y0; let middle = x < w * 0.44; let mid = select(w * 0.72, 0.0, middle); let u = abs(x - mid); let wide = select(w * 0.19, w * 0.36, middle); let top = y0 + room * select(0.66, 0.78, middle); let peak = wide * 1.7;
+    let slope = q.y - top + (u / wide) * peak * 0.75; let turret = max(u - wide, slope); let beads = length(vec2f(u - wide * clamp((top - q.y) / (peak * 0.75), 0.0, 1.0) - 0.008, (fract((q.y - top) / 0.055) - 0.5) * 0.055)) - 0.013;
+    if (turret < 0.0) {
+      if (min(-slope, 9.0) < 0.03) { return gold * grain * leadLine(-turret, lead * 0.7); }
+      let c = u - wide * 0.5 * step(wide * 0.12, u); let cell = wide * 1.5; let v = fract((q.y - y0) / cell) * cell; let lancet = max(abs(c) - wide * 0.26, max(cell * 0.16 - v, v - cell * 0.82 + abs(c) * 1.5));
+      if (slope < -peak * 0.5 && lancet < 0.0) { return mix(gold * 0.8, vec3f(0.06, 0.06, 0.05), step(0.35, rnd(floor(vec2f(q.y / cell, x / wide)), 9.0)) * 0.75) * grain * leadLine(-lancet, 0.0022); }
+      return white * grain * leadLine(-turret, lead) * ink(min(v, cell - v) - 0.006, 0.0014) * ink(lancet - 0.012, 0.0011);
+    }
+    if (beads < 0.0 && q.y < top && q.y > top - peak * 0.75) { return gold * grain * leadLine(-beads, 0.002); }
+    let finial = min(length(vec2f(u, q.y - top - 0.05) * vec2f(1.0, 0.75)) - 0.02, max(u - 0.007, max(top - 0.05 - q.y, q.y - top - 0.05)));
+    if (finial < 0.0) { return gold * grain * leadLine(-finial, 0.002); }
+    return ground * grain * mix(1.0, painted(q, 0.5, id), 0.5) * leadLine(min(min(turret, arch), high - q.y), lead);
+  }
+  if (arch > 0.0 && gable < 0.0) {
+    let rib_ = min(abs(gable), abs(arch)); let eyes = length(vec2f(q.x, q.y - spring - w * 0.75 - (high * 0.93 - spring - w * 0.75) * 0.32)) - w * 0.17;
+    var c = select(select(vec3f(0.12, 0.36, 0.12), vec3f(0.55, 0.03, 0.03), red), white, pale); if (rib_ < 0.026) { c = gold; } if (eyes < 0.0) { c = select(ground, gold, pale); }
+    return c * grain * leadLine(min(abs(rib_ - 0.026), abs(eyes)), lead) * mix(1.0, ink(fract(x / 0.03) * 0.03 - 0.015, 0.0012), select(0.0, 0.7, pale && rib_ >= 0.026));
+  }
+  if (gable >= 0.0) {
+    let spire = x - w * 0.12 * clamp((high - q.y) / (high * 0.2), 0.0, 1.0); let side = abs(x - w * 0.8) - w * 0.1;
+    if (spire < 0.0) { return gold * grain * leadLine(-spire, lead); }
+    if (side < 0.0) { return select(gold, white, pale) * grain * leadLine(-side, lead) * ink(fract(q.y / 0.05) * 0.05 - 0.025, 0.0012); }
+    return select(ground, white * 0.85, pale) * grain * painted(q, 0.5, id) * leadLine(min(min(spire, side), gable), lead);
+  }
+  if (t < 0.09) { let k = vec2f(q.x, q.y) / 0.075; let f = abs(fract(k) - 0.5); return select(select(vec3f(0.12, 0.36, 0.13), gold, (i32(floor(k.x)) + i32(floor(k.y))) % 2 == 0), white, pale) * grain * leadLine((0.5 - max(f.x, f.y)) * 0.075, lead * 0.6); }
+  let f = saint(vec2f(q.x, q.y - high * 0.085), min(high * 0.6, w * 4.6), id);
+  if (any(f.rgb > vec3f(0.0))) { let c = select(f.rgb, mix(f.rgb, white * max(f.r, max(f.g, f.b)) * 1.15, 0.45), pale); return c * grain * leadLine(f.w, lead); }
+  return ground * grain * mix(1.0, painted(q, 0.5, id), 0.5) * leadLine(min(f.w, min(abs(arch), min(abs(t - 0.09) * high, w - x))), lead);
+}
+/** Above the lights: small panes round roundels, in all the colours. */
+fn tracery(p: vec2f) -> vec3f {
+  let size = D.sub.y * 0.5; let g = p / size; let id = floor(g); let f = (fract(g) - 0.5) * size; let r = length(f); let petal = size * (0.27 + 0.08 * cos(atan2(f.y, f.x) * 4.0)); let grain = 0.8 + 0.3 * noise(vec3f(p * 40.0, 3.0));
+  let red = (i32(id.x) + i32(id.y)) % 2 == 0; let deep = select(vec3f(0.05, 0.14, 0.6), vec3f(0.56, 0.03, 0.03), red);
+  if (r < size * 0.1) { return vec3f(0.92, 0.7, 0.2) * grain * leadLine(size * 0.1 - r, 0.003); }
+  if (r < petal) { return mix(vec3f(0.8, 0.83, 0.7), deep, 0.25 + 0.5 * D.eye.w * step(0.5, rnd(id, 5.0))) * grain * leadLine(min(petal - r, r - size * 0.1), 0.003); }
+  return deep * grain * leadLine(min(r - petal, (0.5 - max(abs(fract(g.x) - 0.5), abs(fract(g.y) - 0.5))) * size), 0.003);
+}
+/** Windows of any number of lights. */
+fn lights(p: vec2f) -> vec3f {
+  let n = D.sub.x; let i = clamp(floor(p.x / D.sub.y + n * 0.5), 0.0, n - 1.0); let q = vec2f(p.x - (i - (n - 1.0) * 0.5) * D.sub.y, p.y - D.arch.w); let half = D.arch.y; let k = D.rect.w; let red0 = D.sub.w > 0.5;
+  if (k > 9.5 && k < 10.5) { return medallions(q * (0.76 / half), (abs(q.x) - half) * (0.76 / half), i); }
+  if (k > 10.5) { return grisaille(q, abs(q.x) - half, vec2f(i, 0.0)); }
+  if (p.y > D.arch.z - half * 0.2) { return tracery(p); }
+  let tall = D.arch.z - half * 0.2 - D.arch.w;
+  if (k > 6.5) {
+    // Tiers of saints, filling the window.
+    // Each tier starts at a bar of stone, or halfway between two that are far apart.
+    let b1 = select(0.0, D.sub.z - D.arch.w + 0.1, D.sub.z > 0.0); let b2 = select(0.0, D.eye.x - D.arch.w + 0.1, D.eye.x > 0.0);
+    var lo = 0.0; var hi = tall; var t = 0.0; if (b1 > 0.0) { if (q.y >= b1) { lo = b1; t = 2.0; } else { hi = b1; } } if (b2 > 0.0) { if (q.y >= b2) { lo = b2; t = 4.0; } else { hi = min(hi, b2); } }
+    let parts = max(1.0, round((hi - lo) / (half * 9.0))); let high = (hi - lo) / parts; let k_ = floor((q.y - lo) / high); t += k_;
+    return niche(vec2f(q.x, q.y - lo - k_ * high), half, high, vec2f(i + 3.0, t * 5.0 + 1.0), (i32(i) + i32(t)) % 2 == select(1, 0, red0), true);
+  }
+  // Bands of saints in strong colour, with pale patterned glass between to let in the day.
+  let tiers = max(1.0, round(tall / 3.3)); let every = tall / tiers; let t = floor(q.y / every); let y = q.y - t * every; let high = min(every * 0.68, half * 8.0);
+  if (y > every * 0.14 && y < every * 0.14 + high) { return niche(vec2f(q.x, y - every * 0.14), half, high, vec2f(i + 2.0, t * 5.0 + 2.0), (i32(i) + i32(t)) % 2 == select(1, 0, red0), false); }
+  return grisaille(q, abs(q.x) - half, vec2f(i, 0.0)) * leadLine(min(abs(y - every * 0.14), abs(y - every * 0.14 - high)), 0.004);
+}
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let p = vec2f((in.uv.x * 2.0 - 1.0) * D.rect.x, mix(D.rect.z, D.rect.y, in.uv.y));
   var c = vec3f(0.0);
-  if (D.rect.w > 0.5 && D.rect.w < 2.5) {
+  if (D.rect.w > 5.5) {
+    if (D.rect.w > 7.5 && D.rect.w < 8.5) { c = mosaic(p); } else if (D.rect.w > 8.5 && D.rect.w < 9.5) { c = weather(p); } else { c = lights(p); }
+  } else if (D.rect.w > 0.5 && D.rect.w < 2.5) {
     for (var i = 0.0; i < D.sub.x; i += 1.0) {
       let q = vec2f(p.x - (i - (D.sub.x - 1.0) * 0.5) * D.sub.y, p.y);
       let d = pointed(q, D.arch.x, D.arch.y, D.arch.z + select(0.0, D.sub.z, i == 1.0 && D.sub.x > 2.5), D.arch.w);

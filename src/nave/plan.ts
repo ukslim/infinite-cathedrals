@@ -1,6 +1,7 @@
 /** The dimensions and choices of the building, from the salt. Metres; x across (south is +x), y along (east is +y), z up; y = 0 is the middle of the nave's middle bay. */
 import { stream } from '../rng';
-import { riseOf, type Arch } from '../geometry/mesh';
+import { crownOf, fourCentred, type Arch } from '../geometry/mesh';
+import { ARMS, historyOf, type Arm, type History, type Style } from './history';
 
 /** Where the nave meets the transepts, and what lies beyond. Distances along the transepts are measured from the middle of the crossing. */
 export interface Cross {
@@ -12,9 +13,16 @@ export interface Cross {
   tower: { base: number; string: number; up: number; apart: number; glass: number; spring: number; ridge: number };
   /** Bays east of the crossing. */ quire: number;
 }
+/** Stonework that fills a window: how it is set out, how many lights, and the heights of any bars across them. */
+export interface Bars { kind: 'none' | 'plate' | 'geometric' | 'intersecting' | 'reticulated' | 'panel'; lights: number; transoms?: number[] }
+/**
+ * One arm of the building. Whatever its style, an arm keeps to the same frame as the others, so that they meet: the length of a bay, the planes of the walls
+ * and the glass, the heights of the strings, and where the high vault springs.
+ */
 export interface Plan {
   cross: Cross;
-  salt: string;
+  salt: string; history: History; style: Style; arms: Record<Arm, Plan>;
+  /** Ridge of the tallest high vault in the building. */ tall: number;
   /** Length of a bay, and how many there are each way from the middle one. */
   bay: number; reach: number;
   /** Centre of the pier across the nave, faces of the wall above it, and the walls of the aisle. */
@@ -23,9 +31,9 @@ export interface Plan {
   arcade: Arch & { depth: number; orders: number };
   strings: [number, number];
   triforium: { count: number; arch: Arch; sill: number; back: number };
-  clerestory: { arch: Arch; sill: number; glass: number; lights: 1 | 2 | 3; gap: number; /** How much the middle one of three stands above the others. */ taller: number };
-  vault: { spring: number; ridge: number; across: number; along: number; x: number; /** A rib along the crown, as at Lincoln, or none, as at Wells and Salisbury. */ ridgeRib: boolean };
-  aisle: { inner: number; outer: number; glass: number; ridge: number; across: number; along: number; window: Arch; sill: number };
+  clerestory: { bars: Bars; arch: Arch; sill: number; glass: number; lights: 1 | 2 | 3; gap: number; /** How much the middle one of three stands above the others. */ taller: number };
+  vault: { kind: 'four' | 'star' | 'net' | 'fan' | 'timber'; spring: number; ridge: number; across: number; along: number; x: number; /** A rib along the crown, as at Lincoln, or none, as at Wells and Salisbury. */ ridgeRib: boolean };
+  aisle: { inner: number; outer: number; glass: number; ridge: number; across: number; along: number; window: Arch; bars: Bars; sill: number };
   /** 0..1: colour of the stone, from grey to warm. */
   warmth: number;
   limewash: number;
@@ -41,29 +49,70 @@ export interface Plan {
 /** Roughly the main building stones of English cathedrals: cream, honey and grey limestones, then buff, pink and red sandstones. */
 const STONES: [number, number, number][] = [[1.04, 1.02, 0.97], [1.08, 1.0, 0.84], [0.94, 0.98, 0.98], [1.02, 0.95, 0.83], [1.06, 0.91, 0.83], [1.0, 0.76, 0.66]];
 
-export function planOf(salt: string): Plan {
-  const look = stream(salt, 'nave', 'look'), g = stream(salt, 'nave', 'plan'), bay = g.range(4.7, 5.25), pierX = 5.1, top = 4.62, a = bay / 2 - 0.56, r = a * g.range(2.0, 2.5);
-  const count = g.pick([2, 3, 3, 4]), ta = (bay / count) * 0.29, lights = g.pick([1, 2, 3, 3] as const), ca = lights === 1 ? 1.05 : lights === 2 ? 0.52 : 0.42, gap = 2 * (ca + 0.25);
-  const arcTop = top + riseOf(a, r) + 0.69, low = Math.max(9.05, arcTop + 0.2), wa = g.range(1.15, 1.35), wr = wa * g.range(1.8, 2.3);
-  const vault = { ridgeRib: look.chance(0.5), spring: 13.0, ridge: g.range(20.0, 20.6), across: g.range(19.7, 20.2), along: g.range(19.2, 19.6), x: pierX - 0.63 }, sill = low + 4.75, reach = 5;
+/** What the styles do differently. `h` is half a bay, `low` the height of the lower string. */
+type Choice = Pick<Plan, 'pier' | 'arcade' | 'triforium' | 'clerestory' | 'vault'> & { aisle: Pick<Plan['aisle'], 'ridge' | 'across' | 'along' | 'window' | 'bars' | 'sill'> };
+const PIER_X = 5.1;
+const STYLES: Record<Style, (salt: string, bay: number) => (low: number) => Choice> = {
+  norman: (salt, bay) => {
+    const g = stream(salt, 'style', 'norman'), h = bay / 2, a = h - 0.68, top = 5.32, ta = h * 0.6, timber = g.chance(0.5), wa = g.range(0.78, 0.92), ridge = g.range(18.2, 18.7);
+    return (low) => ({
+      pier: { x: PIER_X, core: 0.78, ring: 0.82, shafts: 0, scale: 1, marble: false, capital: 4.78, top },
+      arcade: { a, r: a, spring: top, depth: 0.62, orders: 2 },
+      triforium: { count: 1, sill: low + 0.3, back: PIER_X + 0.5, arch: { a: ta, r: ta, spring: low + 1.42 } },
+      clerestory: { lights: 1, gap: 0, taller: 0, sill: low + 4.75, glass: PIER_X + 0.28, bars: { kind: 'none', lights: 1 }, arch: { a: 0.62, r: 0.62, spring: low + 6.1 } },
+      vault: timber ? { kind: 'timber', ridgeRib: false, spring: 13, ridge: 19.2, across: 19.2, along: 18.0, x: PIER_X - 0.63 } : { kind: 'four', ridgeRib: false, spring: 13, ridge, across: ridge - 0.4, along: ridge - 0.9, x: PIER_X - 0.63 },
+      aisle: { ridge: 9.0, across: 8.75, along: 8.3, sill: 2.6, bars: { kind: 'none', lights: 1 }, window: { a: wa, r: wa, spring: g.range(5.3, 5.7) } },
+    });
+  },
+  early: (salt, bay) => {
+    const g = stream(salt, 'nave', 'plan'), look = stream(salt, 'nave', 'look'), a = bay / 2 - 0.56, top = 4.62, r = a * g.range(2.0, 2.5), count = g.pick([2, 3, 3, 4]), ta = (bay / count) * 0.29, lights = g.pick([1, 2, 3, 3] as const), ca = lights === 1 ? 1.05 : lights === 2 ? 0.52 : 0.42, wa = g.range(1.15, 1.35), wr = wa * g.range(1.8, 2.3);
+    const vault: Plan['vault'] = { kind: 'four', ridgeRib: look.chance(0.5), spring: 13.0, ridge: g.range(20.0, 20.6), across: g.range(19.7, 20.2), along: g.range(19.2, 19.6), x: PIER_X - 0.63 }, tr = ta * g.range(2.2, 3.2), cr = ca * g.range(2.2, 2.8), marble = g.chance(0.75), ws = g.range(4.7, 5.1), shafts = look.pick([4, 6, 8, 8]);
+    return (low) => ({
+      pier: { x: PIER_X, core: 0.5, ring: 0.65, shafts, scale: 0.84, marble, capital: 4.2, top },
+      arcade: { a, r, spring: top, depth: 0.62, orders: 3 },
+      triforium: { count, sill: low + 0.3, back: PIER_X + 0.5, arch: { a: ta, r: tr, spring: low + 1.85 } },
+      clerestory: { lights, gap: 2 * (ca + 0.25), taller: 0.95, sill: low + 4.75, glass: PIER_X + 0.28, bars: { kind: 'none', lights: 1 }, arch: { a: ca, r: cr, spring: low + (lights === 1 ? 6.9 : 6.05) } },
+      vault, aisle: { ridge: 9.0, across: 8.75, along: 8.85, sill: 2.35, bars: { kind: 'plate', lights: 2 }, window: { a: wa, r: wr, spring: ws } },
+    });
+  },
+  decorated: (salt, bay) => {
+    const g = stream(salt, 'style', 'decorated'), h = bay / 2, a = h - 0.6, wa = h - 0.92, ca = h - 1.05, kinds = ['geometric', 'intersecting', 'reticulated', 'reticulated'] as const, ridge = g.range(20.0, 20.5), low_ = { kind: g.pick(kinds), lights: 3 }, high = { kind: g.pick(kinds), lights: g.pick([3, 4]) };
+    return (low) => ({
+      pier: { x: PIER_X, core: 0.62, ring: 0.7, shafts: 0, scale: 0.8, marble: false, capital: 4.22, top: 4.62 },
+      arcade: { a, r: a * 1.95, spring: 4.62, depth: 0.62, orders: 4 },
+      triforium: { count: 4, sill: low + 0.3, back: PIER_X + 0.5, arch: { a: bay / 8 - 0.17, r: (bay / 8 - 0.17) * 1.7, spring: low + 2.1 } },
+      clerestory: { lights: 1, gap: 0, taller: 0, sill: low + 4.2, glass: PIER_X + 0.28, bars: high, arch: { a: ca, r: ca * 1.75, spring: low + 5.75 } },
+      vault: { kind: 'star', ridgeRib: true, spring: 13, ridge, across: ridge - 0.15, along: ridge - 0.35, x: PIER_X - 0.63 },
+      aisle: { ridge: 9.0, across: 8.75, along: 8.85, sill: 2.35, bars: low_, window: { a: wa, r: wa * 1.75, spring: 4.95 } },
+    });
+  },
+  perp: (salt, bay) => {
+    const g = stream(salt, 'style', 'perp'), h = bay / 2, a = h - 0.56, wa = h - 0.85, ca = h - 0.8, fan = g.chance(0.5), ridge = fan ? g.range(19.2, 19.7) : g.range(19.8, 20.3);
+    return (low) => ({
+      pier: { x: PIER_X, core: 0.62, ring: 0.7, shafts: 0, scale: 0.7, marble: false, capital: 4.72, top: 5.0 },
+      arcade: { a, r: a * 1.3, spring: 5.0, depth: 0.62, orders: 2 },
+      triforium: { count: 5, sill: low + 0.3, back: PIER_X + 0.5, arch: { a: bay / 10 - 0.09, r: (bay / 10 - 0.09) * 1.25, spring: low + 2.65 } },
+      clerestory: { lights: 1, gap: 0, taller: 0, sill: low + 3.95, glass: PIER_X + 0.28, bars: { kind: 'panel', lights: 5 }, arch: fourCentred(ca, low + 5.75) },
+      vault: { kind: fan ? 'fan' : 'net', ridgeRib: !fan, spring: 13, ridge, across: ridge - (fan ? 0 : 0.1), along: ridge - (fan ? 0.6 : 0.3), x: PIER_X - 0.63 },
+      aisle: { ridge: 9.0, across: 8.75, along: 8.85, sill: 2.35, bars: { kind: 'panel', lights: 4, transoms: [3.95] }, window: fourCentred(wa, 5.45) },
+    });
+  },
+};
+
+/** The nave, from which the crossing and the quire can be reached by `arms`. Arms of one style are built alike, and share one plan. */
+export function planOf(salt: string, history = historyOf(salt)): Plan {
+  const look = stream(salt, 'nave', 'look'), bay = stream(salt, 'nave', 'plan').range(4.7, 5.25), reach = 5, styles = [...new Set(ARMS.map((a) => history.arms[a].style))], made = styles.map((s) => STYLES[s](salt, bay)), first = made.map((m) => m(0));
+  const low = Math.max(9.05, ...first.map((c) => crownOf(c.arcade) + 0.89)), choices = made.map((m) => m(low)), tall = Math.max(...choices.map((c) => c.vault.ridge)), least = Math.min(...choices.map((c) => Math.min(c.vault.across, c.vault.ridge)));
   // The nave's last pier is half buried in the pier of the crossing, and carries the last arch. The transept meets it the same way.
-  const c = stream(salt, 'crossing', 'plan'), lap = 0.59, half = pierX + lap, aisleEnd = 11.6 + 0.56, bays = c.pick([1, 2, 2]), ends = [half, aisleEnd, ...Array.from({ length: bays }, (_, i) => aisleEnd + (i + 1) * bay)], base = vault.ridge + 0.7, wide = 3.75, rise = Math.min(vault.across, vault.ridge) - 0.85 - vault.spring;
+  const c = stream(salt, 'crossing', 'plan'), lap = 0.59, half = PIER_X + lap, aisleEnd = 11.6 + 0.56, bays = c.pick([1, 2, 2]), ends = [half, aisleEnd, ...Array.from({ length: bays }, (_, i) => aisleEnd + (i + 1) * bay)], base = tall + 0.7, wide = 3.75, rise = least - 0.85 - 13, own = choices[styles.indexOf(history.arms.crossing.style)];
   const cross: Cross = {
     y: (reach + 0.5) * bay + half, half, thick: 0.75, core: 0.95, ring: 1.15, rim: 1.5, scale: 1.1, capital: 12.27, top: 13.0,
-    arch: { a: wide, r: (rise * rise + wide * wide) / (2 * wide), spring: 13.0 }, ends, gable: ends[ends.length - 1], glass: pierX - 0.1,
-    tower: { base, string: base + 2.5, up: base + 2.9 - sill, apart: 2.1, glass: pierX + 0.15, spring: base + 5.6, ridge: base + c.range(11, 12) }, quire: c.pick([3, 4, 4, 5]),
+    arch: { a: wide, r: Math.max(wide, (rise * rise + wide * wide) / (2 * wide)), spring: 13.0 }, ends, gable: ends[ends.length - 1], glass: PIER_X - 0.1,
+    tower: { base, string: base + 2.5, up: base + 2.9 - own.clerestory.sill, apart: 2.1, glass: PIER_X + 0.15, spring: base + 5.6, ridge: base + c.range(11, 12) }, quire: c.pick([3, 4, 4, 5]),
   };
-  return {
-    cross, salt, bay, reach,
-    pier: { x: pierX, core: 0.5, ring: 0.65, shafts: look.pick([4, 6, 8, 8]), scale: 0.84, marble: g.chance(0.75), capital: 4.2, top },
-    wall: { nave: pierX - 0.62, aisle: pierX + 0.62 },
-    arcade: { a, r, spring: top, depth: 0.62, orders: 3 },
-    strings: [low, low + 3.55],
-    triforium: { count, sill: low + 0.3, back: pierX + 0.5, arch: { a: ta, r: ta * g.range(2.2, 3.2), spring: low + 1.85 } },
-    clerestory: { lights, gap, taller: 0.95, sill, glass: pierX + 0.28, arch: { a: ca, r: ca * g.range(2.2, 2.8), spring: low + (lights === 1 ? 6.9 : 6.05) } },
-    vault,
-    aisle: { inner: pierX + 0.66, outer: 11.6, glass: 12.12, ridge: 9.0, across: 8.75, along: 8.85, window: { a: wa, r: wr, spring: g.range(4.7, 5.1) }, sill: 2.35 },
-    warmth: g.next(), limewash: g.chance(0.5) ? g.range(0.5, 0.9) : g.range(0, 0.25),
-    stone: look.pick([0, 0, 1, 1, 2, 2, 3, 4, 5].map((i) => STONES[i])), floor: look.pick([0, 1, 1, 2, 3] as const), ruby: look.chance(0.3), painted: look.chance(0.5) ? look.range(0.55, 0.95) : 0,
-  };
+  const g = stream(salt, 'nave', 'surface'), white = history.events.some((e) => e.year === 1548) && !history.scraped, stone = look.pick([0, 0, 1, 1, 2, 2, 3, 4, 5].map((i) => STONES[i])), floor = history.tiled ? look.pick([2, 3] as const) : look.pick([0, 1, 1] as const);
+  const shared = { cross, salt, history, bay, reach, tall, warmth: g.next(), limewash: white ? g.range(0.5, 0.9) : g.range(0, 0.25), stone, floor, ruby: look.chance(0.3), painted: look.chance(0.5) ? look.range(0.55, 0.95) : 0, wall: { nave: PIER_X - 0.62, aisle: PIER_X + 0.62 }, strings: [low, low + 3.55] as [number, number], arms: {} as Plan['arms'] };
+  const plans = choices.map((q, i): Plan => ({ ...shared, ...q, style: styles[i], aisle: { ...q.aisle, inner: PIER_X + 0.66, outer: 11.6, glass: 12.12 } }));
+  for (const a of ARMS) shared.arms[a] = plans[styles.indexOf(history.arms[a].style)];
+  return shared.arms.nave;
 }

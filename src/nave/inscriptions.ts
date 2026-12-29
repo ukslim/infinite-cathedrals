@@ -68,7 +68,7 @@ export function drawLettering(c: HTMLCanvasElement, l: Lettering) {
 /** Painted boards: a family's arms filling the square, or a hatchment, the lozenge hung up at a funeral. */
 export function drawBoard(c: HTMLCanvasElement, b: Board | Hatchment) {
   const x = c.getContext('2d')!, S = PANEL; x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over';
-  if (b.kind === 'arms') { x.fillStyle = b.family.arms.field; x.fillRect(0, 0, S, S); x.save(); x.translate(S / 2, S * 0.455); x.scale(1, 0.79); shield(x, b.family.arms, 0, 0, S * 0.497); x.restore(); return; }
+  if (b.kind === 'arms') { x.fillStyle = b.family.arms.field; x.fillRect(0, 0, S, S); x.save(); x.translate(S / 2, S * 0.455); x.scale(1, 0.79); shield(x, b.family.arms, 0, 0, S * 0.5, undefined, 0, true); x.restore(); return; }
   // The ground is black behind whoever has died, and white behind whoever is left.
   x.fillStyle = b.died === 'husband' ? '#14110f' : '#cfc7b4'; x.fillRect(0, 0, S / 2, S); x.fillStyle = b.died === 'wife' ? '#14110f' : '#cfc7b4'; x.fillRect(S / 2, 0, S / 2, S);
   const g = stream(String(b.seed), 'mantling'); x.lineCap = 'round';
@@ -79,5 +79,8 @@ export function drawBoard(c: HTMLCanvasElement, b: Board | Hatchment) {
   }
   impaled(x, b.man.arms, b.wife.arms, S / 2, S * 0.47, S * 0.165);
   x.fillStyle = '#d8ccb0'; x.strokeStyle = '#3a2a1c'; x.lineWidth = 2; x.beginPath(); x.moveTo(S * 0.33, S * 0.735); x.quadraticCurveTo(S / 2, S * 0.8, S * 0.67, S * 0.735); x.lineTo(S * 0.67, S * 0.775); x.quadraticCurveTo(S / 2, S * 0.845, S * 0.33, S * 0.775); x.closePath(); x.fill(); x.stroke();
-  x.fillStyle = '#2a1a12'; x.font = `600 ${S * 0.037}px ${FACE}`; x.textAlign = 'center'; x.fillText('RESURGAM', S / 2, S * 0.802);
+  x.fillStyle = '#2a1a12'; x.font = `600 ${S * 0.037}px ${FACE}`; x.textAlign = 'center';
+  // Each letter stands square to the curve of the scroll.
+  const motto = [...'RESURGAM'], wide = motto.map((c) => x.measureText(c).width + S * 0.004), all = wide.reduce((a, c) => a + c, 0), curve = (t: number) => [S * (0.33 + 0.34 * t), S * ((1 - t) ** 2 * 0.767 + 2 * t * (1 - t) * 0.836 + t * t * 0.767)]; let run = (S * 0.34 - all) / 2;
+  motto.forEach((c, i) => { const t = (run + wide[i] / 2) / (S * 0.34), [a, h] = curve(t - 0.01), [e, k] = curve(t + 0.01), [mx, my] = curve(t); x.save(); x.translate(mx, my); x.rotate(Math.atan2(k - h, e - a)); x.fillText(c, 0, 0); x.restore(); run += wide[i]; });
 }

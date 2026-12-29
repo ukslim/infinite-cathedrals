@@ -1,12 +1,12 @@
 /** Builds meshes for architecture from sweeps, turned pieces and walls. Faces are always wound to agree with their normals. */
 import type { V3 } from '../capital';
-import type { Profile, ProfilePoint } from './profile';
+import type { Profile, ProfilePoint, Shape } from './profile';
 
 /** What a surface is made of; the shader draws the joints and grain. */
-export const M = { ashlar: 0, marble: 1, dressed: 2, floor: 3, web: 4, blocker: 5, alabaster: 6, white: 7, lettered: 8, gilded: 9, iron: 10, brass: 11, wax: 12, flame: 13, water: 14, painted: 15, steel: 16, glass: 17 } as const;
+export const M = { ashlar: 0, marble: 1, dressed: 2, floor: 3, web: 4, blocker: 5, alabaster: 6, white: 7, lettered: 8, gilded: 9, iron: 10, brass: 11, wax: 12, flame: 13, water: 14, painted: 15, steel: 16, glass: 17, incised: 18, timber: 19 } as const;
 export type Material = (typeof M)[keyof typeof M];
-export interface Vert { p: V3; n: V3; u: number; v: number; open: number; /** Which picture it carries: `u` and `v` then run from 0 to 1 across it. */ layer?: number }
-/** Position (3 floats), octahedral normal (2 x 16 bits), material and openness (bytes), and distances along and across (2 floats). */
+export interface Vert { p: V3; n: V3; u: number; v: number; open: number; /** Which picture it carries: `u` and `v` then run from 0 to 1 across it. */ layer?: number; /** How worn it is, 0 to 1. */ wear?: number }
+/** Position (3 floats), octahedral normal (2 x 16 bits), material, openness, picture and wear (bytes), and distances along and across (2 floats). */
 export const VERTEX_BYTES = 28;
 
 export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -16,13 +16,30 @@ export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const mix = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
-export interface Arch { /** Half-width at the soffit, radius of each side, height of the springing. */ a: number; r: number; spring: number }
+/** Half-width at the soffit, radius of each side, height of the springing. A round arch has r = a, and a pointed one a longer radius. A four-centred arch starts with a short radius, and after `flat` radians goes on nearly straight, with a radius of `far`. */
+export interface Arch { a: number; r: number; spring: number; flat?: number; far?: number }
+/** The low, wide arch of the 15th century. */
+export const fourCentred = (a: number, spring: number, r = a * 0.62, flat = 1.02, far = a * 2.9): Arch => ({ a, r, spring, flat, far });
 export const riseOf = (a: number, r: number) => Math.sqrt(r * r - (r - a) * (r - a));
-/** Height of an arch's outline, `out` metres outside the soffit, at a distance from its middle. Undefined beyond its width. */
-export function heightAt({ a, r, spring }: Arch, y: number, out = 0): number {
-  const q = Math.abs(y) + r - a, R = r + out;
-  return spring + Math.sqrt(Math.max(0, R * R - q * q));
+/** Centre of the second curve of a four-centred arch, about the middle of the springing. */
+const second = ({ a, r, flat, far }: Arch): [number, number] => [a - r - (far! - r) * Math.cos(flat!), -(far! - r) * Math.sin(flat!)];
+/** A point on one side of an arch's outline, `out` metres outside the soffit: t runs from 0 at the springing to 1 at the crown. Gives the distance from the middle, the height over the springing, and which way it faces. */
+export function onArch(arch: Arch, t: number, out = 0): { y: number; z: number; ny: number; nz: number; along: number } {
+  const { a, r, flat, far } = arch;
+  if (flat === undefined) { const g = t * Math.acos(Math.min(1, (r - a) / (r + out))), c = Math.cos(g), k = Math.sin(g); return { y: (r + out) * c - (r - a), z: (r + out) * k, ny: c, nz: k, along: g * r }; }
+  const [cy, cz] = second(arch), end = Math.acos(Math.min(1, -cy / (far! + out))), first = 0.5; // half the steps go to the tight curve
+  if (t <= first) { const g = (t / first) * flat, c = Math.cos(g), k = Math.sin(g); return { y: (r + out) * c + a - r, z: (r + out) * k, ny: c, nz: k, along: g * r }; }
+  const g = flat + ((t - first) / (1 - first)) * (end - flat), c = Math.cos(g), k = Math.sin(g); return { y: cy + (far! + out) * c, z: cz + (far! + out) * k, ny: c, nz: k, along: flat * r + (g - flat) * far! };
 }
+/** Height of an arch's outline, `out` metres outside the soffit, at a distance from its middle. The springing, beyond its width. */
+export function heightAt(arch: Arch, y: number, out = 0): number {
+  const { a, r, spring, flat, far } = arch, w = Math.abs(y);
+  if (flat !== undefined && w < a - r + (r + out) * Math.cos(flat)) { const [cy, cz] = second(arch), R = far! + out; return spring + cz + Math.sqrt(Math.max(0, R * R - (w - cy) ** 2)); }
+  const q = w + r - a, R = r + out;
+  return spring + Math.sqrt(Math.max(0, R * R - (flat !== undefined ? Math.max(0, q) : q) ** 2));
+}
+/** Height of the crown. */
+export const crownOf = (arch: Arch, out = 0) => heightAt(arch, 0, out);
 
 /** A stretch of an index. */
 export interface Piece { first: number; count: number }
@@ -33,7 +50,8 @@ export class Builder {
   private grids: { at: number; ni: number; nj: number }[] = [];
   /** Triangles that belong to no grid, which `coarse` keeps as they are. */ private loose: number[] = [];
 
-  add(v: Vert, m: Material) { this.mats.push(m); return this.verts.push(v) - 1; }
+  /** Given to whatever is added next. */ wear = 0;
+  add(v: Vert, m: Material) { this.mats.push(m); if (this.wear && v.wear === undefined) v.wear = this.wear; return this.verts.push(v) - 1; }
   tri(a: number, b: number, c: number) { const at = this.index.length; this.face(a, b, c, this.index); this.loose.push(...this.index.slice(at)); }
   private face(a: number, b: number, c: number, index: number[]) {
     const [A, B, C] = [this.verts[a], this.verts[b], this.verts[c]], n = cross(sub(B.p, A.p), sub(C.p, A.p));
@@ -125,20 +143,41 @@ export class Builder {
    * Sweep a profile round a pointed arch that stands in the plane x = x0. Profile x is depth into the wall (times `side`), profile y is
    * distance outside the soffit. With `foot`, the sides carry on straight down to that height.
    */
-  arch(profile: Profile, { a, r, spring }: Arch, x0: number, side: number, y0: number, m: Material = M.dressed, foot?: number, axis: 'y' | 'x' = 'y') {
-    const legs = foot === undefined ? 0 : Math.max(1, Math.ceil((spring - foot) / 1.2)), arc = Math.max(8, Math.ceil(r * 7)), half = legs + arc, put = (across: number, along: number, z: number): V3 => (axis === 'y' ? [across, along, z] : [along, across, z]);
+  arch(profile: Profile, arch: Arch, x0: number, side: number, y0: number, m: Material = M.dressed, foot?: number, axis: 'y' | 'x' = 'y') {
+    // Seen from afar, each strip of the moulding is thinned by itself, and hairline cracks open between them. Plain stone just behind the seams hides that.
+    const runs = profile.filter((run) => run.length > 1);
+    if (runs.length > 2) {
+      const seams = [runs[0][0], ...runs.map((run) => run[run.length - 1])].filter((q, i, all) => !i || Math.hypot(q.p[0] - all[i - 1].p[0], q.p[1] - all[i - 1].p[1]) > 1e-4), last = seams.length - 1;
+      // Square to the strip at each corner, so that there is no doubt which way its triangles face.
+      const across = seams.map((_, i): [number, number] => { const n = [Math.max(1, i), Math.min(last, i + 1)].map((k) => { const x = seams[k].p[0] - seams[k - 1].p[0], y = seams[k].p[1] - seams[k - 1].p[1], l = Math.hypot(x, y); return [y / l, -x / l]; }), x = n[0][0] + n[1][0], y = n[0][1] + n[1][1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }), side = Math.sign(across.reduce((t, n) => t - n[1], 0)) || 1;
+      profile = [...profile, seams.map((q, i): ProfilePoint => ({ ...q, p: [q.p[0], q.p[1] + 0.03], n: [side * across[i][0], side * across[i][1]] }))];
+    }
+    const { a, r, spring } = arch, legs = foot === undefined ? 0 : Math.max(1, Math.ceil((spring - foot) / 1.2)), arc = arch.flat === undefined ? Math.max(8, Math.ceil(Math.min(r, 2.2 * a) * 7)) : 2 * Math.max(8, Math.ceil(a * 5)), half = legs + arc, put = (across: number, along: number, z: number): V3 => (axis === 'y' ? [across, along, z] : [along, across, z]);
     for (const s of [-1, 1]) this.sweep(profile, half, m, (i, q) => {
       const x = x0 + side * q.p[0], out = q.p[1];
       if (i < legs) { const z = lerp(foot!, spring, i / legs); return { p: put(x, y0 + s * (a + out), z), n: put(side * q.n[0], s * q.n[1], 0), u: z - spring }; }
       // Each line of the profile runs on until it meets its twin from the other side, which makes the mitre at the top.
-      const end = Math.acos(Math.min(1, (r - a) / (r + out))), g = ((i - legs) / arc) * end, c = Math.cos(g), k = Math.sin(g);
-      return { p: put(x, y0 + s * ((r + out) * c - (r - a)), spring + (r + out) * k), n: put(side * q.n[0], s * q.n[1] * c, q.n[1] * k), u: g * r };
+      const o = onArch(arch, (i - legs) / arc, out);
+      return { p: put(x, y0 + s * o.y, spring + o.z), n: put(side * q.n[0], s * q.n[1] * o.ny, q.n[1] * o.nz), u: o.along };
     });
+  }
+  /**
+   * A moulding carried round an outline: `shape` is the section of a pier about its middle, and the profile's x is how far to stand outside it (negative
+   * for inside), its y the height. Only for outlines that a line from the middle crosses once.
+   */
+  loft(shape: Shape, profile: Profile, at: V3, m: Material = M.dressed, around = 120) {
+    const rays = Array.from({ length: around + 1 }, (_, i) => { const a = (i / around) * 2 * Math.PI; return [Math.cos(a), Math.sin(a)] as const; });
+    const reach = (c: number, s: number, d: number) => { let lo = 0.02, hi = 3; for (let k = 0; k < 26; k++) { const q = (lo + hi) / 2; if (shape(c * q, s * q) < d) lo = q; else hi = q; } return (lo + hi) / 2; };
+    this.sweep(profile, around, m, (i, q) => { const [c, s] = rays[i], r = reach(c, s, q.p[0]), x = c * r, y = s * r, e = 2e-3, gx = shape(x + e, y) - shape(x - e, y), gy = shape(x, y + e) - shape(x, y - e), l = Math.hypot(gx, gy) || 1; return { p: [at[0] + x, at[1] + y, at[2] + q.p[1]], n: unit([(gx / l) * q.n[0], (gy / l) * q.n[0], q.n[1]]), u: i / 10 }; });
   }
   /** A flat rectangle: corner o, sides u and v. */
   rect(o: V3, u: V3, v: V3, n: V3, m: Material, open = 1) {
     const at = (a: number, b: number): Vert => ({ p: [0, 1, 2].map((k) => o[k] + u[k] * a + v[k] * b) as V3, n, u: a * Math.hypot(...u), v: b * Math.hypot(...v), open });
     this.grid(2, 2, m, (i, j) => at(i, j));
+  }
+  /** A plain block. */
+  block(lo: V3, hi: V3, m: Material) {
+    for (let k = 0; k < 3; k++) for (const e of [0, 1]) { const o = [...lo] as V3, u: V3 = [0, 0, 0], v: V3 = [0, 0, 0], n: V3 = [0, 0, 0], a = (k + 1) % 3, c = (k + 2) % 3; o[k] = e ? hi[k] : lo[k]; u[a] = hi[a] - lo[a]; v[c] = hi[c] - lo[c]; n[k] = e ? 1 : -1; this.rect(o, u, v, n, m); }
   }
   /** A wall in the plane x = x from y0 to y1 and z0 to z1, facing nx, with arched openings side by side. */
   wall(x: number, nx: number, y0: number, y1: number, z0: number, z1: number, holes: { y: number; arch: Arch; out: number; sill: number }[], m: Material = M.ashlar) {
@@ -149,8 +188,8 @@ export class Builder {
       const out = outside - 0.012, w = arch.a + out, l = Math.max(y0, y - w), q = Math.min(y1, y + w);
       r(from, l, z0, z1); r(l, q, z0, sill);
       // Points spaced evenly round the curve: spaced evenly along the wall, they would cut the corner where it springs.
-      const R = arch.r + out, end = Math.acos(Math.min(1, (arch.r - arch.a) / R)), N = 24, ts = [l, q];
-      for (let i = 0; i <= N; i++) for (const s of i < N ? [-1, 1] : [1]) { const t = y + s * (R * Math.cos((i / N) * end) - (arch.r - arch.a)); if (t > l + 1e-4 && t < q - 1e-4) ts.push(t); }
+      const N = 24, ts = [l, q];
+      for (let i = 0; i <= N; i++) for (const s of i < N ? [-1, 1] : [1]) { const t = y + s * onArch(arch, i / N, out).y; if (t > l + 1e-4 && t < q - 1e-4) ts.push(t); }
       ts.sort((a, b) => a - b);
       this.grid(ts.length, 2, m, (i, j) => { const t = ts[i], z = j ? z1 : Math.min(z1, heightAt(arch, t - y, out)); return { p: [x, t, z], n, u: t, v: z, open: 1 }; });
       from = q;
@@ -180,7 +219,7 @@ export class Builder {
       const q = (t: number) => Math.round((t * 0.5 + 0.5) * 65535);
       f[k] = v.p[0]; f[k + 1] = v.p[1]; f[k + 2] = v.p[2];
       u[k + 3] = (q(a) | (q(b) << 16)) >>> 0;
-      u[k + 4] = this.mats[i] | (Math.round(Math.min(1, Math.max(0, v.open)) * 255) << 8) | ((v.layer ?? 0) << 16);
+      u[k + 4] = this.mats[i] | (Math.round(Math.min(1, Math.max(0, v.open)) * 255) << 8) | ((v.layer ?? 0) << 16) | (Math.round((v.wear ?? 0) * 255) << 24);
       f[k + 5] = v.u; f[k + 6] = v.v;
     });
     return { vertices: out, index: Uint32Array.from(this.index) };

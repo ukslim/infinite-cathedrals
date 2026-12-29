@@ -13,7 +13,7 @@ describe('review', () => {
   it('takes only answers that were offered', () => {
     const n = items[0].n;
     expect(answerOf({ id: 'water-table', answer: 'Love it', note: ' Lovely ' }, questions, items)).toEqual(['water-table', { answer: 'Love it', note: 'Lovely', seen: undefined }]);
-    expect(answerOf({ id: 'next', answer: [n] }, questions, items)[1].answer).toEqual([n]);
-    for (const bad of [{ id: 'nothing', answer: 'Love it' }, { id: 'water-table', answer: 'Perhaps' }, { id: 'next', answer: [n, n] }, { id: 'next', answer: [9999] }, null]) expect(() => answerOf(bad, questions, items)).toThrow();
+    expect(answerOf({ id: 'next-2', answer: [n] }, questions, items)[1].answer).toEqual([n]);
+    for (const bad of [{ id: 'nothing', answer: 'Love it' }, { id: 'water-table', answer: 'Perhaps' }, { id: 'next-2', answer: [n, n] }, { id: 'next-2', answer: [9999] }, null]) expect(() => answerOf(bad, questions, items)).toThrow();
   });
 });

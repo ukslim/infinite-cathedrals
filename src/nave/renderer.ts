@@ -10,21 +10,23 @@ import glassCode from '../shaders/glass.wgsl?raw';
 import naveCode from '../shaders/nave.wgsl?raw';
 import carvedCode from '../shaders/carved.wgsl?raw';
 import postCode from '../shaders/post.wgsl?raw';
-import { buildBay, buildEnd, buildNaveEnd, END_DEPTH, eyeOf, GREAT, panesOf, SISTERS, type Bay, type Lights } from './build';
+import { buildBay, buildEnd, buildNaveEnd, END_DEPTH, endOf, panesOf, type Bay } from './build';
 import { Carvings, type Placed } from './carvings';
 import { buildCrossing, buildFree, buildJunction } from './cross';
 import { furnish, type Furniture } from './furnish';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
-import { cellOf, eastEnd, farFromCrossing, GLASS_LAYER, glazing, layout, PANES, PLACES, type MeshName, type Part, type Room } from './layout';
+import { cellOf, eastEnd, farFromCrossing, layout, PLACES, type MeshName, type Part, type Room } from './layout';
 import { planOf, type Plan } from './plan';
 import { apart, onLevel, Sight, type Eye } from './sight';
-import { stream } from '../rng';
 import { bayField, crossField, voxelise, type Voxels } from './voxels';
+import { glazing } from './windows';
 
 export interface Look { eye: V3; /** From +y, towards +x. */ yaw: number; pitch: number; /** Upright angle of view. */ fov: number }
 export interface Sun { dir: V3; colour: V3; day: number }
 
-const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], FRAME = 4096, WIDE = 4096;
+/** The average colour of plain stone in daylight here, against its brightness. */
+const WARM = [1.25, 0.93, 0.67];
+const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], FRAME = 4608, WIDE = 4096;
 const VERTEX: GPUVertexBufferLayout = { arrayStride: VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'unorm16x2' }, { shaderLocation: 2, offset: 16, format: 'uint32' }, { shaderLocation: 3, offset: 20, format: 'float32x2' }] };
 /** Points at which bounced light is gathered: in one bay, and in the crossing with its transepts. */
 const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54] };
@@ -48,22 +50,24 @@ export class Nave {
   readonly plan: Plan;
   readonly bay: Bay;
   readonly furniture: Furniture;
+  /** How many arms have a store of light of their own: the eastern arm shares the nave's if it is built alike. */ readonly stores: 1 | 2;
   readonly parts: Part[];
   /** How many pixels are shaded for each pixel of the moving picture, across and down. Earlier frames make up the rest. */ share = 1;
   /** Milliseconds the GPU needed for a recent frame. */ took = 0; private timing = false;
+  /** Seconds, for flames. */ time = 0;
   /** For tests: draw everything on the screen, even what is hidden, and all of it with the full shaders. */ showAll = false;
   /** What the last frame drew of the room itself. */ readonly drawn = { parts: 0, triangles: 0, furnishings: 0, carvings: 0 };
   carvings!: Carvings;
   /** Each piece of the building once, from full detail to plain, and its roofs. */
   private stones = {} as Record<MeshName, Loaded & Omit<Blocks, 'index'>>; private roofs: Partial<Record<MeshName, Loaded>> = {};
   private things!: Loaded; private thingRuns: Run[] = []; private panes!: Loaded; private paneRuns: Run[] = [];
-  private voxels: Record<Store, Voxels>;
+  private voxels: Record<Store, Voxels> & { quire?: Voxels };
   private volumes!: Record<Store, GPUTexture>;
   private bounce!: Record<Store, GPUTexture[][]>;
   private shadow!: GPUTexture; private wideMap!: GPUTexture; private glass!: GPUTexture; private lettering!: GPUTexture; private painting!: GPUTexture;
   private frames: GPUBuffer[] = []; /** By which half of each store of light holds the latest, then by frame. */ private groups: GPUBindGroup[][][] = [];
   private probeGroups!: Record<Store, GPUBindGroup[]>; private probeJobs!: Record<Store, GPUBuffer>; private filmSettings!: GPUBuffer;
-  private adapted = false; private metered = 0;
+  private adapted = false; /** How much the eye makes of each colour: it gets used to the tint of coloured light, but not wholly. */ private balance: V3 = [1, 1, 1]; private metered = 0;
   private rounds: Record<Store, number> = { bay: 0, cross: 0 }; private litFor = ''; /** Whether light is still finding its way round after the sun moved, so that older frames show it wrongly. */ private brightening = false;
   private side: Record<Store, number> = { bay: 0, cross: 0 }; private phase = 0; /** Whose turn it is among the points of each store. */ private turns: Record<Store, number> = { bay: 0, cross: 0 }; private count = 0; private accumulated = 0;
   private sizes = ''; private t: Record<string, GPUTexture> = {}; private post: Record<string, GPUBindGroup> = {};
@@ -119,15 +123,16 @@ export class Nave {
     const plan = (this.plan = planOf(salt)), c = plan.cross;
     this.parts = layout(plan);
     if (this.parts.length > PLACES) throw new Error('More pieces than places for them');
+    this.stores = plan.arms.quire === plan.arms.nave ? 1 : 2;
     this.bay = time('stone', () => buildBay(plan));
-    const more = time('crossing', () => ({ junction: buildJunction(plan), free: buildFree(plan), crossing: buildCrossing(plan), end: buildNaveEnd(plan) })), ends = { sisters: buildEnd(plan, SISTERS, plan.wall.nave, 5.6, 8), gable: buildEnd(plan, GREAT, plan.wall.nave, 5.6, 8) };
-    const bays: Partial<Record<MeshName, Bay>> = { bay: this.bay, ...more }, stone: Record<MeshName, Builder> = { bay: this.bay.stone, junction: more.junction.stone, free: more.free.stone, crossing: more.crossing.stone, end: more.end.stone, ...ends };
+    const { crossing, quire } = plan.arms, more = time('crossing', () => ({ ...(this.stores > 1 && { quire: buildBay(quire) }), junction: buildJunction(crossing), free: buildFree(crossing), crossing: buildCrossing(crossing), west: buildNaveEnd(plan), east: buildNaveEnd(quire) })), ends = { sisters: buildEnd(crossing, endOf(crossing, true), plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, endOf(crossing), plan.wall.nave, 5.6, 8) };
+    const bays: Partial<Record<MeshName, Bay>> = { bay: this.bay, ...more }, stone = { ...Object.fromEntries(Object.entries(bays).map(([n, b]) => [n, b.stone])), ...ends } as Record<MeshName, Builder>;
     this.furniture = time('furniture', () => furnish(plan));
     const names = Object.keys(stone) as MeshName[], plain = time('plainer', () => Object.fromEntries(names.map((n) => [n, stone[n].blocks(ERRORS)])) as Record<MeshName, Blocks>);
     this.voxels = time('voxels', () => ({
-      bay: voxelise(bayField(plan), [{ b: this.bay.stone }, { b: this.bay.blockers }]),
-      // The quarter that runs south and east, with the first bays of the eastern arm.
-      cross: voxelise(crossField(plan), this.parts.filter((q) => q.box[1][0] > 0 && q.box[1][1] > c.y && q.box[0][0] < c.gable + 1 && q.box[0][1] < c.y + 9 && q.mesh !== 'sisters').flatMap((q) => {
+      bay: voxelise(bayField(plan), [{ b: this.bay.stone }, { b: this.bay.blockers }]), quire: more.quire && voxelise(bayField(quire), [{ b: more.quire.stone }, { b: more.quire.blockers }]),
+      // The half that runs south, with the first bays of the nave and the eastern arm.
+      cross: voxelise(crossField(plan), this.parts.filter((q) => q.box[1][0] > 0 && q.box[1][1] > c.y - 9 && q.box[0][0] < c.gable + 1 && q.box[0][1] < c.y + 9 && q.mesh !== 'sisters').flatMap((q) => {
         const cos = [1, 0, -1, 0][q.quarters], sin = [0, 1, 0, -1][q.quarters], move = (v: V3): V3 => [cos * v[0] - sin * v[1] + q.at[0], sin * v[0] + cos * v[1] + q.at[1] - c.y, v[2]], roof = bays[q.mesh]?.blockers;
         return [{ b: stone[q.mesh], index: plain[q.mesh].index.subarray(plain[q.mesh].levels[2].first, plain[q.mesh].levels[3].first), move }, ...(roof ? [{ b: roof, move }] : [])];
       })),
@@ -136,18 +141,18 @@ export class Nave {
       for (const n of names) { const { index, levels, blocks } = plain[n]; this.stones[n] = { ...this.load(stone[n], index), levels, blocks }; if (bays[n]) this.roofs[n] = this.load(bays[n].blockers); }
       const rooms = (cell: number): Room[] => this.parts.find((q) => q.cell === cell)!.rooms;
       this.thingRuns = sortByCell(this.furniture.mesh, plan, rooms); this.things = this.load(this.furniture.mesh);
-      const g = glazing(plan, this.parts, this.furniture.bays.map((b) => b.windows)); this.panes = this.load(g.mesh);
+      const g = glazing(plan, this.parts, this.furniture.bays.map((b) => b.windows), this.furniture.pictures); this.panes = this.load(g.mesh);
       g.owner.forEach((o, i) => { const last = this.paneRuns.at(-1), part = this.parts[o]; if (last && last.box === part.box) last.levels[0].count += 6; else this.paneRuns.push({ levels: [{ first: i * 6, count: 6 }], rooms: part.rooms, box: part.box }); });
-      this.volumes = { bay: this.flood(this.voxels.bay, true), cross: this.flood(this.voxels.cross, false) }; this.windows();
+      this.volumes = { bay: this.flood([this.voxels.bay, ...(this.voxels.quire ? [this.voxels.quire] : [])], true), cross: this.flood([this.voxels.cross], false) }; this.windows();
     });
     time('writing', () => this.write());
     const A = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING, pair = <T>(make: (s: Store) => T) => ({ bay: make('bay'), cross: make('cross') });
-    this.shadow = d.createTexture({ size: SHADOW, format: DEPTH, usage: A }); this.wideMap = d.createTexture({ size: [WIDE, WIDE], format: DEPTH, usage: A });
+    this.shadow = d.createTexture({ size: [SHADOW[0], SHADOW[1] * this.stores], format: DEPTH, usage: A }); this.wideMap = d.createTexture({ size: [WIDE, WIDE], format: DEPTH, usage: A });
     // Whatever might stand between the crossing and the sun.
     this.wideParts = this.parts.flatMap((q, i) => (q.rooms.includes('crossing') || Math.abs(q.at[1] - c.y) < c.half + 4 * plan.bay ? [i] : []));
-    this.bounce = pair((s) => [0, 1].map(() => [0, 1, 2].map(() => d.createTexture({ size: PROBES[s], dimension: '3d', format: HDR, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }))));
+    this.bounce = pair((s) => [0, 1].map(() => [0, 1, 2].map(() => d.createTexture({ size: this.probes(s), dimension: '3d', format: HDR, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }))));
     const U = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
-    this.frames = [0, 1, 2].map(() => d.createBuffer({ size: FRAME, usage: U })); this.probeJobs = pair(() => d.createBuffer({ size: 48, usage: U })); this.filmSettings = d.createBuffer({ size: 112, usage: U });
+    this.frames = [0, 1, 2].map(() => d.createBuffer({ size: FRAME, usage: U })); this.probeJobs = pair(() => d.createBuffer({ size: 48, usage: U })); this.filmSettings = d.createBuffer({ size: 128, usage: U });
     const wrapY = d.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeV: 'repeat' }), compare = d.createSampler({ compare: 'greater-equal', magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat' }), filtered = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
     const many = (first: number, list: GPUTexture[]) => list.map((t, i) => ({ binding: first + i, resource: t.createView() }));
     this.groups = this.bounce.bay.map((b) => this.bounce.cross.map((x) => this.frames.map((buffer) => d.createBindGroup({ layout: l.frame, entries: [{ binding: 0, resource: { buffer } }, ...many(1, [this.volumes.bay, ...b]), { binding: 5, resource: wrapY }, ...many(6, [this.shadow]), { binding: 7, resource: compare }, ...many(8, [this.glass]), { binding: 9, resource: filtered }, ...many(10, [this.volumes.cross, ...x, this.wideMap])] }))));
@@ -159,6 +164,8 @@ export class Nave {
     this.carvings = new Carvings(d, baker, l.carved, salt, sites);
   }
 
+  /** Points at which bounced light is gathered. */
+  private probes(s: Store): [number, number, number] { const [x, y, z] = PROBES[s]; return [x, y, s === 'bay' ? z * this.stores : z]; }
   /** Draw the inscriptions and painted boards, one after another on the same canvas, into stacks of pictures. */
   private write() {
     const { d } = this, { letterings, boards } = this.furniture, use = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT, page = document.createElement('canvas'), panel = document.createElement('canvas');
@@ -174,40 +181,40 @@ export class Nave {
     return { vertices: this.buffer(vertices, GPUBufferUsage.VERTEX), index: this.buffer(index, GPUBufferUsage.INDEX), count: index.length };
   }
   private buffer(data: ArrayBuffer | Uint32Array<ArrayBuffer>, usage: number) { const g = this.d.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST }); this.d.queue.writeBuffer(g, 0, data); return g; }
-  private flood(v: Voxels, wraps: boolean): GPUTexture {
-    const { d, l, p } = this, n = v.cells.byteLength, S = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
-    const cells = d.createBuffer({ size: n, usage: S }), two = [0, 1].map(() => d.createBuffer({ size: n, usage: S })), temp: GPUBuffer[] = [cells, ...two];
-    d.queue.writeBuffer(cells, 0, v.cells);
-    const volume = d.createTexture({ size: v.dims, dimension: '3d', format: HDR, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
-    const enc = d.createCommandEncoder(), pass = enc.beginComputePass(), groups = v.dims.map((x) => Math.ceil(x / 4)) as [number, number, number];
-    let from = 0;
-    const run = (pipe: GPUComputePipeline, step: number) => {
-      const job = d.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), raw = new ArrayBuffer(48);
-      new Uint32Array(raw).set([...v.dims, step]); new Float32Array(raw).set([...v.voxel, wraps ? 1 : 0, ...this.plan.stone], 4); d.queue.writeBuffer(job, 0, raw); temp.push(job);
-      pass.setPipeline(pipe); pass.setBindGroup(0, d.createBindGroup({ layout: l.flood, entries: [job, cells, two[from], two[1 - from]].map((buffer, binding): GPUBindGroupEntry => ({ binding, resource: { buffer } })).concat([{ binding: 4, resource: volume.createView() }]) }));
-      pass.dispatchWorkgroups(...groups); from = 1 - from;
-    };
-    run(p.start, 0);
-    for (const step of [128, 64, 32, 16, 8, 4, 2, 1, 1]) run(p.spread, step);
-    run(p.finish, 0);
-    pass.end(); d.queue.submit([enc.finish()]);
-    temp.forEach((b) => b.destroy());
+  /** Turn marked voxels into distances. More than one field goes into the same volume, one above the other. */
+  private flood(fields: Voxels[], wraps: boolean): GPUTexture {
+    const { d, l, p } = this, [{ dims }] = fields, S = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, volume = d.createTexture({ size: [dims[0], dims[1], dims[2] * fields.length], dimension: '3d', format: HDR, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
+    fields.forEach((v, layer) => {
+      const n = v.cells.byteLength, cells = d.createBuffer({ size: n, usage: S }), two = [0, 1].map(() => d.createBuffer({ size: n, usage: S })), temp: GPUBuffer[] = [cells, ...two];
+      d.queue.writeBuffer(cells, 0, v.cells);
+      const enc = d.createCommandEncoder(), pass = enc.beginComputePass(), groups = v.dims.map((x) => Math.ceil(x / 4)) as [number, number, number];
+      let from = 0;
+      const run = (pipe: GPUComputePipeline, step: number) => {
+        const job = d.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), raw = new ArrayBuffer(48);
+        new Uint32Array(raw).set([...v.dims, step]); new Float32Array(raw).set([...v.voxel, wraps ? 1 : 0, ...this.plan.stone, layer * dims[2]], 4); d.queue.writeBuffer(job, 0, raw); temp.push(job);
+        pass.setPipeline(pipe); pass.setBindGroup(0, d.createBindGroup({ layout: l.flood, entries: [job, cells, two[from], two[1 - from]].map((buffer, binding): GPUBindGroupEntry => ({ binding, resource: { buffer } })).concat([{ binding: 4, resource: volume.createView() }]) }));
+        pass.dispatchWorkgroups(...groups); from = 1 - from;
+      };
+      run(p.start, 0);
+      for (const step of [128, 64, 32, 16, 8, 4, 2, 1, 1]) run(p.spread, step);
+      run(p.finish, 0);
+      pass.end(); d.queue.submit([enc.finish()]);
+      temp.forEach((b) => b.destroy());
+    });
     return volume;
   }
   private windows() {
-    const { d, l, p, plan } = this, panes = panesOf(plan), levels = 11, a = plan.aisle, c = plan.clerestory, eye = eyeOf(plan), g = stream(plan.salt, 'nave', 'glass');
-    this.glass = d.createTexture({ size: [...GLASS, PANES], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-    const enc = d.createCommandEncoder(), rich = g.range(0.3, 1);
-    for (let i = 0; i < PANES; i++) {
-      const r = panes.aisle, q = panes.clerestory, w = a.window, seed = g.range(1, 40), G = GLASS_LAYER, great: Record<number, [Lights, boolean]> = { [G.west]: [GREAT, plan.ruby], [G.east]: [GREAT, plan.ruby], [G.gable]: [GREAT, !plan.ruby], [G.sisters]: [SISTERS, false] };
-      const e = great[i], data = e ? [...e[0].picture, i === G.sisters ? 1 : 2, e[0].a, e[0].r, e[0].spring, e[0].sill + 0.15, e[0].count, e[0].gap, e[0].middle, e[1] ? 1 : 0, 0, 0, seed, 1] : i < 2 || i > 5 ? [r.a, r.z0, r.z1, i < 2 ? 0 : i - 3, w.a, w.r, w.spring, a.sill + 0.3, w.a / 2 - 0.02, (w.a / 2) * (w.r / w.a), w.spring - 0.12, plan.ruby ? 0 : 1, eye.z, eye.r, seed, rich] : [q.a, q.z0, q.z1, 1, c.arch.a, c.arch.r, c.arch.spring, c.sill + 0.09, c.lights, c.gap, c.taller, 0, 0, 0, seed, 0];
+    const { d, l, p } = this, { designs } = this.furniture.pictures, levels = 11;
+    this.glass = d.createTexture({ size: [...GLASS, designs.length], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    const enc = d.createCommandEncoder();
+    designs.forEach((data, i) => {
       const buffer = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       d.queue.writeBuffer(buffer, 0, Float32Array.from(data));
       const pass = enc.beginRenderPass({ colorAttachments: [{ view: this.glass.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store' }] });
       pass.setPipeline(p.draw.paint); pass.setBindGroup(0, d.createBindGroup({ layout: l.paint, entries: [{ binding: 0, resource: { buffer } }] })); pass.draw(3); pass.end();
-    }
+    });
     d.queue.submit([enc.finish()]);
-    for (let i = 0; i < PANES; i++) this.shrink(this.glass, i, levels);
+    designs.forEach((_, i) => this.shrink(this.glass, i, levels));
   }
   private shrink(t: GPUTexture, layer: number, levels: number, name: Pipes = 'shrink') {
     const { d, l, p } = this, enc = d.createCommandEncoder(), soft = d.createSampler({ magFilter: 'linear', minFilter: 'linear' }), view = (k: number) => t.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1, baseMipLevel: k, mipLevelCount: 1 });
@@ -273,19 +280,19 @@ export class Nave {
     if (!which) this.aimWide(sun.dir);
     const { plan } = this, v = this.voxels.bay, x = this.voxels.cross, c = plan.cross, m = which ? -1 : 1, plane = which === 2 ? this.furniture.pool!.at[2] : 0, b = this.basis(k), flip = (a: V3): V3 => [a[0], a[1], a[2] * m], eye: V3 = which ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, r = flip(b.right), u = flip(b.up), z = flip(b.back), ty = Math.tan(k.fov / 2), tx = ty * aspect, f = new Float32Array(FRAME / 4);
     f.set(this.matrix(eye, r, u, z, tx, ty, (jitter[0] / inner[0]) * 2, (jitter[1] / inner[1]) * 2));
-    const s = sun.dir, ky = s[1] / s[0], kz = s[2] / s[0], g = panesOf(plan);
-    f.set([...eye, (2 * ty) / film[1], ...r, tx, ...u, ty, ...z, this.count, ...s, plan.bay, ...sun.colour, (this.count * 0.61803) % 1, ky, kz, -13 * kz - 1, 13 * kz + plan.vault.ridge + 1], 16);
-    f.set([g.aisle.x, g.clerestory.x, plan.strings[1] + 0.3, plan.warmth, g.aisle.a, g.aisle.z0, g.aisle.z1, plan.limewash, g.clerestory.a, g.clerestory.z0, g.clerestory.z1, -plan.reach, ...v.lo, plan.strings[1] + 0.12, ...v.size, 0.8, (-plan.reach - 0.5) * plan.bay, eastEnd(plan), 0, plan.painted, plane, inner[0] / film[0], 0, 0, ...plan.stone, plan.floor, which ? 1 : 0, sun.day, ...inner,
-      c.y, c.half, c.ends[1], c.gable + END_DEPTH, c.glass, g.clerestory.x, c.tower.glass, c.tower.base, c.tower.up, c.tower.apart, c.ends.length - 2, c.quire, ...SISTERS.picture, GLASS_LAYER.sisters, ...GREAT.picture, GLASS_LAYER.gable,
-      -x.size[0], -c.half - 2.7, x.lo[2], 0, 2 * x.size[0], 2 * c.half + 5.4, x.size[2], 0, ...x.size, 0, ...this.wide, ...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [[1, 0, -1, 0][q.quarters], [0, 1, 0, -1][q.quarters], ...q.at] : [1, 0, 0, 0]; }).flat(),
-      ...this.furniture.bays.flatMap((b) => [...[0, 1].flatMap((i) => { const q = b.boxes[i]; return q ? [...q.lo, 0, ...q.hi, 0] : [0, 0, -60, 0, 0, 0, -59, 0]; }), ...(b.ledger ? [b.ledger.x, b.ledger.y, b.ledger.half, b.ledger.layer] : [0, 0, 0, -1]), ...(b.candles ? [...b.candles.at, b.candles.strength] : [0, 0, 0, 0]), ...b.windows, 0, 0])], 44);
+    const s = sun.dir, ky = s[1] / s[0], kz = s[2] / s[0], arms = [plan, plan.arms.quire, plan.arms.crossing].map((q) => panesOf(q)), g = arms[0], { pictures } = this.furniture, names = ['nave', 'quire', 'crossing'] as const, gable = endOf(plan.arms.crossing), sisters = endOf(plan.arms.crossing, true);
+    f.set([...eye, (2 * ty) / film[1], ...r, tx, ...u, ty, ...z, this.count, ...s, plan.bay, ...sun.colour, (this.count * 0.61803) % 1, ky, kz, -13 * kz - 1, 13 * kz + plan.tall + 1], 16);
+    f.set([g.aisle.x, g.clerestory.x, plan.strings[1] + 0.3, plan.warmth, ...arms.flatMap(({ aisle: a }) => [a.a, a.z0, a.z1, 0]), ...arms.flatMap(({ clerestory: a }, i) => [a.a, a.z0, a.z1, pictures.upper[names[i]]]), ...v.lo, plan.strings[1] + 0.12, ...v.size, 0.8, (-plan.reach - 0.5) * plan.bay, eastEnd(plan), plan.limewash, plan.painted, plane, inner[0] / film[0], -plan.reach, this.time, ...plan.stone, plan.floor, which ? 1 : 0, sun.day, ...inner,
+      c.y, c.half, c.ends[1], c.gable + END_DEPTH, c.glass, g.clerestory.x, c.tower.glass, c.tower.base, c.tower.up, c.tower.apart, c.ends.length - 2, c.quire, ...sisters.picture, pictures.sisters, ...gable.picture, pictures.gable,
+      -x.size[0], -c.half - 2.7, x.lo[2], 0, 2 * x.size[0], 2 * c.half + 5.4, x.size[2], 0, ...x.size, this.stores, ...this.wide, ...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [[1, 0, -1, 0][q.quarters], [0, 1, 0, -1][q.quarters], ...q.at] : [1, 0, 0, 0]; }).flat(),
+      ...this.furniture.bays.flatMap((b) => [...[0, 1].flatMap((i) => { const q = b.boxes[i]; return q ? [...q.lo, 0, ...q.hi, 0] : [0, 0, -60, 0, 0, 0, -59, 0]; }), ...(b.ledger ? [b.ledger.x, b.ledger.y, b.ledger.half, b.ledger.layer] : [0, 0, 0, -1]), ...(b.candles ? [...b.candles.at, b.candles.strength] : [0, 0, 0, 0]), ...b.windows, b.ledger?.wear ?? 0, 0])], 44);
     this.d.queue.writeBuffer(this.frames[which], 0, f);
   }
 
   private frameGroup(which: number) { return this.groups[this.side.bay][this.side.cross][which]; }
   /** Let light bounce, in one of the two stores: a round that covers 1/`share` of the points. */
   private light(enc: GPUCommandEncoder, store: Store, share: number, blend: number) {
-    const raw = new ArrayBuffer(48), dims = PROBES[store]; new Uint32Array(raw).set([...dims, this.turns[store]++]); this.phase++; new Float32Array(raw)[4] = blend; new Uint32Array(raw)[5] = share; new Float32Array(raw).set([(this.phase * 0.7548) % 1, (this.phase * 0.5698) % 1], 6); new Uint32Array(raw)[8] = store === 'cross' ? 1 : 0;
+    const raw = new ArrayBuffer(48), dims = this.probes(store); new Uint32Array(raw).set([...dims, this.turns[store]++]); this.phase++; new Float32Array(raw)[4] = blend; new Uint32Array(raw)[5] = share; new Float32Array(raw).set([(this.phase * 0.7548) % 1, (this.phase * 0.5698) % 1], 6); new Uint32Array(raw)[8] = store === 'cross' ? 1 : 0;
     this.d.queue.writeBuffer(this.probeJobs[store], 0, raw);
     const pass = enc.beginComputePass();
     pass.setPipeline(this.p.gather); pass.setBindGroup(0, this.frameGroup(0)); pass.setBindGroup(1, this.probeGroups[store][1 - this.side[store]]);
@@ -306,14 +313,14 @@ export class Nave {
   }
   /** Redraw the shadow maps if the sun has moved. The crossing's can wait while the crossing is out of sight, until the sun stops. */
   private castShadows(enc: GPUCommandEncoder, sun: Sun, crossing: boolean) {
-    const key = sun.dir.join(), moved = key !== this.shadowFor, into = (map: GPUTexture, name: Pipes, draw: (put: (m: Loaded, count: number, first: number, level?: Piece) => void) => void) => {
+    const key = sun.dir.join(), moved = key !== this.shadowFor, into = (map: GPUTexture, name: Pipes, draw: (put: (m: Loaded, count: number, first: number, level?: Piece) => void, pass: GPURenderPassEncoder) => void) => {
       const pass = enc.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: map.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 } });
       pass.setPipeline(this.p.draw[name]); pass.setBindGroup(0, this.d.createBindGroup({ layout: this.l.only, entries: [{ binding: 0, resource: { buffer: this.frames[0] } }] }));
-      draw((m, count, first, level = { first: 0, count: m.count }) => { pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); pass.drawIndexed(level.count, count, level.first, 0, first); });
+      draw((m, count, first, level = { first: 0, count: m.count }) => { if (!level.count) return; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); pass.drawIndexed(level.count, count, level.first, 0, first); }, pass);
       pass.end();
     };
     this.shadowFor = key;
-    if (moved) into(this.shadow, 'shadow', (put) => { put(this.stones.bay, 13, 0, this.stones.bay.levels[1]); put(this.roofs.bay!, 13, 0); });
+    if (moved) into(this.shadow, 'shadow', (put, pass) => { (['bay', 'quire'] as const).slice(0, this.stores).forEach((n, i) => { pass.setViewport(0, i * SHADOW[1], ...SHADOW, 0, 1); put(this.stones[n], 13, 0, this.stones[n].levels[1]); put(this.roofs[n]!, 13, 0); }); });
     if (key !== this.wideFor && (crossing || !moved)) { this.wideFor = key; into(this.wideMap, 'wide', (put) => { for (const i of this.wideParts) { const { mesh } = this.parts[i], roof = this.roofs[mesh]; put(this.stones[mesh], 1, i, this.stones[mesh].levels[2]); if (roof) put(roof, 1, i); } }); }
     return moved;
   }
@@ -356,8 +363,8 @@ export class Nave {
       if (mirrored) { const r = level[which]!, { width: a, height: b } = which === 1 ? this.t.mirror : this.t.pool, x = Math.floor(((r[0] + 1) / 2) * a), y = Math.floor(((1 - r[3]) / 2) * b); pass.setScissorRect(x, y, Math.min(a, Math.ceil(((r[2] + 1) / 2) * a)) - x, Math.min(b, Math.ceil(((1 - r[1]) / 2) * b)) - y); }
       // Things far from the crossing are drawn without the part of the shader that deals with it.
       let set = ''; const use = (name: string, box: [V3, V3]) => { const far = `${name}Far` as Pipes, want = !this.showAll && far in p.draw && farFromCrossing(plan, sun.dir, box) ? far : (name as Pipes); if (want !== set) pass.setPipeline(p.draw[want]); set = want; };
-      const stones = (name: Pipes) => { let n = 0; for (const { i, q, pieces } of picked) { use(name, q.box); const m = this.stones[q.mesh]; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const p of pieces) { pass.drawIndexed(p.count, 1, p.first, 0, i); n += p.count / 3; } } return n; };
-      const runs = (name: Pipes, m: Loaded, list: Run[]) => { let n = 0; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const r of list) if (eyes.sees(r.rooms, r.box)) { use(name, r.box); const l = r.levels[Math.min(r.levels.length - 1, plain(apart(from, r.box), slack, FINE))]; pass.drawIndexed(l.count, 1, l.first); n += l.count / 3; } return n; };
+      const stones = (name: Pipes) => { let n = 0; for (const { i, q, pieces } of picked) { use(name, q.box); const m = this.stones[q.mesh]; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const p of pieces) { if (p.count) pass.drawIndexed(p.count, 1, p.first, 0, i); n += p.count / 3; } } return n; };
+      const runs = (name: Pipes, m: Loaded, list: Run[]) => { let n = 0; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const r of list) if (eyes.sees(r.rooms, r.box)) { use(name, r.box); const l = r.levels[Math.min(r.levels.length - 1, plain(apart(from, r.box), slack, FINE))]; if (l.count) pass.drawIndexed(l.count, 1, l.first); n += l.count / 3; } return n; };
       const from: V3 = mirrored ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, slack = which === 1 ? 2 : 0.4;
       // Each block of stone as plainly as its own distance allows. Neighbours in the index go in one draw.
       const picked = shown.map(({ i, q, near }) => {
@@ -391,7 +398,7 @@ export class Nave {
     // How much to trust what was seen before: less when the light changes or a carving has just been cut finer.
     const n = this.count % 2, from = `from ${this.lastFilm}${1 - n}`, dimmed = bright !== this.lastSun, cut = this.carvings.version !== this.lastVersion, most = !this.last ? 0 : dimmed ? 4 : cut ? 6 : this.brightening ? 8 : still ? 400 : 12;
     const view = this.matrix(k.eye, b.right, b.up, b.back, eye.tanX, eye.tanY);
-    d.queue.writeBuffer(this.filmSettings, 0, Float32Array.from([this.exposure, 0.055, most, this.last ? held : 0, jitter[0], -jitter[1], dimmed ? 1 : 0, 0, ...inner, ...film.size, ...(this.last ?? view)]));
+    d.queue.writeBuffer(this.filmSettings, 0, Float32Array.from([this.exposure, 0.055, most, this.last ? held : 0, jitter[0], -jitter[1], dimmed ? 1 : 0, 0, ...inner, ...film.size, ...(this.last ?? view), ...this.balance, 0]));
     this.last = Float32Array.from(view); this.lastSun = bright; this.lastVersion = this.carvings.version; this.lastFilm = roll;
     flat('haze', this.post.haze, this.t.dust);
     flat('resolve', this.post[`resolve ${from}`], film.seen[n], film.far[n]);
@@ -416,10 +423,15 @@ export class Nave {
     this.d.queue.submit([enc.finish()]);
     buffer.mapAsync(GPUMapMode.READ).then(() => {
       const half = new Uint16Array(buffer.getMappedRange()), read = (x: number) => { const e = (x >> 10) & 31, m = x & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : (2 ** -14 * m) / 1024; };
-      let sum = 0, n = 0;
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * row) / 2 + i * 4, l = 0.3 * read(half[k]) + 0.59 * read(half[k + 1]) + 0.11 * read(half[k + 2]), c = 1 - 0.7 * Math.hypot((i / w - 0.5) * 2, (j / h - 0.5) * 2) / 1.41; sum += Math.log(Math.min(l, 0.8) + 1e-4) * c; n += c; }
+      let sum = 0, n = 0; const tint = [0, 0, 0];
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * row) / 2 + i * 4, rgb = [0, 1, 2].map((q) => read(half[k + q])), l = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2], c = 1 - 0.7 * Math.hypot((i / w - 0.5) * 2, (j / h - 0.5) * 2) / 1.41; sum += Math.log(Math.min(l, 0.8) + 1e-4) * c; n += c; rgb.forEach((x, q) => { tint[q] += Math.log(x + 1e-4) * c; }); }
       const want = Math.min(40, Math.max(0.5, 0.15 / Math.exp(sum / n)));
-      if (Number.isFinite(want)) { this.adapted = Math.abs(want / this.exposure - 1) < 0.03; this.exposure *= (want / this.exposure) ** (this.count < 30 ? 0.7 : Math.min(0.7, 1 - Math.exp((this.metered - performance.now()) / 280))); this.metered = performance.now(); }
+      if (Number.isFinite(want)) {
+        // Warm stone and candles are meant to look warm, so only what goes beyond that is taken for a tint, and only part of it is taken out.
+        const at = tint.map((x) => Math.exp((x - sum) / n));
+        const g = at.map((x, q) => Math.min(q === 2 ? 1.06 : 1.5, Math.max(0.6, (WARM[q] / x) ** 0.55))), bright = (0.3 * g[0] * at[0] + 0.59 * g[1] * at[1] + 0.11 * g[2] * at[2]) / (0.3 * at[0] + 0.59 * at[1] + 0.11 * at[2]), ease = this.count < 30 ? 0.7 : Math.min(0.5, 1 - Math.exp((this.metered - performance.now()) / 700));
+        this.balance = this.balance.map((x, q) => x + (g[q] / bright - x) * ease) as V3;
+        this.adapted = Math.abs(want / this.exposure - 1) < 0.03; this.exposure *= (want / this.exposure) ** (this.count < 30 ? 0.7 : Math.min(0.7, 1 - Math.exp((this.metered - performance.now()) / 280))); this.metered = performance.now(); }
       buffer.destroy(); this.metering = false;
     }).catch(() => { this.metering = false; });
   }
@@ -429,6 +441,11 @@ export class Nave {
   get settled() { return this.adapted && this.samples > 15 && !this.carvings.waitingInView; }
   /** Drawing more would change nothing worth seeing. */
   get finished() { return this.adapted && this.samples > 48 && this.accumulated > 60 && !this.carvings.waiting; }
+  /** Whether a candle flame shows large enough, in a picture `h` pixels high, for its movement to be seen. */
+  flickers(k: Look, h: number): boolean {
+    const b = this.basis(k), scale = (Math.tan(k.fov / 2) * 2) / h;
+    return this.furniture.bays.some(({ candles: c }) => { if (!c) return false; const d = c.at.map((x, i) => x - k.eye[i]), on = (a: V3) => d[0] * a[0] + d[1] * a[1] + d[2] * a[2], away = -on(b.back), half = (scale * h * away) / 2 + 0.4; return away > 0.2 && 0.03 / (away * scale) > 3 && Math.abs(on(b.up)) < half && Math.abs(on(b.right)) < half * 2.4; });
+  }
   /** How often each pixel of the picture has been shaded since anything moved. */
   private get samples() { return this.films.length ? this.accumulated * (this.inner[0] / this.films[this.films.length - 1].size[0]) ** 2 : 0; }
   destroy() {
