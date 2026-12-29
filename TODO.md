@@ -79,4 +79,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | Crossing, tower, transepts, plain eastern arm | `dd0e5b3` |
 | Speed while moving | `3d166c2` |
 | 7 and 9: simulated history, four styles, star, net and fan vaults, traceried great windows, wear | `a05574f` |
-| 1 and 2: niches and canopies, rood screen; flames that keep moving; hidden history | not committed yet |
+| 1 and 2: niches and canopies, rood screen; flames that keep moving; hidden history | `62e7c3c` |
