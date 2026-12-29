@@ -4,11 +4,11 @@ import type { Arm } from './history';
 import type { Plan } from './plan';
 
 /** `quire` is a bay of the eastern arm, when its style is not the nave's. */
-export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable';
+export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen';
 /** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. */
 export type Room = 'nave' | 'crossing' | 'quire';
 export interface Part {
-  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
+  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
   /** Quarter turns from x to y, then the move. */ quarters: number; at: [number, number];
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
@@ -48,6 +48,7 @@ export function layout(p: Plan): Part[] {
   add({ mesh: 'west', kind: 'end', arm: 'nave', address: 'west wall', rooms: ['nave'], quarters: 0, at: [0, west], cell: 0, box: [[-wide, west - 0.7, 0], [wide, west + 1.1, high]] });
   add({ mesh: 'east', kind: 'end', arm: 'quire', address: 'east wall', rooms: ['quire'], quarters: 2, at: [0, last], cell: p.reach * 2 + c.quire, box: [[-wide, last - 1.1, 0], [wide, last + 0.7, high]] });
   add({ mesh: 'crossing', kind: 'crossing', arm: 'crossing', address: 'crossing', rooms: ['crossing'], quarters: 0, at: [0, c.y], cell: MIDDLE, box: [[-VERGE, c.y - VERGE, 0], [VERGE, c.y + VERGE, c.tower.ridge + 0.6]] });
+  add({ mesh: 'screen', kind: 'screen', arm: 'crossing', address: 'screen', rooms: ['crossing', 'quire'], quarters: 0, at: [0, c.y], cell: MIDDLE, box: [[-4.8, c.y + 3.9, 0], [4.8, c.y + 6.1, 8.3]] });
   for (const [side, s] of [['north', -1], ['south', 1]] as const) {
     for (let k = 1; k < c.ends.length; k++) {
       const x = s * armAt(p, k), m = (c.ends[k] - c.ends[k - 1]) / 2 + 1.05, q = k === 1 ? VERGE : p.wall.aisle + 0.2;

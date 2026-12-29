@@ -31,7 +31,7 @@ export function voxelise({ lo, size, rough, wraps, from, beyond }: Field, parts:
     let j = Math.floor((y - lo[1]) / voxel[1]);
     if (wraps) j = ((j % ny) + ny) % ny;
     if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return;
-    cells[i + nx * (j + ny * k)] = (m === M.incised ? M.ashlar : m === M.timber ? M.floor : m) + 1;
+    cells[i + nx * (j + ny * k)] = (m === M.incised ? M.ashlar : m === M.timber ? M.floor : m === M.limned ? M.dressed : m) + 1;
   };
   const hi = lo.map((x, i) => x + size[i]);
   for (const { b, index = b.index, move = (v: P3) => v } of parts) for (let t = 0; t < index.length; t += 3) {

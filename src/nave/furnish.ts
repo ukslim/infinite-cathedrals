@@ -9,6 +9,7 @@ import { chestTomb, copedStone, frame, heater, tube, type Box } from './memorial
 import type { Arm } from './history';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
+import { SCREEN } from './screen';
 import { picturesOf, type Pictures } from './windows';
 
 export interface BayThings {
@@ -123,6 +124,9 @@ export function furnish(p: Plan): Furniture {
   const c0: V3 = [r0(p) * -1, cy - r0(p), 0], flames = candleStand(b, stream(p.salt, 'crossing', 'candles'), c0);
   bays[cellOf(p, c0[0], c0[1])].candles = { at: [c0[0], c0[1], flames.high], strength: flames.count };
   solid.push({ lo: [c0[0] - 0.24, c0[1] - 0.24, 0], hi: [c0[0] + 0.24, c0[1] + 0.24, 1.3] });
+  // The screen, with its passage left free.
+  for (const s of [-1, 1]) solid.push({ lo: [s > 0 ? SCREEN.way : -SCREEN.half, cy + SCREEN.front - 0.2, 0], hi: [s > 0 ? SCREEN.half : -SCREEN.way, cy + SCREEN.back + 0.2, SCREEN.top] });
+  spots.screen = { from: [-0.9, cy - 2.6], at: [0, cy + SCREEN.front, 2.95], zoom: 1 };
   return { mesh: b, bays, letterings, boards, families, pictures, pool, solid, spots };
 }
 

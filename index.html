@@ -11,7 +11,7 @@
   canvas:active { cursor: grabbing; }
   #panel { position: fixed; left: 14px; bottom: 14px; background: #131210cc; border-radius: 10px; padding: 11px 15px 13px; max-width: calc(100vw - 58px); transition: opacity .4s; }
   body.quiet #panel { opacity: 0; pointer-events: none; }
-  #panel b { font-size: 15px; font-weight: 600; }
+  #panel #name { font-size: 15px; font-weight: 600; background: none; border: 0; padding: 0; } /* opens the building's history, which is left to be found */
   #help, #stats { opacity: .75; font-variant-numeric: tabular-nums; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
   button { font: inherit; color: inherit; background: #ffffff12; border: 1px solid #ffffff2a; border-radius: 6px; padding: 4px 11px; cursor: pointer; }
@@ -34,10 +34,10 @@
 <canvas id="c"></canvas>
 <div id="wait">Raising the walls…</div>
 <div id="panel">
-  <b id="name"></b> <span id="stats"></span>
+  <button id="name" aria-expanded="false" aria-controls="story"></button> <span id="stats"></span>
   <div id="help">Drag to look, W A S D or arrows to walk, scroll to raise the binoculars. H hides this.</div>
   <div class="row" id="views"></div>
-  <div class="row"><label for="hour">Time of day</label><input type="range" id="hour" min="8" max="16" step="0.02"><button id="pass" aria-pressed="false">Let time pass</button><button id="new">New salt</button><button id="tell" aria-expanded="false" aria-controls="story">History</button></div>
+  <div class="row"><label for="hour">Time of day</label><input type="range" id="hour" min="8" max="16" step="0.02"><button id="pass" aria-pressed="false">Let time pass</button><button id="new">New salt</button></div>
 </div>
 <section id="story" aria-label="History of this building" hidden></section>
 <div id="error" role="alert"></div>

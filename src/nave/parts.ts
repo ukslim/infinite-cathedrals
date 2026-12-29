@@ -102,10 +102,10 @@ function clip(line: P2[], arch: Arch, sill: number): P2[][] {
   return out.filter((l) => l.length > 1);
 }
 /** Two arcs that meet in a point over an opening of half-width a. */
-const pointed = (mid: number, a: number, r: number, spring: number, n = 10): P2[] => { const half = Array.from({ length: n + 1 }, (_, i) => { const o = onArch({ a, r, spring }, i / n); return [o.y, spring + o.z] as P2; }); return [...half.map(([y, z]): P2 => [mid - y, z]), ...half.slice(0, -1).reverse().map(([y, z]): P2 => [mid + y, z])]; };
+export const pointed = (mid: number, a: number, r: number, spring: number, n = 10): P2[] => { const half = Array.from({ length: n + 1 }, (_, i) => { const o = onArch({ a, r, spring }, i / n); return [o.y, spring + o.z] as P2; }); return [...half.map(([y, z]): P2 => [mid - y, z]), ...half.slice(0, -1).reverse().map(([y, z]): P2 => [mid + y, z])]; };
 /** A foiled head within a pointed light: three lobes, whose points stand clear of the bar round them. */
-const trefoil = (mid: number, a: number, spring: number): P2[] => { const r = a * 0.62; return [...arc([mid - a + r * 0.86, spring], r * 0.86, Math.PI, 0.32 * Math.PI, 8), ...arc([mid, spring + a * 0.72], r * 0.72, 1.12 * Math.PI, -0.12 * Math.PI, 12), ...arc([mid + a - r * 0.86, spring], r * 0.86, 0.68 * Math.PI, 0, 8)]; };
-const foiled = (c: P2, r: number, n: number, turn = Math.PI / 2): P2[] => Array.from({ length: n * 10 + 1 }, (_, i) => { const a = turn + (i / (n * 10)) * 2 * Math.PI, q = r * (0.6 + 0.3 * Math.abs(Math.cos(((a - turn) * n) / 2)) ** 0.7); return [c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q]; });
+export const trefoil = (mid: number, a: number, spring: number): P2[] => { const r = a * 0.62; return [...arc([mid - a + r * 0.86, spring], r * 0.86, Math.PI, 0.32 * Math.PI, 8), ...arc([mid, spring + a * 0.72], r * 0.72, 1.12 * Math.PI, -0.12 * Math.PI, 12), ...arc([mid + a - r * 0.86, spring], r * 0.86, 0.68 * Math.PI, 0, 8)]; };
+export const foiled = (c: P2, r: number, n: number, turn = Math.PI / 2): P2[] => Array.from({ length: n * 10 + 1 }, (_, i) => { const a = turn + (i / (n * 10)) * 2 * Math.PI, q = r * (0.6 + 0.3 * Math.abs(Math.cos(((a - turn) * n) / 2)) ** 0.7); return [c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q]; });
 
 export function traceryOf(arch: Arch, sill: number, { kind, lights: n, transoms = [] }: Bars): Lines {
   const bars: P2[][] = [], cusps: P2[][] = [], w = (2 * arch.a) / n, { spring } = arch, crown = crownOf(arch), mid = (i: number) => -arch.a + (i + 0.5) * w, mullions = Array.from({ length: n - 1 }, (_, i) => -arch.a + (i + 1) * w);

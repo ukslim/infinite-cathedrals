@@ -71,13 +71,13 @@ struct Kept { @location(0) colour: vec4f, @location(1) far: f32 } // colour.a: h
  */
 @fragment fn resolve(in: Out) -> Kept {
   let s = in.uv * C.inner; let i0 = vec2i(floor(s + C.jitter)); let most = vec2i(C.inner) - 1; let k = C.outer.x / C.inner.x;
-  var sharp = vec3f(0.0); var ws = 0.0; var wide = vec3f(0.0); var square = vec3f(0.0); var ww = 0.0; var nearest = 0.0; var farthest = 1.0; var fixed_ = 1.0;
+  var sharp = vec3f(0.0); var ws = 0.0; var wide = vec3f(0.0); var square = vec3f(0.0); var ww = 0.0; var nearest = 0.0; var farthest = 1.0; var fixed_ = 1.0; var alight = false;
   for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
     let at = clamp(i0 + vec2i(x, y), vec2i(0), most); let c = textureLoad(picture, at, 0);
     let d = vec2f(i0 + vec2i(x, y)) + 0.5 - C.jitter - s; let r = dot(d, d);
     let a = exp(-1.9 * r * k * k); let b = exp(-1.9 * r);
     sharp += c.rgb * a; ws += a; wide += c.rgb * b; square += c.rgb * c.rgb * b; ww += b;
-    let e = textureLoad(depth, at, 0); nearest = max(nearest, e); farthest = min(farthest, e); if (b > 0.1) { fixed_ = min(fixed_, c.a); }
+    let e = textureLoad(depth, at, 0); nearest = max(nearest, e); farthest = min(farthest, e); if (b > 0.1) { fixed_ = min(fixed_, c.a); } alight = alight || (c.a > 0.2 && c.a < 0.5);
   } }
   wide /= ww; let spread = sqrt(max(square / ww - wide * wide, vec3f(0.0)));
   let z = NEAR / max(nearest, 1e-4); let sure = min(ws, 1.0);
@@ -99,6 +99,8 @@ struct Kept { @location(0) colour: vec4f, @location(1) far: f32 } // colour.a: h
     if (fixed_ < 0.5 || C.strict > 0.5) { old.a = min(old.a, 5.0); }
     if (fixed_ < 0.5 || C.strict > 0.5 || outline) { old = vec4f(clamp(old.rgb, wide - spread * 1.3, wide + spread * 1.3), old.a); }
   }
+  // Flames move by themselves, even when nothing else does. What is remembered of them counts for so little that they leave no trail.
+  if (alight) { return Kept(vec4f(mix(old.rgb, wide, select(1.0, 0.65, old.a > 0.02)), 0.25), z); }
   let n = min(old.a, C.most);
   if (n < 0.02) { return Kept(vec4f(wide, max(sure * 0.5, 0.03)), z); }
   return Kept(vec4f(mix(old.rgb, sharp / max(ws, 1e-9), sure / (n + sure)), n + sure), z);

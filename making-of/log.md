@@ -133,3 +133,17 @@ What went wrong on the way:
 ### 17:15 Making things old
 "This one looks very new. The clean lines shout CG. The shields are misshapen." Tombs now have chipped edges, stains, lost paint and one corner lower than the rest. Ledgers are rubbed away where feet have passed, and some have cracked. Three tries went wrong: dents like squiggles, a lid that seemed to flake because it kept patches of polish, and a slab that looked made of pixels.
 - `24-history-5-squiggle-dents`, `24-history-9-flaking-lid`, `24-history-10-blocky-ledger`
+
+### Flames that froze
+"They seem to move well when the camera moves, then freeze." While the camera rests, each frame is added to all those before it, to take out the grain. A few hundred flames in slightly different places add up to one blurred flame that stands still. Now nothing is remembered of a flame, and the light it casts stays steady, as the user suggested. The first try remembered a little, and the flames left speckled trails.
+- `25-flames-1-speckled-trails`
+
+### The rood screen
+An ornate stone screen, with a passage through it. There are two kinds, about a century apart, and the history decides which. Medieval masons made such things out of themselves: a niche has a canopy, the canopy has gables, the gables have leaves up their edges, and on top stands a smaller canopy. The code works the same way. The history also explains why the niches are empty.
+- `26-screen-4-final-late`, `26-screen-5-final-early`, `26-screen-6-canopies`, `26-screen-7-down-the-nave`
+
+What went wrong on the way:
+1. **No leaves.** Hundreds had been made and none could be seen: one sum took a fractional power of a number just under zero, and every leaf vanished. `26-screen-1-no-leaves`
+2. **Niches with no backs.** One could look through them into the hollow screen and out into the quire. `26-screen-2-niches-open-behind`
+3. **Claws.** From below, the leaves looked like horns, and the cusps hung in mid-air like dropped horseshoes. The paint came off in square flakes. `26-screen-3-claws-and-loose-cusps`
+4. **A million points.** The canopies are modelled a metre wide and then shrunk, so every tiny leaf was as finely made as a great one.

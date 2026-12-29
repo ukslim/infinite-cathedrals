@@ -37,7 +37,10 @@ export const ring = (r: number) => trace(join(box(-1, -1, r, 1), circle(r + 0.01
 export const across = (p: Profile): Profile => p.map((run) => run.map((q) => ({ ...q, p: [q.p[1], q.p[0]] as [number, number], n: [q.n[1], q.n[0]] as [number, number] })));
 /** The bar of a window's stonework, ready to be bent into tracery, and a thinner one for the cusps within it. */
 export const TRACERY = across(bar);
-export const CUSP = across(trace(both(join(box(-0.016, -0.06, 0.016, 0.06), circle(0, -0.06, 0.02), (x, y) => (Math.abs(x) + Math.abs(y) * 0.5 - 0.045) * 0.88)), -0.07, -0.13, 0.07, 0.13, 0.003, 0.0004));
+const cusp: Shape = both(join(box(-0.016, -0.06, 0.016, 0.06), circle(0, -0.06, 0.02), (x, y) => (Math.abs(x) + Math.abs(y) * 0.5 - 0.045) * 0.88));
+export const CUSP = across(trace(cusp, -0.07, -0.13, 0.07, 0.13, 0.003, 0.0004));
+/** The same with fewer points, for mouldings that are drawn small. It leaves out the back, which is in the wall. */
+export const SLIM = across(trace(cusp, -0.07, -0.13, 0.07, 0.04, 0.003, 0.0016));
 /** A small moulding round a shallow opening. */
 export const EDGE = trace(join(cut(box(0, 0, 0.3, 1), circle(0.075, 0.0, 0.03), circle(0, 0.075, 0.03)), circle(0.03, 0.03, 0.034)), -0.03, -0.03, 0.17, 0.09, 0.003, 0.0004);
 

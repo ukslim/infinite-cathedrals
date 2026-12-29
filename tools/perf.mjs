@@ -22,7 +22,7 @@ const frames = await page.evaluate(async (sizes) => {
   window.requestAnimationFrame = () => 0; // stop the page's own drawing
   await new Promise((r) => setTimeout(r, 400));
   const nave = window.nave, d = nave.d, y = nave.plan.cross.y, sun = { dir: [0.614, 0.4, 0.68], colour: [16.6, 14, 10.6], day: 1 }, out = {}, at = (x, y, yaw, pitch, zoom = 1) => ({ eye: [x, y, 1.65], yaw, pitch, fov: 2 * Math.atan(0.554 / zoom) });
-  const views = { 'down the nave': (t) => at(-0.9, -24 + 1.7 * t, 0.03, 0.1), crossing: (t) => at(-1.4, y - 9.5 + 1.7 * t, 0.16, 0.46), transept: (t) => at(-3 + 1.7 * t, y - 1.6, 1.48, 0.22), aisle: (t) => at(8.5, -12 + 1.7 * t, 0.05, 0.1), 'boss, 13x': (t) => at(0.6 + 0.05 * t, -5.2, -0.1, 1.28, 13) };
+  const views = { 'down the nave': (t) => at(-0.9, -24 + 1.7 * t, 0.03, 0.1), crossing: (t) => at(-1.4, y - 9.5 + 1.7 * t, 0.16, 0.46), transept: (t) => at(-3 + 1.7 * t, y - 1.6, 1.48, 0.22), aisle: (t) => at(8.5, -12 + 1.7 * t, 0.05, 0.1), screen: (t) => at(-0.9 + 1.2 * t, y - 2.6, 0.1, 0.18), 'screen, 4x': (t) => at(-2.2 + 0.5 * t, y + 1.4, 0.08, 0.42, 4), 'boss, 13x': (t) => at(0.6 + 0.05 * t, -5.2, -0.1, 1.28, 13) };
   for (const s of sizes) {
     const [w, h, share] = s.split(/[x@]/).map(Number), target = d.createTexture({ size: [w, h], format: navigator.gpu.getPreferredCanvasFormat(), usage: GPUTextureUsage.RENDER_ATTACHMENT });
     for (const [name, look] of Object.entries(views)) { nave.share = share || 1;

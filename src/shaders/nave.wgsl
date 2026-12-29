@@ -15,7 +15,7 @@ fn unpack(e: vec2f) -> vec3f {
 }
 fn emit(v: In, p0: vec3f) -> Out {
   var p = p0; let m = v.kind & 255u;
-  if (m == 13u) { let t = F.mirror.w; let s = v.uv.y * v.uv.y; let a = p.x * 11.0 + p.y * 7.0; p += s * vec3f(0.0045 * sin(t * 2.3 + a) + 0.0022 * sin(t * 7.1 + 2.0 * a), 0.004 * sin(t * 2.9 + 1.7 * a), 0.006 * sin(t * 5.3 + 3.0 * a) - 0.002); } // flames lean and stretch in the draught
+  if (m == 13u) { let t = F.mirror.w; let s = v.uv.y * v.uv.y; let a = p.x * 11.0 + p.y * 7.0; let gust = 0.55 + 0.45 * sin(t * 0.61 + p.x * 0.8 + p.y * 0.5); p += s * vec3f(gust * (0.0085 * sin(t * 2.3 + a) + 0.0035 * sin(t * 7.1 + 2.0 * a)), gust * 0.0075 * sin(t * 2.9 + 1.7 * a), 0.008 * sin(t * 5.3 + 3.0 * a) + 0.003 * sin(t * 11.7 + a) - 0.002); } // flames lean and stretch in the draught
   return Out(F.view * vec4f(p, 1.0), p, unpack(v.n), v.uv, f32((v.kind >> 8u) & 255u) / 255.0, m, i32((v.kind >> 16u) & 255u), f32(v.kind >> 24u) / 255.0);
 }
 /** Every piece of the building is drawn where its entry in `F.places` puts it. */
@@ -204,6 +204,17 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       let bare = 0.7 - 0.2 * in.wear; let gone = smoothstep(bare, bare + 0.08, noise(p * 13.0 + 4.0) * 0.6 + noise(p * 55.0) * 0.4);
       return Surface(mix(mix(c, vec3f(dot(c, vec3f(0.35))), 0.3 * in.wear) * vec3f(0.86, 0.82, 0.74) * (0.8 + 0.3 * noise(p * 30.0)) * (1.0 - 0.25 * in.wear), s.colour * 0.7, gone * 0.85), 0.55, n);
     }
+    case 20u: {
+      // Paint on stone: gone from wherever a hand or a rag could reach, and still bright in the hollows.
+      let hues = array<vec3f, 4>(vec3f(0.43, 0.075, 0.045), vec3f(0.06, 0.13, 0.3), vec3f(0.09, 0.2, 0.09), vec3f(0.68, 0.45, 0.13)); var hue = hues[clamp(in.layer, 0, 3)];
+      let bare = calm(s.colour) * F.stone.rgb * (0.88 + 0.2 * noise(p * 3.0)); let reach = 0.3 + 0.32 * in.open;
+      let q = mat3x3f(0.8, 0.36, 0.48, -0.6, 0.48, 0.64, 0.0, -0.8, 0.6) * p + 0.03 * (vec3f(noise(p * 31.0), noise(p * 31.0 + 9.0), noise(p * 31.0 + 23.0)) - 0.5); // off the axes, or flakes come out square
+      let kept = smoothstep(reach - 0.04, reach + 0.1, noise(q * 5.0 + 3.0) * 0.4 + noise(q.zxy * 17.0) * 0.34 + noise(q.yzx * 47.0) * 0.26);
+      // The backs of niches were sown with gold flowers, five across.
+      if (in.uv.x > 0.5) { let g = vec2f(in.uv.x * 5.0, in.uv.y / 0.13 + 0.5 * f32(i32(floor(in.uv.x * 5.0)) & 1)); let f = (fract(g) - 0.5) * vec2f(0.13, 0.13); let r = length(f); hue = mix(hue, hues[3], smoothstep(0.002 + px, 0.0, r - 0.017 - 0.013 * cos(atan2(f.y, f.x) * 4.0)) * min(0.03 / px, 1.0)); }
+      let faded = mix(hue, vec3f(dot(hue, vec3f(0.33))), 0.12) * (0.75 + 0.45 * noise(p * 41.0)) + 0.012;
+      return Surface(mix(bare, faded, kept * 0.9), select(0.8, 0.45, in.layer == 3), scarred(p, n, px, 0.35));
+    }
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
     default: {}
   }
@@ -235,7 +246,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let foot = fwidth(in.uv) * F.mirror.y; // before any branch, as derivatives must be
   if (F.extra.x > 0.5 && in.p.z < F.mirror.x + 0.004) { discard; }
-  if (in.material == 13u) { return vec4f(hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y)) * (0.93 + 0.07 * sin(F.mirror.w * 6.1 + in.p.x * 30.0))).rgb, 0.0); }
+  if (in.material == 13u) { return vec4f(hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y)) * (0.9 + 0.1 * sin(F.mirror.w * 6.1 + in.p.x * 30.0))).rgb, 0.3); }
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;
   let n0 = normalize(in.n);
   let s = surface(in, n0, px / max(abs(dot(n0, v)), 0.25), foot);

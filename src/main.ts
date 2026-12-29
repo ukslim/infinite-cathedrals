@@ -1,5 +1,5 @@
 /**
- * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|tomb|ledger|tablet|candles|hatchment|sculpture|new window, ?hour=8..16,
+ * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|tomb|ledger|tablet|candles|hatchment|sculpture|new window, ?hour=8..16,
  * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
  * ?quiet starts with the panel hidden, ?history with the building's story open. ?time=seconds holds the candle flames as they are then. `/review` shows this page in a frame, and moves the visitor with `visit`.
  */
@@ -49,7 +49,7 @@ async function start() {
     quire: () => { const c = nave.plan.cross; stand(-0.8, c.y + c.half + 1.5, [0.3, c.y + c.half + 30, 7.6]); },
     floor: () => stand(-2.6, -1.2 * nave.plan.bay, [1.5, 3, 0.2]),
   };
-  for (const name of ['window', 'tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
+  for (const name of ['screen', 'window', 'tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
   for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; b.dataset.view = name; $('views').append(b); }
   /** What happened here, with a way to go and see what is left of it. */
   const tell = () => {
@@ -61,8 +61,9 @@ async function start() {
     $('story').replaceChildren(make('h2', `The cathedral church of St ${h.saint}`), make('p', `Today: ${NAMES[arms.nave.style]} nave, ${NAMES[arms.crossing.style]} crossing, ${NAMES[arms.quire.style]} quire.`), list);
     for (const b of $('views').querySelectorAll('button')) { const name = b.dataset.view!; b.hidden = ['new window', 'hatchment', 'sculpture', 'candles'].includes(name) && !nave.furniture.spots[name]; }
   };
-  const open = (yes: boolean) => { $('story').hidden = !yes; $('tell').setAttribute('aria-expanded', String(yes)); };
-  $('tell').onclick = () => open(!!$('story').hidden); /** With ?history in the address, the story opens by itself, even where the panels start hidden. */
+  const open = (yes: boolean) => { $('story').hidden = !yes; $('name').setAttribute('aria-expanded', String(yes)); };
+  $('name').onclick = () => open(!!$('story').hidden);
+  /** Clicking the building's name tells its story. Nothing on the page says so: the user wants it left to be found. With ?history in the address it opens by itself, even where the panels start hidden. */
   const asked = () => { open(q.has('history')); if (q.has('history')) document.body.classList.remove('quiet'); };
 
   /** Stand where the address says. */

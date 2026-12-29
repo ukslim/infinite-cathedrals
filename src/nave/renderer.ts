@@ -13,6 +13,7 @@ import postCode from '../shaders/post.wgsl?raw';
 import { buildBay, buildEnd, buildNaveEnd, END_DEPTH, endOf, panesOf, type Bay } from './build';
 import { Carvings, type Placed } from './carvings';
 import { buildCrossing, buildFree, buildJunction } from './cross';
+import { buildScreen } from './screen';
 import { furnish, type Furniture } from './furnish';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { cellOf, eastEnd, farFromCrossing, layout, PLACES, type MeshName, type Part, type Room } from './layout';
@@ -125,7 +126,7 @@ export class Nave {
     if (this.parts.length > PLACES) throw new Error('More pieces than places for them');
     this.stores = plan.arms.quire === plan.arms.nave ? 1 : 2;
     this.bay = time('stone', () => buildBay(plan));
-    const { crossing, quire } = plan.arms, more = time('crossing', () => ({ ...(this.stores > 1 && { quire: buildBay(quire) }), junction: buildJunction(crossing), free: buildFree(crossing), crossing: buildCrossing(crossing), west: buildNaveEnd(plan), east: buildNaveEnd(quire) })), ends = { sisters: buildEnd(crossing, endOf(crossing, true), plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, endOf(crossing), plan.wall.nave, 5.6, 8) };
+    const { crossing, quire } = plan.arms, more = time('crossing', () => ({ ...(this.stores > 1 && { quire: buildBay(quire) }), junction: buildJunction(crossing), free: buildFree(crossing), crossing: buildCrossing(crossing), screen: buildScreen(crossing), west: buildNaveEnd(plan), east: buildNaveEnd(quire) })), ends = { sisters: buildEnd(crossing, endOf(crossing, true), plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, endOf(crossing), plan.wall.nave, 5.6, 8) };
     const bays: Partial<Record<MeshName, Bay>> = { bay: this.bay, ...more }, stone = { ...Object.fromEntries(Object.entries(bays).map(([n, b]) => [n, b.stone])), ...ends } as Record<MeshName, Builder>;
     this.furniture = time('furniture', () => furnish(plan));
     const names = Object.keys(stone) as MeshName[], plain = time('plainer', () => Object.fromEntries(names.map((n) => [n, stone[n].blocks(ERRORS)])) as Record<MeshName, Blocks>);
