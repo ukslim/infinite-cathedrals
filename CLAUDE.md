@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A walkable English medieval cathedral, generated procedurally and rendered in real time, with stained glass, tombs, paintings and carving at close to the density of a real one.
 
-**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. On seeing the crossing the user said "It looks beautiful at rest", but not good enough while moving, which led to a round of work on speed. They then chose a simulated history, and love the four styles it brought. The ornate rood screen came next, and they like it. Then came rose windows and varied crosses, which they love, and broken saints, which they wanted without paint. The choir stalls, high altar and organ came next, and are waiting for their opinion.
+**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. On seeing the crossing the user said "It looks beautiful at rest", but not good enough while moving, which led to a round of work on speed. They then chose a simulated history, and love the four styles it brought. The ornate rood screen came next, and they like it. Then came rose windows and varied crosses, which they love, and broken saints, which they wanted without paint. The choir stalls, high altar and organ came next, and they love those. It is published, as a work in progress.
 
 ## Commands
 
@@ -18,7 +18,12 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - `npm run motion -- <outDir> walk=walk#wells@0.7`: films a set path (walk, turn, zoom, glass, crossing) and scores how far moving frames are from finished ones, and how much they shimmer. `ROOT=<copy of the repo>` films another version. Run it after changing anything about how frames are combined: single stills cannot show flicker.
 - `npm run perf`: times frames while walking, and the cutting of capitals. `SALT=york` picks the building and `ONLY=walk` leaves out the capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
 - `npm run hidden`: checks that leaving out hidden parts never changes the picture. Run it after touching `sight.ts` or `layout.ts`.
+- `npm run share`: makes the sharing picture and the icons again (`public/`), from a view of the building and `public/favicon.svg`.
 - `npm run images`: downloads any reference pictures missing from `research/images`, which git ignores.
+
+## Publishing
+
+Every push to `main` is tested, built and published to https://john.hartnup.uk/infinite-cathedrals/ by `.github/workflows/pages.yml`. The site is served from a sub-path, so keep asset addresses relative. `vite.config.ts` adds the GoatCounter tag to production builds only. The repository (`ukslim/infinite-cathedrals`) is public, and so is everything in it, `TODO.md` and `review/` included. `README.md` is written for visitors: it says that each building has a history, but not how to read it, because that is left to be found.
 
 ## How the nave works
 
@@ -126,7 +131,7 @@ Start at `research/README.md`, which has the conclusions and an index. `research
 
 ## The eisengrau link
 
-`eisengrau` is a symlink to `../demoscene`, a separate, finished project with its own git history (its real name is Eigengrau). It is there for reference: read it, copy ideas from it, but do not edit it from here.
+`eisengrau` is a symlink to `../demoscene`, on the user's machine only: git ignores it, because it does not belong in this repository. It is a separate, finished project (its real name is Eigengrau, https://github.com/ukslim/eigengrau). It is there for reference: read it, copy ideas from it, but do not edit it from here.
 
 Worth reading there:
 
@@ -138,7 +143,7 @@ Worth reading there:
 
 ## The green-man link
 
-`green-man` is a symlink to `../green-man`, another separate, finished project: a carved foliate head in three.js. Reference only, do not edit it from here. The user doubts that its speed and style suit the cathedral, and measurements agree: about 8 s per head on an M4 Pro (3.5 s layout, 4 to 5 s cutting) for a million triangles, and its leaves have straight sides down to a floor, with nothing hollow behind them.
+`green-man` is a symlink to `../green-man`, also ignored by git: another separate, finished project (https://github.com/ukslim/green-man-carving), a carved foliate head in three.js. Reference only, do not edit it from here. The user doubts that its speed and style suit the cathedral, and measurements agree: about 8 s per head on an M4 Pro (3.5 s layout, 4 to 5 s cutting) for a million triangles, and its leaves have straight sides down to a floor, with nothing hollow behind them.
 
 - Do not reuse `carve.ts` for stiff-leaf or anything undercut.
 - Worth borrowing for foliate heads, bosses and naturalistic leaves: the species outlines and ribs (`src/leaf.ts`, `src/species.ts`), packing leaves without overlap (`src/sketch.ts`), and paint and gilding (`src/material.ts`).

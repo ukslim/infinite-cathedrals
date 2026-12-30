@@ -26,7 +26,7 @@ function sunAt(hour: number): Sun {
 
 async function start() {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) throw new Error('This page needs WebGPU, which this browser does not offer.');
+  if (!adapter) throw new Error('This page needs WebGPU, which this browser does not offer. Try an up-to-date Chrome or Edge on a computer.');
   const big = Math.min(adapter.limits.maxStorageBufferBindingSize, 256 << 20), d = await adapter.requestDevice({ requiredFeatures: adapter.features.has('timestamp-query') ? ['timestamp-query'] : [], requiredLimits: { maxStorageBufferBindingSize: big, maxBufferSize: big } });
   d.addEventListener('uncapturederror', (e) => fail((e as GPUUncapturedErrorEvent).error));
   d.lost.then((i) => { if (i.reason !== 'destroyed') fail(new Error(`The graphics device was lost: ${i.message}`)); });

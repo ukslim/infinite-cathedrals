@@ -2,3 +2,6 @@ node_modules
 dist
 .DS_Store
 research/images
+# Links to other projects on the author's own machine
+/eisengrau
+/green-man

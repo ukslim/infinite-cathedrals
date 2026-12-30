@@ -4,16 +4,12 @@ Numbers are permanent names: never reuse or renumber them. New items take the ne
 
 ## Order of work
 
-John chose 3, 4, 5, 10, 13. The first three are built. Next: 10, the side spaces, then 13, the bosses and misericords.
+John chose 10, 15, 13, 19: the side spaces, more modern works, bosses and misericords, then the font.
 
 ## Waiting for John's opinion
 
 Answer these at `/review` while `npm run dev` is running. Answers are kept in `review/answers.json`.
 
-- **Saints without paint**, some with the wall behind them restored.
-- **3, the choir stalls**, of two kinds.
-- **4, the high altar.**
-- **5, the organ**, of two kinds, in two places.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -34,7 +30,8 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Simulated history**: "Yes, before the screen", and it "might mean more arch forms, columns etc."
 
 - **Rose windows** and **varied crosses**: loves them all. **Flames**: "Just right".
-- **Broken saints**: could be better. "The paint remnants aren't anything I've seen in a real cathedral. Generally the statue would be bare, the backing either restored or bare." Done.
+- **Broken saints**: could be better. "The paint remnants aren't anything I've seen in a real cathedral. Generally the statue would be bare, the backing either restored or bare." Done, and John likes them now.
+- **Choir stalls** and **organs**, both kinds of each, and the **high altar**: loves them all.
 
 ## To choose from
 
@@ -85,3 +82,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 1 and 2: niches and canopies, rood screen; flames that keep moving; hidden history | `62e7c3c` |
 | 8: rose windows; broken saints; varied crosses; calmer flames | `996eeff` |
 | 3, 4 and 5: choir stalls, high altar, organ; bare saints; settled questions hidden | `8cb6c5b` |
+| Published as `infinite-cathedrals`: Unlicense, README, icons, sharing image, GitHub Pages, GoatCounter | with this list |

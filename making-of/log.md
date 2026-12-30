@@ -192,3 +192,6 @@ It stands on the screen, unless a cross has that place: then it hangs over the n
 2. **A rainbow.** The first painted pipes had four colours on every one.
 
 A test found what the eye had missed: a gravestone under the altar steps, and a bay with three things to shade it where the page has room for two.
+
+### Published, unfinished
+The user loved the stalls, the altar and the organs, and asked to publish the project as it stands, under the name Infinite Cathedrals.

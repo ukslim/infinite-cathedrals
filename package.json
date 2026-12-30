@@ -1,8 +1,19 @@
 {
-  "name": "cathedral",
+  "name": "infinite-cathedrals",
   "private": true,
   "version": "0.0.1",
+  "description": "Walkable English medieval cathedrals, generated procedurally and rendered in real time with WebGPU",
+  "license": "Unlicense",
+  "author": "John Hartnup",
+  "homepage": "https://john.hartnup.uk/infinite-cathedrals/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ukslim/infinite-cathedrals.git"
+  },
   "type": "module",
+  "engines": {
+    "node": "^22.12 || ^24 || >=26"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -13,7 +24,9 @@
     "motion": "node tools/motion.mjs",
     "perf": "node tools/perf.mjs",
     "passes": "node tools/passes.mjs",
-    "images": "node tools/images.mjs"
+    "images": "node tools/images.mjs",
+    "preview": "vite preview",
+    "share": "node tools/share.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
