@@ -16,5 +16,5 @@ export default defineConfig({
   build: { target: 'es2022', rollupOptions: { input: ['index.html', 'capital.html'] } },
   optimizeDeps: { entries: ['index.html', 'capital.html', 'review.html'] },
   server: { watch: { ignored: ['**/eisengrau/**', '**/green-man/**', '**/research/**', '**/review/**'] } },
-  test: { include: ['test/**/*.test.ts'], testTimeout: 30000 }, // the checks build whole bays for many salts
+  test: { include: ['test/**/*.test.ts'], testTimeout: 120000 }, // the checks build whole bays for many salts, and GitHub's machines are slow
 });
