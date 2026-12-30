@@ -1,6 +1,7 @@
 /**
  * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|stalls|altar|organ|south rose|north rose|tomb|ledger|tablet|candles|hatchment|sculpture|new window, ?hour=8..16,
  * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
+ * ?sticks shows the thumb sticks, which otherwise appear only where there is no mouse or keyboard.
  * ?quiet starts with the panel hidden, ?history with the building's story open. ?time=seconds holds the candle flames as they are then. `/review` shows this page in a frame, and moves the visitor with `visit`.
  */
 import type { V3 } from './capital';
@@ -8,6 +9,7 @@ import { Baker } from './bake';
 import { NAMES } from './nave/history';
 import { Nave, type Look, type Sun } from './nave/renderer';
 import { keepIn, piers } from './nave/walk';
+import { stick, strideOf } from './sticks';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let q = new URLSearchParams(location.search);
@@ -26,7 +28,7 @@ function sunAt(hour: number): Sun {
 
 async function start() {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) throw new Error('This page needs WebGPU, which this browser does not offer. Try an up-to-date Chrome or Edge on a computer.');
+  if (!adapter) throw new Error('This page needs WebGPU, which this browser does not offer. Try an up-to-date Chrome, Edge or Safari.');
   const big = Math.min(adapter.limits.maxStorageBufferBindingSize, 256 << 20), d = await adapter.requestDevice({ requiredFeatures: adapter.features.has('timestamp-query') ? ['timestamp-query'] : [], requiredLimits: { maxStorageBufferBindingSize: big, maxBufferSize: big } });
   d.addEventListener('uncapturederror', (e) => fail((e as GPUUncapturedErrorEvent).error));
   d.lost.then((i) => { if (i.reason !== 'destroyed') fail(new Error(`The graphics device was lost: ${i.message}`)); });
@@ -35,6 +37,7 @@ async function start() {
   const layouts = Nave.layouts(d), [baker, pipes] = await Promise.all([Baker.create(d), Nave.pipes(d, layouts, format)]), still = q.has('still');
   let salt = fromHash() || random(), nave: Nave, hour = num('hour', 10.4), passing = false, last = 0, zoomTo = 1, slow = 16, building = false, round: V3[] = [], drawn = 0;
   const look: Look = { eye: [0, 0, EYE], yaw: 0, pitch: 0, fov: WIDE };
+  let wide = WIDE; // the angle of view without the binoculars: see `resize`
 
   const aim = (at: V3): Partial<Look> => { const v = at.map((x, i) => x - look.eye[i]); return { yaw: Math.atan2(v[0], v[1]), pitch: Math.atan2(v[2], Math.hypot(v[0], v[1])) }; };
   const stand = (x: number, y: number, at: V3, zoom = 1) => { look.eye = [x, y, EYE]; Object.assign(look, aim(at)); zoomTo = zoom; };
@@ -70,7 +73,7 @@ async function start() {
   const arrive = () => {
     (views[q.get('view') ?? 'nave'] ?? views.nave)();
     if (q.has('x') || q.has('y') || q.has('z')) look.eye = [num('x', look.eye[0]), num('y', look.eye[1]), num('z', EYE)];
-    look.yaw = q.has('yaw') ? num('yaw', 0) * RAD : look.yaw; look.pitch = q.has('pitch') ? num('pitch', 0) * RAD : look.pitch; zoomTo = num('zoom', zoomTo); look.fov = 2 * Math.atan(Math.tan(WIDE / 2) / zoomTo);
+    look.yaw = q.has('yaw') ? num('yaw', 0) * RAD : look.yaw; look.pitch = q.has('pitch') ? num('pitch', 0) * RAD : look.pitch; zoomTo = num('zoom', zoomTo); look.fov = 2 * Math.atan(Math.tan(wide / 2) / zoomTo);
   };
   async function build() {
     building = true;
@@ -103,7 +106,10 @@ async function start() {
   // The picture always has every pixel, but only a share of them are shaded in each frame. The rest are remembered from the frames before.
   const SHARES = [0.34, 0.4, 0.46, 0.52, 0.6, 0.7, 0.85, 1]; // across, and again down
   let step = 3, waited = 0, late = 16, patience = 1, tried = false, idle = 0, lastSeen = '';
-  const resize = () => { const k = Math.min(devicePixelRatio, 2), w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k)); if (w === canvas.width && h === canvas.height) return; canvas.width = w; canvas.height = h; lastSeen = ''; };
+  const resize = () => { const k = Math.min(devicePixelRatio, 2), w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k)); if (w === canvas.width && h === canvas.height) return; canvas.width = w; canvas.height = h; lastSeen = '';
+    // A phone held upright would see only a slit of the building, so it gets a taller view, which is also a wider one.
+    const zoom = Math.tan(wide / 2) / Math.tan(look.fov / 2); wide = 2 * Math.atan(Math.tan(WIDE / 2) * Math.max(1, Math.sqrt(h / w))); look.fov = 2 * Math.atan(Math.tan(wide / 2) / zoom);
+  };
   /**
    * Shade as many as the GPU can manage in time for a smooth 60 frames a second. A GPU with little to do slows its clock, so its times
    * cannot say how much more it could take: the only way to know is to try a step up, and wait longer before the next try if that was too much.
@@ -134,12 +140,22 @@ async function start() {
   });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = Math.min(FAR_ZOOM, Math.max(1, zoomTo * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)))); }, { passive: false });
 
+  // Thumb sticks, and a panel that opens from a button, where the screen is touched and there are no keys. A press of a walking key shows that there are some after all.
+  const stroll = stick($('stroll')), gaze = stick($('gaze')), bare = matchMedia('(hover: none) and (pointer: coarse)'); let typed = false;
+  const shut = () => { open(false); document.body.classList.add('quiet'); $('menu').setAttribute('aria-expanded', 'false'); };
+  const fit = () => { const on = !still && !typed && (bare.matches || q.has('sticks')), was = document.body.classList.contains('touch'); if (on === was) return; document.body.classList.toggle('touch', on); if (!on) document.body.classList.remove('quiet'); else if (!q.has('history')) shut(); };
+  bare.addEventListener('change', fit);
+  addEventListener('keydown', (e) => { if (!typed && document.body.classList.contains('touch') && ['w', 'a', 's', 'd', 'h', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) { typed = true; fit(); } });
+  $('menu').onclick = () => { if (!$('story').hidden) { open(false); return; } $('menu').setAttribute('aria-expanded', String(!document.body.classList.toggle('quiet'))); };
+  for (const n of ['views', 'story', 'new']) $(n).addEventListener('click', (e) => { if (document.body.classList.contains('touch') && (e.target as HTMLElement).closest('button')) shut(); }); // get out of the way of what was chosen
+
   /** Keep out of the stone. */
   const walk = (dt: number) => {
-    const on = (...k: string[]) => (k.some((x) => keys.has(x)) ? 1 : 0), f = on('w', 'arrowup') - on('s', 'arrowdown'), s = on('d') - on('a'), turn = on('arrowright', 'e') - on('arrowleft', 'q');
-    look.yaw += turn * dt * 1.1 * (look.fov / WIDE);
+    const on = (...k: string[]) => (k.some((x) => keys.has(x)) ? 1 : 0), thumb = stroll[0] !== 0 || stroll[1] !== 0, f = thumb ? stroll[1] : on('w', 'arrowup') - on('s', 'arrowdown'), s = thumb ? stroll[0] : on('d') - on('a'), turn = on('arrowright', 'e') - on('arrowleft', 'q');
+    look.yaw += turn * dt * 1.1 * (look.fov / wide);
+    look.yaw += gaze[0] * Math.hypot(...gaze) * dt * 1.6 * (look.fov / wide); look.pitch = Math.min(1.5, Math.max(-1.4, look.pitch + gaze[1] * Math.hypot(...gaze) * dt * 1.0 * (look.fov / wide)));
     if (!f && !s) return;
-    const l = Math.hypot(f, s), v = (keys.has('shift') ? 4.2 : 1.7) * dt / l, e = look.eye;
+    const l = Math.hypot(f, s), v = (thumb ? strideOf(l) : keys.has('shift') ? 4.2 : 1.7) * dt / l, e = look.eye;
     e[0] += (Math.sin(look.yaw) * f + Math.cos(look.yaw) * s) * v; e[1] += (Math.cos(look.yaw) * f - Math.sin(look.yaw) * s) * v;
     keepIn(nave.plan, round, nave.furniture.solid, e);
   };
@@ -149,8 +165,8 @@ async function start() {
     if (building || !nave) return;
     walk(dt);
     if (passing) { hour += dt * 0.06; if (hour > 16) hour = 8; slider.value = String(hour); }
-    const zoom = Math.tan(WIDE / 2) / Math.tan(look.fov / 2), eased = Math.abs(zoomTo / zoom - 1) < 0.002 ? zoomTo : zoom * (zoomTo / zoom) ** Math.min(1, dt * 9);
-    if (eased !== zoom) look.fov = 2 * Math.atan(Math.tan(WIDE / 2) / eased);
+    const zoom = Math.tan(wide / 2) / Math.tan(look.fov / 2), eased = Math.abs(zoomTo / zoom - 1) < 0.002 ? zoomTo : zoom * (zoomTo / zoom) ** Math.min(1, dt * 9);
+    if (eased !== zoom) look.fov = 2 * Math.atan(Math.tan(wide / 2) / eased);
     slow = slow * 0.9 + Math.min(gap, 2) * 100;
     resize();
     // Once nothing moves and the picture is clean, leave the GPU alone.
@@ -162,7 +178,7 @@ async function start() {
     if (Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) $('stats').textContent = `${Math.floor(hour)}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}, ${zoom.toFixed(1)}×, ${rest ? 'resting' : `${slow.toFixed(0)} ms a frame, ${Math.round(nave.share ** 2 * 100)}% of pixels fresh`}${nave.carvings.waiting ? `, ${nave.carvings.waiting} carvings to cut` : ''}`;
   };
   if (still || q.has('quiet')) document.body.classList.add('quiet');
-  asked();
+  asked(); fit();
   history.replaceState(null, '', `${location.search}#${encodeURIComponent(salt)}`);
   await build();
   requestAnimationFrame(frame);

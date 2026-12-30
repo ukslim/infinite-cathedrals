@@ -14,7 +14,7 @@ const fromHash = () => decodeURIComponent(location.hash.slice(1));
 
 async function start() {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) throw new Error('This page needs WebGPU, which this browser does not offer. Try an up-to-date Chrome or Edge on a computer.');
+  if (!adapter) throw new Error('This page needs WebGPU, which this browser does not offer. Try an up-to-date Chrome, Edge or Safari.');
   const big = Math.min(adapter.limits.maxStorageBufferBindingSize, 256 << 20);
   const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: big, maxBufferSize: big } });
   device.addEventListener('uncapturederror', (e) => fail((e as GPUUncapturedErrorEvent).error));

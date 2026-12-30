@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "shots": "node tools/shots.mjs",
+    "touch": "node tools/touch.mjs",
     "hidden": "node tools/hidden.mjs",
     "motion": "node tools/motion.mjs",
     "perf": "node tools/perf.mjs",

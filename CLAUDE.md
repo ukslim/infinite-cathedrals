@@ -19,6 +19,7 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - `npm run perf`: times frames while walking, and the cutting of capitals. `SALT=york` picks the building and `ONLY=walk` leaves out the capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
 - `npm run hidden`: checks that leaving out hidden parts never changes the picture. Run it after touching `sight.ts` or `layout.ts`.
 - `npm run share`: makes the sharing picture and the icons again (`public/`), from a view of the building and `public/favicon.svg`.
+- `npm run touch -- <outDir>`: checks the thumb sticks with real touches on an imitation phone. Run it after changing the page's controls or layout.
 - `npm run images`: downloads any reference pictures missing from `research/images`, which git ignores.
 
 ## Publishing
@@ -47,6 +48,7 @@ Every push to `main` is tested, built and published to https://john.hartnup.uk/i
 - Sunlight looks back along the sun to the glass picture (`sunThrough`), so floor pools, dust shafts and bounce all take their colour from the same windows (`glass.wgsl`).
 - `carvings.ts` cuts capitals and bosses when their size on screen calls for it.
 - `walk.ts` keeps the visitor off piers, walls and furnishings.
+- Where the main pointer is a finger, `body.touch` shows two thumb sticks (`src/sticks.ts`) and hides the panel behind a Menu button. A walking key puts them away, and `?sticks` forces them. An upright screen gets a wider view (`wide` in `main.ts`), so compare angles with `wide`, not `WIDE`.
 - Walking at 1920×1080 on an M4 Pro takes 7 to 11 ms a frame with every pixel shaded, 2 of them CPU. Shading is most of it, so a question asked at every pixel costs a lot. Everything `farFromCrossing` is drawn by pipelines ending in `Far`, compiled with `CROSSING = false`, which drops the crossing's part of `light.wgsl`. The eastern arm has its own, ending in `East` (`EAST = true`): its sunlight comes from the crossing's `wideMap`, into which everything there is drawn, because the nave's store knows nothing of stalls or altar. Do the same for the next special room.
 - Triangles are cheap (each piece of stone is sorted into blocks by `Builder.blocks`, each as plain as its distance allows). Indirect draws are not: Chrome checks each in a job of its own, and 500 cost 7 ms. Use `Made.count` once it is known.
 - The GPU slows its clock when it has little to do, so times of single frames mislead. Keep three frames under way, as `tools/perf.mjs` does.

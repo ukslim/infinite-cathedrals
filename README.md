@@ -2,7 +2,7 @@
 
 English medieval cathedrals that never existed, made by code while you wait, for you to walk around in your browser. Each one is different.
 
-**[Go inside](https://john.hartnup.uk/infinite-cathedrals/)** (needs WebGPU: a recent Chrome or Edge on a computer with a good graphics chip)
+**[Go inside](https://john.hartnup.uk/infinite-cathedrals/)** (needs WebGPU: a recent Chrome or Edge, best on a computer with a good graphics chip)
 
 [![The words Infinite Cathedrals over the nave of a medieval cathedral, with stained glass reflected in its stone floor](public/share.jpg)](https://john.hartnup.uk/infinite-cathedrals/)
 
@@ -31,7 +31,7 @@ There are no 3D models, textures or photographs in it. Every shape and picture i
 | H | Hide or show the panel |
 | New salt | Build another cathedral |
 
-On a touch screen you can look, zoom and use the view buttons, but not walk.
+On a phone or tablet, the left thumb stick walks and the right one looks round. Push a stick further to go faster, pinch to raise the binoculars, and find the rest under Menu.
 
 The word after the `#` in the address is the *salt*, and it decides everything about the building. Any word will do: [`#wells`](https://john.hartnup.uk/infinite-cathedrals/#wells), [`#ely`](https://john.hartnup.uk/infinite-cathedrals/#ely) and [`#york`](https://john.hartnup.uk/infinite-cathedrals/#york) are good ones, though none looks like the real place. Send someone the address and they get the same cathedral, until the code changes.
 
@@ -53,7 +53,7 @@ The raytraced cathedral is a scene in [Eigengrau](https://github.com/ukslim/eige
 
 ## Run it
 
-You need Node.js (the published site is built with version 24) and a browser with WebGPU. It has been tested only in Chrome on an Apple M4 Pro, so reports from other machines are welcome.
+You need Node.js (the published site is built with version 24) and a browser with WebGPU. It has been tested only in Chrome on an Apple M4 Pro, with an imitation of a phone, so reports from other machines are welcome.
 
 ```sh
 npm install

@@ -195,3 +195,7 @@ A test found what the eye had missed: a gravestone under the altar steps, and a 
 
 ### Published, unfinished
 The user loved the stalls, the altar and the organs, and asked to publish the project as it stands, under the name Infinite Cathedrals.
+
+### On a phone
+On a small screen the panel covered half the building, and the only way to walk was with keys a phone does not have. Now there is a stick for each thumb, the panel waits behind a button, and an upright phone gets a wider view.
+- `34-phone-1-panel-in-the-way`, `34-phone-2-thumb-sticks`

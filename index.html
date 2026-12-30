@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Infinite Cathedrals</title>
 <meta name="description" content="Walk around an invented English medieval cathedral: stone, stained glass, tombs and carving, all made by code in your browser. A different one every time.">
 <meta name="theme-color" content="#0b0a09">
@@ -47,15 +47,30 @@
   #wait, #error { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; padding: 2em; font-size: 16px; pointer-events: none; }
   #wait h1 { margin: 0 0 10px; font: 400 clamp(34px, 7vw, 68px)/1.1 "Hoefler Text", Baskerville, Georgia, serif; color: #f3e6cb; }
   #help a { color: inherit; } a:focus-visible { outline: 2px solid #e8c98a; outline-offset: 2px; }
+  /* Touch screens without a keyboard: thumb sticks below, and the panel behind a button above. */
+  #menu, .stick, .thumbs { display: none; }
+  body.touch { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body.touch .keys { display: none; } body.touch .thumbs { display: inline; }
+  body.touch button { min-height: 40px; touch-action: manipulation; } body.touch #panel #name { min-height: 0; }
+  body.touch.ready #menu { display: block; position: fixed; z-index: 3; left: calc(14px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top)); background: #131210a6; padding: 4px 15px; }
+  body.touch.ready .stick { display: grid; place-items: center; position: fixed; bottom: calc(30px + env(safe-area-inset-bottom)); width: 124px; height: 124px; box-sizing: border-box; border: 1.5px solid #ffffff59; border-radius: 50%; background: #13121059; touch-action: none; }
+  #stroll { left: calc(24px + env(safe-area-inset-left)); } #gaze { right: calc(24px + env(safe-area-inset-right)); }
+  .knob { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #e9dfcc8c; color: #17130d; font-size: 12px; font-weight: 600; pointer-events: none; }
+  .stick:not(.held) .knob { transition: transform .12s; } .stick.held .knob { background: #e8c98ad9; }
+  body.touch #panel, body.touch #story { z-index: 2; top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: calc(14px + env(safe-area-inset-left)); right: auto; box-sizing: border-box; max-width: min(520px, calc(100vw - 28px)); max-height: calc(100dvh - 78px - env(safe-area-inset-top)); overflow-y: auto; background: #131210eb; }
+  body.touch #story { width: min(520px, calc(100vw - 28px)); background: #131210; }
   body.ready #wait, #error:empty { display: none; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="wait"><h1>Infinite Cathedrals</h1>Raising the walls…</div>
+<button id="menu" aria-expanded="false" aria-controls="panel">Menu</button>
+<div class="stick" id="stroll" aria-hidden="true"><span class="knob">Walk</span></div>
+<div class="stick" id="gaze" aria-hidden="true"><span class="knob">Look</span></div>
 <div id="panel">
   <button id="name" aria-expanded="false" aria-controls="story"></button> <span id="stats"></span>
-  <div id="help">Drag to look, W A S D or arrows to walk, scroll to raise the binoculars. H hides this. <a href="https://github.com/ukslim/infinite-cathedrals">About</a></div>
+  <div id="help"><span class="keys">Drag to look, W A S D or arrows to walk, scroll to raise the binoculars. H hides this.</span><span class="thumbs">Left stick to walk, right stick to look. Pinch to raise the binoculars.</span> <a href="https://github.com/ukslim/infinite-cathedrals">About</a></div>
   <div class="row" id="views"></div>
   <div class="row"><label for="hour">Time of day</label><input type="range" id="hour" min="8" max="16" step="0.02"><button id="pass" aria-pressed="false">Let time pass</button><button id="new">New salt</button></div>
 </div>
