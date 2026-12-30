@@ -22,8 +22,8 @@ export class Wall {
   }
   block(s0: number, s1: number, z0: number, z1: number, d0: number, d1: number, m: Material) { this.prism([[s0, z0], [s1, z0], [s1, z1], [s0, z1]], d0, d1, m); }
   /** Moulding round a rectangle. Profile x is distance outwards along the wall, y is height off it. */
-  frame(profile: Profile, hs: number, hz: number, z: number, m: Material) {
-    for (const [a, c, half, off] of [[1, 0, hz, hs], [-1, 0, hz, hs], [0, 1, hs, hz], [0, -1, hs, hz]] as const) this.b.sweep(profile, 1, m, (i, q) => { const e = (i ? 1 : -1) * (half + q.p[0]), o = off + q.p[0]; return { p: this.p(q.p[1], a * o + c * e, z + c * o + a * e), n: this.n(q.n[1], a * q.n[0], c * q.n[0]), u: 0, layer: m === M.oak ? Math.abs(c) : undefined }; });
+  frame(profile: Profile, hs: number, hz: number, z: number, m: Material, layer = this.layer) {
+    for (const [a, c, half, off] of [[1, 0, hz, hs], [-1, 0, hz, hs], [0, 1, hs, hz], [0, -1, hs, hz]] as const) this.b.sweep(profile, 1, m, (i, q) => { const e = (i ? 1 : -1) * (half + q.p[0]), o = off + q.p[0]; return { p: this.p(q.p[1], a * o + c * e, z + c * o + a * e), n: this.n(q.n[1], a * q.n[0], c * q.n[0]), u: 0, layer: m === M.oak ? Math.abs(c) : layer }; });
   }
   ring(profile: Profile, rs: number, rz: number, z: number, m: Material) {
     this.b.sweep(profile, 72, m, (i, q) => { const a = (i / 72) * 2 * Math.PI, l = Math.hypot(Math.cos(a) / rs, Math.sin(a) / rz), ns = Math.cos(a) / rs / l, nz = Math.sin(a) / rz / l; return { p: this.p(q.p[1], rs * Math.cos(a) + ns * q.p[0], z + rz * Math.sin(a) + nz * q.p[0]), n: this.n(q.n[1], ns * q.n[0], nz * q.n[0]), u: 0 }; });

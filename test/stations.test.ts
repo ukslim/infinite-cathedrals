@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { furnish } from '../src/nave/furnish';
 import { historyOf } from '../src/nave/history';
-import { whereIs } from '../src/nave/hang';
+import { orderOf, whereIs } from '../src/nave/hang';
 import { planOf } from '../src/nave/plan';
 import { M } from '../src/geometry/mesh';
 import { stream } from '../src/rng';
+import { ageOf } from '../src/stations/age';
 import { ARTISTS, caption, commission } from '../src/stations/commission';
 import { boxOf } from '../src/stations/shape';
 import { COUNT, sceneOf, TITLES } from '../src/stations/story';
@@ -48,6 +49,10 @@ describe('stations of the cross', () => {
       const walls = f.mesh.verts.filter((q) => Math.abs(q.p[0]) > p.aisle.outer - 0.2 && q.p[2] > 0.7 && q.p[2] < 2.1); for (const q of f.stations.verts.filter((_, i) => i % 7 === 0)) expect(walls.some((t) => Math.sign(t.p[0]) === Math.sign(q.p[0]) && Math.abs(t.p[1] - q.p[1]) < 0.012), `${s}: a tablet touches a station`).toBe(false);
     }
     expect(artists.size).toBeGreaterThan(3);
+  });
+  it('ages the old kinds, more the older they are, and leaves the recent ones as they were made', () => {
+    for (const { id, years: [a, b] } of ARTISTS) { if (['paint', 'cast', 'cloth', 'steel', 'abstract'].includes(id)) expect(ageOf(id, a), id).toBe(0); else { expect(ageOf(id, b), id).toBeGreaterThan(0.4); expect(ageOf(id, a), id).toBeGreaterThan(ageOf(id, b)); expect(ageOf(id, a), id).toBeLessThanOrEqual(1.2); } }
+    for (const s of salts.slice(0, 6)) { const p = planOf(s); expect(orderOf(p).year, s).toBe(p.history.stations.year); }
   });
   it('is dated when such things were made, and tells of it', () => { for (const s of salts) { const h = historyOf(s), [a, b] = ARTISTS.find((q) => q.id === h.stations.artist)!.years; expect(h.stations.year).toBeGreaterThanOrEqual(a); expect(h.stations.year).toBeLessThanOrEqual(b); expect(h.events.some((e) => e.see === 'stations' && e.year === h.stations.year)).toBe(true); } });
 });

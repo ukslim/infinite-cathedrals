@@ -13,6 +13,11 @@ export const shade = (a: RGB, k: number): RGB => (k < 1 ? [a[0] * k, a[1] * k, a
 export const grey = (a: RGB) => a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11;
 export const css = (a: RGB, alpha = 1) => `rgba(${a.map((v) => Math.round(clamp(v) * 255)).join(',')},${alpha})`;
 
+/** Gold is told from paint by its colour alone, here and in nave.wgsl, so nothing else may come close to it. Keep the two alike. */
+export const golden = ([r, g, b]: RGB) => smooth(0.5, 0.38, b / Math.max(r, 0.01)) * smooth(0.62, 0.68, g / Math.max(r, 0.01)) * smooth(0.5, 0.64, r);
+/** For paint that must not pass for gold. */
+export const matt = (c: RGB): RGB => (golden(c) > 0.05 ? [c[0] * 0.96, c[1] * 0.93, Math.max(c[2], c[0] * 0.52)] : c);
+
 /** Smooth noise, about -1 to 1, the same for the same seed. */
 export function noiseOf(seed: number) {
   const at = (x: number, y: number) => { let h = Math.imul(x | 0, 0x1f1f1f1f) ^ Math.imul(y | 0, 0x27d4eb2d) ^ seed; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h ^= h >>> 13; return ((h >>> 0) / 4294967296) * 2 - 1; };

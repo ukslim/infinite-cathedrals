@@ -9,7 +9,7 @@ export type Numerals = 'roman' | 'arabic' | 'none'; export type Words = 'full' |
 export interface Frame { kind: 'oak' | 'gothic' | 'gilt' | 'black' | 'stone' | 'steel' | 'none'; /** Width of the moulding and how far it stands off the wall, against the width of the picture. */ wide: number; deep: number }
 export interface Plate { /** Part of the same slab, on a board of its own underneath, or on the top rail. */ at: 'joined' | 'under' | 'top'; ground: 'brass' | 'board' | 'stone' | 'oak' | 'paper' | 'enamel' | 'steel' | 'cloth' | 'cast' | 'white' | 'tiles'; ink: string; /** Letters stand up from the ground or are cut into it. */ cut: 'in' | 'up' | 'flat'; /** Its width and height, against the width of the picture. */ wide: number; tall: number; face: string; caps: boolean }
 export interface Commission {
-  salt: string; artist: Artist; /** In a few words, for the page. */ medium: string; /** The earliest and latest years such a thing would have been made. */ years: [number, number];
+  salt: string; artist: Artist; /** In a few words, for the page. */ medium: string; /** The earliest and latest years such a thing would have been made. */ years: [number, number]; /** When this one was, which settles how worn it is. */ year: number;
   numerals: Numerals; words: Words; hand: Hand; /** Which way the whole story walks. */ dir: 1 | -1; /** Width over height of the picture. */ aspect: number; /** 0 shows the whole scene, 1 only what matters most. */ close: number; frame: Frame; plate: Plate; palette: Palette; /** Choices only this artist has. */ way: Record<string, number>; /** The small cross each must have, by custom. */ cross: 'oak' | 'gilt' | 'steel'
 }
 export type Palette = Record<Exclude<Who, 'none'> | 'mantleMary' | 'mantleJohn' | 'mantleSoldier' | 'mantle' | 'veil' | 'skin' | 'hair' | 'wood' | 'gold' | 'metal' | 'leather' | 'cloth' | 'stone' | 'dark' | 'ground' | 'sky' | 'accent', RGB>;
@@ -34,12 +34,13 @@ const ROMANS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI
 /** What is written on station `n`, from 0: the number, the words, or both. */
 export function caption(c: Commission, n: number): { mark: string; words: string } { return { mark: c.numerals === 'roman' ? ROMANS[n] : c.numerals === 'arabic' ? String(n + 1) : '', words: c.words === 'full' ? TITLES[n] : c.words === 'short' ? SHORT[n] : '' }; }
 
-export function commission(salt: string, artist: Artist): Commission {
+/** `year` is the one the history gives. Without it, for artists who have nothing in that cathedral, one is made up. */
+export function commission(salt: string, artist: Artist, year?: number): Commission {
   const g = stream(salt, 'stations', artist), it = ARTISTS.find((a) => a.id === artist)!, own = MAKERS[artist](g);
   // Numbers in a style of the time; and where there are no words there must be a number, and the reverse.
   const old = it.years[0] < 1930, numerals: Numerals = own.numerals ?? (g.chance(old ? 0.85 : 0.5) ? 'roman' : 'arabic'), words: Words = own.words ?? g.pick(['full', 'full', 'none'] as const), silent = words !== 'none' && g.chance(0.22);
   const plate = { ...own.plate }; if (words === 'none' && plate.at !== 'joined') { plate.wide = 0.2; plate.tall = 0.12; } else if (words === 'short') plate.wide = Math.min(plate.wide, 0.62);
-  return { salt, artist, medium: own.medium ?? it.medium, years: it.years, numerals: silent ? 'none' : numerals, words, dir: g.chance(0.72) ? -1 : 1, palette: own.palette, hand: own.hand, aspect: own.aspect, close: own.close, frame: own.frame, plate, way: own.way ?? {}, cross: own.cross ?? 'oak' };
+  return { salt, artist, medium: own.medium ?? it.medium, years: it.years, year: year ?? stream(salt, 'stations', artist, 'year').int(...it.years), numerals: silent ? 'none' : numerals, words, dir: g.chance(0.72) ? -1 : 1, palette: own.palette, hand: own.hand, aspect: own.aspect, close: own.close, frame: own.frame, plate, way: own.way ?? {}, cross: own.cross ?? 'oak' };
 }
 type Own = { medium?: string; numerals?: Numerals; words?: Words; hand: Hand; aspect: number; close: number; frame: Frame; plate: Plate; palette: Palette; way?: Record<string, number>; cross?: Commission['cross'] };
 const hand = (g: Rng, head: [number, number], slim: [number, number], hands: [number, number], folds: [number, number]): Hand => ({ head: g.range(...head), slim: g.range(...slim), hands: g.range(...hands), folds: g.range(...folds) });

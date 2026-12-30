@@ -156,7 +156,7 @@ export class Nave {
       g.owner.forEach((o, i) => { const last = this.paneRuns.at(-1), part = this.parts[o]; if (last && last.box === part.box) last.levels[0].count += 6; else this.paneRuns.push({ levels: [{ first: i * 6, count: 6 }], rooms: part.rooms, box: part.box }); });
       this.volumes = { bay: this.flood([this.voxels.bay, ...(this.voxels.quire ? [this.voxels.quire] : [])], true), cross: this.flood([this.voxels.cross], false) }; this.windows();
     });
-    time('writing', () => { this.write(); this.commission(salt); });
+    time('writing', () => { this.write(); this.commission(); });
     const A = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING, pair = <T>(make: (s: Store) => T) => ({ bay: make('bay'), cross: make('cross') });
     this.shadow = d.createTexture({ size: [SHADOW[0], SHADOW[1] * this.stores], format: DEPTH, usage: A }); this.wideMap = d.createTexture({ size: [WIDE, WIDE], format: DEPTH, usage: A });
     // Whatever might stand between the sun and the crossing or the eastern arm.
@@ -189,10 +189,10 @@ export class Nave {
     boards.forEach((b, i) => { drawBoard(panel, b); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, i] }, [PANEL, PANEL]); this.shrink(this.painting, i, 8); });
   }
   /** The stations take a second or two to paint, so they are done to one side and hung as they are ready. */
-  private commission(salt: string) {
+  private commission() {
     const { d } = this, c = orderOf(this.plan), wide = this.lean ? 384 : 768, size: [number, number] = [wide, Math.round(wide / c.aspect) + Math.round(wide * c.plate.tall)], levels = Math.floor(Math.log2(Math.min(...size))) - 1;
     this.stations = d.createTexture({ size: [...size, 14], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
-    this.callOff = studio(salt, c.artist, wide, ({ n, w, h, data }) => { d.queue.writeTexture({ texture: this.stations, origin: [0, 0, n] }, data, { bytesPerRow: w * 4 }, [w, h]); this.shrink(this.stations, n, levels); this.wet--; this.lastLook = ''; }, (e) => { this.wet = 0; console.error((e as Error).message); });
+    this.callOff = studio(c, wide, ({ n, w, h, data }) => { d.queue.writeTexture({ texture: this.stations, origin: [0, 0, n] }, data, { bytesPerRow: w * 4 }, [w, h]); this.shrink(this.stations, n, levels); this.wet--; this.lastLook = ''; }, (e) => { this.wet = 0; console.error((e as Error).message); });
   }
   private load(b: Builder, sorted?: Blocks['index']): Loaded {
     const { vertices, index = sorted! } = { ...b.pack(), ...(sorted && { index: sorted }) };

@@ -82,6 +82,8 @@ Eleven artists (`src/stations/artists.ts`), all working from the same fourteen s
 | Cut steel | 1994 to 2024 | Workshops of our own time |
 | Flat, half-abstract painting | 1984 to 2024 | Hard-edged shapes, a disc for each head |
 
+The older ones have aged, as their models have: `dulwich-oak` is nearly black in its hollows and pale where hands reach, `arundel-relief` is chipped to white along its foot, and `westminster-gill-7` keeps its dirt under every ledge.
+
 The years are our own guesses at when each kind was in fashion†. The last column names kinds of work, not works to copy. Mitchell's stations are in copyright†.
 
 A twelfth, incised slate, was tried and dropped: thin lines on dark stone could not be read in the light of an aisle.

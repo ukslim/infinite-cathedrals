@@ -5,7 +5,8 @@
 import { stream, type Rng } from '../rng';
 import { caption, tint, type Commission } from './commission';
 import type { Piece } from './figure';
-import { along, blend, blur, borders, canvas, clamp, contour, css, distance, grey, hollow, lay, mix, noiseOf, placed, rgb, shade, smooth, trail, type RGB, type Sheet, type View } from './raster';
+import { ageOf, weather } from './age';
+import { along, blend, blur, borders, canvas, clamp, contour, css, distance, golden, grey, hollow, lay, matt, mix, noiseOf, placed, rgb, shade, smooth, trail, type RGB, type Sheet, type View } from './raster';
 import { round, type P2 } from './shape';
 import { sceneOf, type Scene } from './story';
 
@@ -14,12 +15,8 @@ export interface Art { w: number; h: number; /** Where the picture ends and the 
 interface Job { c: Commission; n: number; g: Rng; scene: Scene; v: View; w: number; h: number; u: number; noise: ReturnType<typeof noiseOf>; put: (i: number, colour: RGB, high: number) => void; far: Piece[]; near: Piece[] }
 
 const GOLD: RGB = rgb('#dca63c');
-/** Gold is told from paint by its colour alone, here and in the shader, so nothing else may come close to it. Keep the two alike. */
-export const golden = ([r, g, b]: RGB) => smooth(0.5, 0.38, b / Math.max(r, 0.01)) * smooth(0.62, 0.68, g / Math.max(r, 0.01)) * smooth(0.5, 0.64, r);
 export const gilded = (c: Commission) => c.artist !== 'print' && c.artist !== 'paint' && c.artist !== 'cloth';
-/** For paint that must not pass for gold. */
-const matt = (c: RGB): RGB => (golden(c) > 0.05 ? [c[0] * 0.96, c[1] * 0.93, Math.max(c[2], c[0] * 0.52)] : c);
-/** The same for wood, which must stay warm. */
+/** Like `matt`, for wood, which must stay warm. */
 const wooden = (c: RGB): RGB => [c[0], Math.min(c[1], c[0] * 0.65), Math.max(c[2], c[0] * 0.46)];
 /** How high the relief stands, as a share of the picture's width, when the height is 1. */
 export const RELIEF: Record<Commission['artist'], number> = { plaster: 0.034, mosaic: 0.008, stone: 0.02, enamel: 0.01, print: 0.0015, oak: 0.05, paint: 0.005, cast: 0.06, cloth: 0.009, steel: 0.02, abstract: 0.005 };
@@ -28,7 +25,8 @@ const isFlesh = (q: Piece) => q.part === 'skin', person = (s: Sheet, i: number) 
 /** Pieces of the same person and colour count as one. */
 const alike = (s: Sheet) => { const key = s.pieces.map((q) => `${q.id}/${q.part}/${q.who}`); return (a: number, b: number) => a === b || (a >= 0 && b >= 0 && key[a] === key[b] && s.pieces[a].part !== 'skin'); };
 
-const PAINT: Record<Commission['artist'], (j: Job) => void> = {
+/** Whoever works in something that ages hands back the sheet, to show where the faces are. */
+const PAINT: Record<Commission['artist'], (j: Job) => Sheet | void> = {
   plaster(j) {
     const { c, w, h, u, noise } = j, plain = c.way.ground, s = lay([...j.far.filter((q) => q.part === 'ground'), ...j.near], w, h, { round: 0.019 * u, swell: 0.34, fold: 0.0085 * u, line: 0.003 * u, flat: 1.5 }), dark = hollow(s.high, w, h, 0.014 * u), p = 0.105 * u;
     const field = [GOLD, GOLD, c.palette.accent][plain];
@@ -51,10 +49,11 @@ const PAINT: Record<Commission['artist'], (j: Job) => void> = {
       }
       const soot = clamp(dark[i] * 1.2 + s.fold[i] * 0.35); j.put(i, blend(col, [0.13, 0.09, 0.06], soot * 0.62), 0.16 + 0.8 * up - 0.14 * s.fold[i] - 0.02 * s.line[i]);
     }
+    return s;
   },
 
   mosaic(j) {
-    const { c, w, h, u, noise, g } = j, s = lay([...(c.way.ground === 2 ? j.far : j.far.filter((q) => q.part === 'ground')), ...j.near], w, h, { round: 0.03 * u, swell: 0.5, fold: 0.012 * u, line: 0.0045 * u }), same = alike(s), edge = borders(s, same), size = Math.max(5, c.way.size * u);
+    const { c, w, h, u, noise, g } = j, s = lay([...(c.way.ground === 2 ? j.far : j.far.filter((q) => q.part === 'ground')), ...j.near], w, h, { round: 0.03 * u, swell: 0.5, fold: 0.012 * u, line: 0.0045 * u }), same = alike(s), edge = borders(s, same), size = Math.max(5, c.way.size * u), old = ageOf(c.artist, c.year);
     const out = new Float32Array(w * h * 4), grout: RGB = [0.3, 0.27, 0.23], taken = new Uint8Array(w * h);
     const colour = (i: number, x: number, y: number): RGB => {
       const q = person(s, i);
@@ -68,10 +67,12 @@ const PAINT: Record<Commission['artist'], (j: Job) => void> = {
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const b = blend(grout, colour(i, x, y), 0.3); out.set([b[0] * 0.75, b[1] * 0.75, b[2] * 0.75, 0.25], i * 4); }
     const tile = (x: number, y: number, a: number, wide: number, tall: number) => {
       const X = Math.round(x), Y = Math.round(y); if (X < 0 || Y < 0 || X >= w || Y >= h) return; if (taken[Y * w + X]) return;
-      const col = shade(colour(Y * w + X, X, Y), 1 + g.wobble(0.13)), co = Math.cos(a), si = Math.sin(a), r = Math.ceil(Math.hypot(wide, tall) / 2), tx = g.wobble(0.35), ty = g.wobble(0.35), home = s.id[Y * w + X], hue = golden(col) > 0.5 ? 0.5 : 1;
+      const fell = wide > size * 0.55 && noise.many((X / w) * 7 + 50, (Y / w) * 7) * 0.8 + noise.many((X / w) * 23, (Y / w) * 23) * 0.3 + 0.2 * smooth(0.08, 0, Math.min(X, Y, w - X, h - Y) / w) > 0.53 - 0.13 * old || g.chance(0.006 * old), dull = g.chance(0.13 * old);
+      let col = shade(colour(Y * w + X, X, Y), 1 + g.wobble(0.13)); if (dull && golden(col) > 0.5) col = shade([0.4, 0.29, 0.15], 0.8 + g.next() * 0.4); if (fell) col = shade([0.5, 0.45, 0.37], 0.72 + g.next() * 0.3);
+      const co = Math.cos(a), si = Math.sin(a), r = Math.ceil(Math.hypot(wide, tall) / 2), tx = g.wobble(0.35), ty = g.wobble(0.35), home = s.id[Y * w + X], hue = golden(col) > 0.5 ? 0.5 : 1;
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         const px = X + dx, py = Y + dy; if (px < 0 || py < 0 || px >= w || py >= h) continue; const lx = (dx * co + dy * si) / wide, ly = (-dx * si + dy * co) / tall, e = Math.max(Math.abs(lx), Math.abs(ly)); if (e > 0.5) continue; const i = py * w + px; if (taken[i] || !(same(home, s.id[i]))) continue;
-        taken[i] = 1; const k = e > 0.42 ? 0.86 : 1; out[i * 4] = col[0] * k; out[i * 4 + 1] = col[1] * k * (1 + (1 - hue) * 0.02); out[i * 4 + 2] = col[2] * k; out[i * 4 + 3] = 0.72 + (lx * tx + ly * ty) * 0.8;
+        taken[i] = 1; const k = e > 0.42 ? 0.86 : 1; out[i * 4] = col[0] * k; out[i * 4 + 1] = col[1] * k * (1 + (1 - hue) * 0.02); out[i * 4 + 2] = col[2] * k; out[i * 4 + 3] = fell ? 0.12 + 0.05 * noise.at(px, py) : 0.72 + (lx * tx + ly * ty) * 0.8;
       }
     };
     // Rows that follow every outline inwards, then level rows across what is left of the ground.
@@ -85,6 +86,7 @@ const PAINT: Record<Commission['artist'], (j: Job) => void> = {
     for (let k = 0; k < (w * h) / (size * size) * 1.6; k++) { const x = g.range(0, w), y = g.range(0, h); tile(x, y, g.range(0, 3), size * g.range(0.4, 0.7), size * g.range(0.35, 0.6)); }
     // Faces and hands are drawn on top in the finest pieces, or nobody would have eyes.
     for (let i = 0; i < w * h; i++) { const q = person(s, i); if (q && s.line[i] > 0.5 && (isFlesh(q) || q.text)) { const k = [0.24, 0.14, 0.1]; out[i * 4] = k[0]; out[i * 4 + 1] = k[1]; out[i * 4 + 2] = k[2]; } j.put(i, [out[i * 4], out[i * 4 + 1], out[i * 4 + 2]], out[i * 4 + 3]); }
+    return s;
   },
 
   stone(j) {
@@ -98,6 +100,7 @@ const PAINT: Record<Commission['artist'], (j: Job) => void> = {
       if (q?.part === 'halo' && c.way.gild && !inB) col = s.line[i] > 0.5 || Math.abs(s.deep[i] / u - 0.012) < 0.002 ? shade(GOLD, 0.7) : blend(GOLD, col, smooth(0.25, 0.5, noise.many(x / 14, y / 14)));
       const dirt = clamp(dark[i] * 1.3 + s.fold[i] * 0.42 + s.line[i] * 0.7); j.put(i, blend(q || inB ? col : blend(col, [0.42, 0.36, 0.28], 0.42), [0.3, 0.23, 0.16], dirt * 0.72 * (inB ? 0.4 : 1)), up);
     }
+    return s;
   },
 
   oak(j) {
@@ -111,6 +114,7 @@ const PAINT: Record<Commission['artist'], (j: Job) => void> = {
       if ((q?.part === 'halo' && c.way.gild > 0) || (q?.part === 'thorns' && c.way.gild > 1)) col = blend(GOLD, col, smooth(0.3, 0.55, noise.many(x / 12, y / 12) + dark[i] * 0.4));
       const deep = clamp(dark[i] * 1.5 + s.fold[i] * 0.4 + s.line[i] * 0.75); const wood = golden(col) > 0.5; j.put(i, blend(wood ? col : wooden(shade(col, 0.86 + 0.24 * soft[i])), [0.1, 0.055, 0.03], clamp(deep * 0.72 + (ground ? 0.3 : 0))), 0.12 + 0.86 * soft[i] - 0.1 * s.fold[i] - 0.05 * s.line[i] + scoop);
     }
+    return s;
   },
 
   cast(j) {
@@ -146,6 +150,7 @@ const PAINT: Record<Commission['artist'], (j: Job) => void> = {
       col = shade(col, 0.72 + 0.34 * pool + blot * 0.22 + spark * 0.05); if (q && isFlesh(q)) col = blend(col, [0.93, 0.86, 0.76], 0.45); col = blend(matt(col), [0.17, 0.08, 0.06], s.line[i] * 0.95); if (noise.at(x >> 1, y >> 1) > 0.991) col = shade(col, 0.5);
       j.put(i, col, 0.5 + pool * 0.06 + blot * 0.02);
     }
+    return s;
   },
 
   print(j) {
@@ -168,6 +173,7 @@ const PAINT: Record<Commission['artist'], (j: Job) => void> = {
       const worn = noise.many(x / 3, y / 3) * 0.6 + noise.many(x / 40, y / 40), inked = black && worn < 0.52 && noise.at(x, y) < 0.93, fibre = 1 + noise.one(x / 2, y / 2) * 0.02 + noise.many(x / 90, y / 90) * 0.05, under = red(clamp(i + dx + dy * w, 0, w * h - 1) | 0) && noise.at(x, y) < 0.8;
       let col = shade(paper, fibre * 0.97); if (under) col = blend(col, spot, 0.9); if (inked) col = blend(ink, col, 0.04 + 0.05 * Math.max(0, wob)); j.put(i, col, inked ? 0.35 : 0.5);
     }
+    return s;
   },
 
   paint(j) {
@@ -301,7 +307,7 @@ export function paint(c: Commission, n: number, w: number): Art {
   const f = scene.focus, t = c.close, box = [mix(-0.03, f[0], t), t < 0.82 ? -0.06 : mix(-0.055, f[1], t), mix(1.03, f[2], t), mix(1.0, f[3], t)], m = 0.02, k = Math.min(w / (box[2] - box[0] + m), picture / (box[3] - box[1] + m)), dir = n === 11 ? 1 : c.dir, low = (box[1] + box[3]) / 2 - picture / k / 2, foot = Math.max(-0.075, Math.min(low, box[3] + m - picture / k)); // what room is left over goes below, down to the ground, and then above
   const v: View = { w, h: picture, k, ox: w / 2 - (dir * k * (box[0] + box[2])) / 2, oy: picture + foot * k, dir };
   const noise = noiseOf(g.int(1, 1 << 30)), put = (i: number, [r, gr, b]: RGB, high: number) => { data[i * 4] = r * 255; data[i * 4 + 1] = gr * 255; data[i * 4 + 2] = b * 255; data[i * 4 + 3] = 255 * clamp(high) + noise.at(i % w, (i / w) | 0) * 0.5; }, job: Job = { c, n, g, scene, v, w, h: picture, u: k, noise, put, far: placed(v, scene.far), near: placed(v, scene.pieces) };
-  PAINT[c.artist](job); strip(job, picture, tall, put);
+  const s = PAINT[c.artist](job); strip(job, picture, tall, put); if (s) weather(c, s, data, w, h, picture, k, c.plate.at === 'joined' ? -1 : Math.max(0, (w * (1 - c.plate.wide)) / 2), stream(c.salt, 'stations', c.artist, n, 'age'));
   return { w, h, picture, data, reads: scene.reads };
 }
 

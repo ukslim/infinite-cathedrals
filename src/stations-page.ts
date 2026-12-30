@@ -3,6 +3,8 @@
  * ?untitled hides the titles. Without ?artist it is the set that hangs in that cathedral.
  */
 import { historyOf } from './nave/history';
+import { stream } from './rng';
+import { ageOf } from './stations/age';
 import { lit } from './stations/artists';
 import { ARTISTS, commission, type Artist, type Commission } from './stations/commission';
 import { studio } from './stations/studio';
@@ -29,16 +31,18 @@ function mount(c: Commission, d: Done, on: HTMLCanvasElement) {
   else { x.drawImage(picture, 0, 0, 1, 1, 0, y0, full, y1 - y0); x.fillStyle = '#00000059'; x.fillRect(0, y0, full, y1 - y0); }
   x.drawImage(picture, 0, 0, W, high, wide, top, W, high);
   if (!slab) { const s = x.createLinearGradient(0, top, 0, top + W * 0.03); s.addColorStop(0, '#00000073'); s.addColorStop(1, '#00000000'); x.fillStyle = s; x.fillRect(wide, top, W, W * 0.03); const l = x.createLinearGradient(wide, 0, wide + W * 0.025, 0); l.addColorStop(0, '#00000059'); l.addColorStop(1, '#00000000'); x.fillStyle = l; x.fillRect(wide, top, W * 0.025, high); }
+  // Knocks and rubbed places on the frame, for the older sets.
+  const old = ageOf(c.artist, c.year); if (old) { const g = stream(c.salt, 'stations', d.n, 'frame'), under = f.kind === 'gilt' ? ['#7d3a24', '#6b2f1e', '#cbbd9d'] : f.kind === 'stone' ? ['#8b7f68', '#756a56'] : ['#a98a62', '#2a1a0f', '#20140b']; if (!slab) for (let i = 0; i < 150 * old; i++) { const s = g.int(0, 3), t = g.next(), o = g.next() ** 2 * wide, a = s < 2 ? (s ? full - o : o) : t * full, b = s < 2 ? y0 + t * (y1 - y0) : s === 2 ? y0 + o : y1 - o, r = W * g.range(0.001, 0.0055); x.globalAlpha = g.range(0.25, 0.85); x.fillStyle = g.pick(under); x.beginPath(); x.ellipse(a, b, s < 2 ? r : r * g.range(1, 4), s < 2 ? r * g.range(1, 4) : r, g.wobble(0.3), 0, 7); x.fill(); } x.globalAlpha = 1; }
   const pw = W * p.wide, crest = y0 - gable - up; if (!joined) x.drawImage(picture, (W - pw) / 2, d.picture, pw, plate, (full - pw) / 2, p.at === 'under' ? y1 + gap : crest + W * 0.01, pw, plate);
   const t = W * 0.017, m = full / 2, wooden = { oak: '#5a3a20', gilt: '#d3a548', steel: '#262628' }[c.cross]; x.fillStyle = wooden; x.fillRect(m - t, crest - W * 0.155, 2 * t, W * 0.155 + 2); x.fillRect(m - W * 0.053, crest - W * 0.115, W * 0.106, 2 * t);
 }
 function show() {
-  stop(); const own = historyOf(salt).stations, artist = (ARTISTS.some((a) => a.id === q.get('artist')) ? q.get('artist') : own.artist) as Artist, c = commission(salt, artist), at = ARTISTS.find((a) => a.id === artist)!; document.body.classList.remove('ready', 'settled'); reads = [];
+  stop(); const own = historyOf(salt).stations, artist = (ARTISTS.some((a) => a.id === q.get('artist')) ? q.get('artist') : own.artist) as Artist, c = commission(salt, artist, artist === own.artist ? own.year : undefined); document.body.classList.remove('ready', 'settled'); reads = [];
   $<HTMLSelectElement>('artist').replaceChildren(...ARTISTS.map((a) => new Option(`${a.medium}${a.id === own.artist ? ' (in this cathedral)' : ''}`, a.id, false, a.id === artist))); $<HTMLAnchorElement>('visit').href = `./?view=${encodeURIComponent('station 1')}#${encodeURIComponent(salt)}`; $('visit').hidden = artist !== own.artist;
-  const line = `${c.medium}${artist === own.artist ? `, ${own.year}` : `, as made between ${at.years[0]} and ${at.years[1]}`}.`; $('stats').textContent = `Set “${salt}”. ${line}`; $('by').textContent = line; $('by').style.opacity = '.75';
+  const line = `${c.medium}${artist === own.artist ? `, ${c.year}` : `, as if made in ${c.year}`}.`; $('stats').textContent = `Set “${salt}”. ${line}`; $('by').textContent = line; $('by').style.opacity = '.75';
   history.replaceState(null, '', `${q.size ? `?${q}` : location.pathname}#${encodeURIComponent(salt)}`); for (const v of cards) v.style.opacity = '.25';
   let left = 14; const t = performance.now();
-  stop = studio(salt, artist, WIDE, (d) => { mount(c, d, cards[d.n]); cards[d.n].style.opacity = ''; reads[d.n] = d.reads; if (near === d.n + 1) look(d.n); if (!--left) { (window as unknown as { made: unknown }).made = { ms: Math.round(performance.now() - t) }; document.body.classList.add('ready', 'settled'); } }, fail);
+  stop = studio(c, WIDE, (d) => { mount(c, d, cards[d.n]); cards[d.n].style.opacity = ''; reads[d.n] = d.reads; if (near === d.n + 1) look(d.n); if (!--left) { (window as unknown as { made: unknown }).made = { ms: Math.round(performance.now() - t) }; document.body.classList.add('ready', 'settled'); } }, fail);
 }
 function look(n: number) {
   near = n + 1; const from = cards[n], to = $<HTMLCanvasElement>('large'), dialog = $<HTMLDialogElement>('near'); to.width = from.width; to.height = from.height; if (from.width) to.getContext('2d')!.drawImage(from, 0, 0);

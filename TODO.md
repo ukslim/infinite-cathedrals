@@ -4,7 +4,7 @@ Numbers are permanent names: never reuse or renumber them. New items take the ne
 
 ## Order of work
 
-26 came first: "Postpone the last answers. Top priority now is Stations of the Cross. A cathedral needs these." It is built and waits for John's opinion.
+26, the Stations of the Cross, came first, and John loves or likes them. The older sets were to be aged; that is done and waits for John's opinion.
 
 After it, John's earlier choice stands: 10, 15, 13, 19, which are the side spaces, more modern works, bosses and misericords, then the font.
 
@@ -12,7 +12,7 @@ After it, John's earlier choice stands: 10, 15, 13, 19, which are the side space
 
 Answer these at `/review` while `npm run dev` is running. Answers are kept in `review/answers.json`.
 
-- **Stations of the Cross** (26): the eleven artists, how they hang in the aisles, whether each scene can be recognised, and the page that shows a set.
+- **Stations of the Cross, aged** (26): the older artists, and the oak and woodcuts.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -34,6 +34,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 - **Rose windows** and **varied crosses**: loves them all. **Flames**: "Just right".
 - **Broken saints**: could be better. "The paint remnants aren't anything I've seen in a real cathedral. Generally the statue would be bare, the backing either restored or bare." Done, and John likes them now.
+- **Stations of the Cross**: likes how they hang; loves the page, the artists since the war, and that each scene can be told. Of the older ones: "Great pictures, could do with some ageing." Of oak and woodcuts, could be better: "Looks good but age it." Both done.
 - **Choir stalls** and **organs**, both kinds of each, and the **high altar**: loves them all.
 
 ## To choose from
@@ -89,4 +90,5 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | Published as `infinite-cathedrals`: Unlicense, README, icons, sharing image, GitHub Pages, GoatCounter | `55a0247` |
 | Thumb sticks and a menu for touch screens | `5c7b472` |
 | The page keeps to a phone's graphics limits | `8e3ea55` |
-| 26: Stations of the Cross by eleven artists, a set in every building, and a page of their own | with this list |
+| 26: Stations of the Cross by eleven artists, a set in every building, and a page of their own | `bf96287` |
+| Ageing of the older stations and their frames | with this list |

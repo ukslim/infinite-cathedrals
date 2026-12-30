@@ -210,3 +210,11 @@ The user put everything else aside for this: "A cathedral needs these." Fourteen
 2. **Slate.** Fine on the page, unreadable on the wall: the light in an aisle is too even for thin lines on dark stone. That artist was let go, and the carvers now put pale figures on a darker ground. `35-stations-4-first-hung`, `35-stations-5-slate-unreadable`
 3. **Golden oak.** Gold leaf is recognised by its colour, and so was new oak. `35-stations-6-oak-taken-for-gold`
 4. **Gold bathroom tiles.** The gold behind the steel figures broke into small squares, because a pattern meant to be faint is not faint on something that shines. No picture kept.
+
+### Ageing the stations
+The user loved the newest stations. Of the older ones: "Great pictures, could do with some ageing." The oak looked like milk chocolate, straight from the shop. Now each material fails in its own way, by its date in the building's history: plaster cracks and flakes to white, oak splits and darkens, enamel chips to the copper, paper browns and spots, mosaic loses pieces. Faces are spared, so that every scene can still be told.
+- `36-ageing-1-new-oak`, `36-ageing-5-old-oak`, `36-ageing-2-new-plaster`, `36-ageing-6-old-plaster`
+
+1. **Camouflage.** The gold frame wore away in patches as big as a hand, and the bare wood still shone like metal, so it went blue. Real gilding goes in specks, and what is under it is dull. `36-ageing-3-camouflage-frame`
+2. **Weather in the mosaic.** White salts from the damp wall looked like clouds in the sky. Now they creep out of the joints. `36-ageing-4-salt-like-clouds`
+3. **Number 4 disappeared.** The gilding of the oak's numerals wore off with the rest. No picture kept.

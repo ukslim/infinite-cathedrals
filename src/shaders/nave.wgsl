@@ -193,10 +193,22 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       return Surface(c, mix(0.42, 0.7, in.wear), n);
     }
     case 9u: { let cut = lettering(in, foot); return Surface(mix(vec3f(0.022, 0.022, 0.024), vec3f(0.62, 0.42, 0.13) * (0.7 + 0.5 * noise(p * 120.0)), cut), mix(0.26, 0.4, cut), n); }
-    case 10u: { return Surface(vec3f(0.028, 0.027, 0.027) * (0.7 + 0.7 * noise(p * 90.0)), 0.48, n); }
+    case 10u: {
+      if (in.layer == 5) { // wood stained black, brown again along its knocks
+        let q = mat3x3f(0.8, 0.36, 0.48, -0.6, 0.48, 0.64, 0.0, -0.8, 0.6) * p; let worn = noise(q * 6.0 + 6.0) * 0.2 + noise(q * 43.0) * 0.36 + noise(q * 160.0) * 0.3 + noise(q * 430.0) * 0.14; let at = 0.74 - 0.09 * in.wear;
+        return Surface(mix(vec3f(0.03, 0.026, 0.022) * (0.8 + 0.7 * noise(p * vec3f(150.0, 150.0, 30.0))) + 0.03 * in.wear * smoothstep(0.45, 0.75, noise(q * 5.0)), vec3f(0.17, 0.095, 0.05), smoothstep(at, at + 0.05, worn)), 0.42, scarred(p, n, px, in.wear * 0.7));
+      }
+      return Surface(vec3f(0.028, 0.027, 0.027) * (0.7 + 0.7 * noise(p * 90.0)), 0.48, n);
+    }
     case 11u: {
       // Gilding over beaten metal: never quite flat, and dull brown where the dust lies or the gold has rubbed thin.
       let turned = mat3x3f(0.8, 0.36, 0.48, -0.6, 0.48, 0.64, 0.0, -0.8, 0.6) * p; let dull = smoothstep(0.42, 0.85, noise(turned * 7.0 + 2.0) * 0.5 + noise(turned * 29.0) * 0.3 + noise(turned * 90.0) * 0.2); let e = max(0.002, px); let q = mat3x3f(0.8, 0.36, 0.48, -0.6, 0.48, 0.64, 0.0, -0.8, 0.6) * p * 34.0; let g = vec3f(noise(q + vec3f(e * 34.0, 0.0, 0.0)), noise(q + vec3f(0.0, e * 34.0, 0.0)), noise(q + vec3f(0.0, 0.0, e * 34.0))) - noise(q);
+      if (in.layer == 5) {
+        // Gold leaf on a wooden frame: rubbed through to red clay, and in places down to the white ground.
+        let worn = noise(turned * 6.0 + 4.0) * 0.2 + noise(turned * 41.0) * 0.36 + noise(turned * 150.0) * 0.3 + noise(turned * 420.0) * 0.14 + 0.1 * (in.open - 0.9); let at = 0.745 - 0.11 * in.wear; let clay = smoothstep(at, at + 0.03, worn); let ground = smoothstep(at + 0.075, at + 0.09, worn); let dirt = in.wear * clamp(0.35 + 0.9 * (1.0 - in.open) + 0.5 * dull, 0.0, 1.0);
+        let c = mix(mix(vec3f(0.9, 0.6, 0.22), vec3f(0.27, 0.075, 0.035), clay * 0.85), vec3f(0.5, 0.44, 0.34), ground);
+        return Surface(c * mix(vec3f(1.0), vec3f(0.5, 0.42, 0.3), dirt), select(0.36, 0.8, clay > 0.5), scarred(p, normalize(n - (g - n * dot(g, n)) / e * 0.0011 * seen(0.03, px)), px, in.wear * 0.6));
+      }
       if (in.layer > 0) {
         // Organ pipes: smooth, streaked with dust, and from 1 to 3 painted with chevrons, lozenges or leaves climbing in turn.
         let streak = noise(vec3f(p.xy * 60.0, p.z * 2.0)); let gold = mix(vec3f(0.93, 0.6, 0.2), vec3f(0.5, 0.31, 0.11), clamp(0.55 * dull + 0.5 * streak - 0.1, 0.0, 1.0)); var c = gold;
@@ -300,7 +312,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
   var c = s.colour * (ambient(in.p, n0, s.colour, in.open, j) * (0.82 + 0.18 * dot(s.n, n0)) + lamps(in.p, s.n) / PI * mix(in.open, 1.0, 0.4));
   let near = candleLight(in.p, s.n);
   c += s.colour * near / PI * mix(clamp(in.open, 0.0, 1.0), 1.0, 0.3);
-  let metal = in.material == 11u || in.material == 16u || s.rough < 0.0;
+  let metal = (in.material == 11u && s.rough < 0.6) || in.material == 16u || s.rough < 0.0;
   if (metal) { // no colour of its own, only what it reflects
     let r = reflect(-v, s.n); let hall = bounceAt(in.p + n0 * 0.2);
     // The stored light is too smooth to be a reflection, so the piers and windows it lacks are made up. What is shut in reflects its neighbours.
