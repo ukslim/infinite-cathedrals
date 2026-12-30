@@ -121,5 +121,80 @@
     ],
     "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
     "at": "2026-12-29T20:53:30.364Z"
+  },
+  "flames-2": {
+    "answer": "Too much",
+    "seen": "?x=1.65&y=-0.23&yaw=58.0&pitch=-11.0&zoom=4.00&hour=10.40#wells",
+    "at": "2026-12-29T23:34:38.380Z"
+  },
+  "screen-perp": {
+    "answer": "Like it",
+    "seen": "?x=-0.90&y=28.97&yaw=7.3&pitch=10.4&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T23:35:57.781Z"
+  },
+  "screen-decorated": {
+    "answer": "Like it",
+    "seen": "?x=-0.90&y=30.56&yaw=7.3&pitch=10.4&zoom=1.00&hour=10.40#ely",
+    "at": "2026-12-29T23:36:05.749Z"
+  },
+  "screen-figures": {
+    "answer": "Try broken remains",
+    "seen": "?x=-0.90&y=28.97&yaw=7.3&pitch=10.4&zoom=2.00&hour=10.40#wells",
+    "at": "2026-12-29T23:36:34.742Z"
+  },
+  "screen-cross": {
+    "answer": "Like it",
+    "note": "Like it. We should have procedural variation.",
+    "seen": "?x=-1.40&y=22.07&yaw=9.3&pitch=26.9&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T23:36:55.394Z"
+  },
+  "next-3": {
+    "answer": [
+      8
+    ],
+    "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-29T23:37:15.179Z"
+  },
+  "rose-wheel": {
+    "answer": "Love it",
+    "seen": "?x=-3.20&y=32.26&yaw=88.0&pitch=20.6&zoom=1.50&hour=10.40#ely",
+    "at": "2026-12-30T08:01:08.904Z"
+  },
+  "rose-eye": {
+    "answer": "Love it",
+    "seen": "?x=-3.20&y=32.45&yaw=88.0&pitch=20.6&zoom=1.50&hour=10.40#salisbury",
+    "at": "2026-12-30T08:02:11.657Z"
+  },
+  "rose-late": {
+    "answer": "Love it",
+    "seen": "?x=-3.20&y=31.16&yaw=87.4&pitch=25.3&zoom=1.50&hour=10.40#durham",
+    "at": "2026-12-30T08:02:31.811Z"
+  },
+  "saints-broken": {
+    "answer": "Could be better",
+    "note": "The paint remnants aren't anything I've seen in a real cathedral. Generally the statue would be bare, the backing either restored or bare.",
+    "seen": "?x=-0.90&y=31.71&yaw=22.0&pitch=-2.0&zoom=2.40&hour=10.40#york",
+    "at": "2026-12-30T08:04:01.595Z"
+  },
+  "cross-varied": {
+    "answer": "Love it",
+    "seen": "?x=-0.90&y=31.32&yaw=5.0&pitch=36.0&zoom=2.00&hour=10.40#salt%206",
+    "at": "2026-12-30T08:04:45.281Z"
+  },
+  "flames-3": {
+    "answer": "Just right",
+    "seen": "?x=1.65&y=-0.23&yaw=58.0&pitch=-11.0&zoom=4.00&hour=10.40#wells",
+    "at": "2026-12-30T08:05:04.252Z"
+  },
+  "next-4": {
+    "answer": [
+      3,
+      4,
+      5,
+      10,
+      13
+    ],
+    "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-30T08:05:58.855Z"
   }
 }

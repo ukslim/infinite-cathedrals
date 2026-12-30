@@ -16,9 +16,13 @@ export interface History {
   /** How much was broken at the Reformation and in the Civil War, 0 to 1. */ broken: number;
   /** The year of the new window, if there is one, and of the new work on the floor or in the air. */ window?: number; work: { kind: 'water' | 'birds'; year: number };
   /** The stone screen before the quire, always later than what stands either side of it, and the year a cross was put back where the Rood had been, if it was. */ screen: { style: 'decorated' | 'perp'; year: number }; rood?: number;
+  /** Round windows in the transepts. */ roses: Partial<Record<Side, Rose>>;
   /** Whether the Victorians scraped the walls and relaid the floor. */ scraped: boolean; tiled: boolean;
 }
 
+/** A round window in the gable of a transept, and how much of its glass is still as it was made: pieces put back anyhow, if it was broken. */
+export interface Rose { /** Spokes like a cart's; circles round great petals; pointed petals; or two leaves with their veins. */ kind: 'wheel' | 'eye' | 'petals' | 'leaves'; year: number; glass: 'old' | 'broken' | 'new' }
+export type Side = 'north' | 'south';
 /** Niches on each side of the screen's doorway. */
 export const NICHES = { decorated: 3, perp: 4 };
 export const NAMES: Record<Style, string> = { norman: 'Norman', early: 'Early English', decorated: 'Decorated', perp: 'Perpendicular' };
@@ -32,15 +36,33 @@ const styleAt = (year: number, lag: number): Style => (year < 1175 + lag ? 'norm
 
 /** Two periods should always be in view of each other, so a history that leaves only one is told again. */
 export function historyOf(salt: string): History {
-  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return screened(h, stream(salt, 'history', 'screen')); }
+  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return rounded(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'rose')); }
 }
 /** Then the screen went in, and lost its saints. */
 function screened(h: History, g: Rng): History {
   const ready = Math.max(h.arms.crossing.year, h.arms.quire.year) + 6, early = ready < 1340 && g.chance(0.6), year = early ? g.int(Math.max(ready, 1314), 1347) : g.int(Math.max(ready, 1385), Math.max(1498, ready + 8)), style = early ? ('decorated' as const) : ('perp' as const), n = 2 * NICHES[style], many = { 6: 'six', 8: 'eight' }[n];
   h.screen = { style, year };
   h.events.push({ year, see: 'screen', text: early ? `A stone screen shuts off the quire, with ${many} saints on it and the Rood above. The clergy can now be heard, but not seen to yawn.` : `A new stone screen shuts off the quire. It has room for ${many} saints, chosen by those who paid.` });
-  h.events.push({ year: g.int(1547, 1550), see: 'screen', text: `The Rood is burned in the market place. The ${many} figures on the screen are taken down, and their niches stay empty.` });
+  const burned = g.int(1547, 1550);
   if (g.chance(0.6)) { h.rood = g.int(1868, 1911); h.events.push({ year: h.rood, see: 'screen', text: 'A gilded cross goes up where the Rood had been, after eleven meetings.' }); }
+  h.events.push({ year: burned, see: 'screen', text: `The Rood is burned in the market place. ${g.pick(['A mason is paid two shillings to take the heads off', 'A man with a ladder and a hammer is sent to see to', 'It takes one afternoon to deal with'])} the ${many} saints on the screen.` });
+  h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
+/** Round windows. A transept may have been given one when it was built, or later, and the Victorians liked them too. */
+function rounded(h: History, g: Rng): History {
+  const { style, year: built } = h.arms.crossing, both = g.chance(0.45), first: Side = g.chance(0.6) ? 'south' : 'north', other: Side = first === 'south' ? 'north' : 'south', works = h.events.find((e) => e.text.startsWith('The architect'))?.year;
+  const put = (side: Side, kind: Rose['kind'], year: number, text: string) => {
+    const glass = year > 1800 ? 'new' : g.chance(0.15 + h.broken * 0.75) ? 'broken' : 'old'; h.roses[side] = { kind, year, glass };
+    h.events.push({ year, see: `${side} rose`, text }); if (glass === 'broken') h.events.push({ year: g.int(1661, 1690), see: `${side} rose`, text: `The glass of the ${side} rose is put back by someone who had never seen it whole.` });
+  };
+  const old = () => g.pick(['wheel', 'wheel', 'eye'] as const), late = () => g.pick(['petals', 'leaves'] as const);
+  if (style === 'perp') { if (works && g.chance(0.55)) put(first, g.pick(['petals', 'wheel']), works + g.int(1, 9), `A rose window for the ${first} transept, after one the architect had sketched in France.`); }
+  else if (g.chance(0.85)) {
+    const early = style !== 'decorated', year = early ? Math.max(built, g.int(1150, 1172)) : built;
+    put(first, style === 'norman' ? 'wheel' : early ? old() : late(), year, g.pick([`A round window is set in the gable of the ${first} transept. People come from other towns to look at it.`, `The ${first} transept is given a round window, as wide as the wall will bear.`, `The mason of the ${first} transept draws a circle eleven paces wide, and asks for glass.`]));
+    if (both) { const again = early && year < 1300 && g.chance(0.6), then = again ? g.int(1312, 1347) : year; put(other, again || !early ? late() : style === 'norman' ? 'wheel' : old(), then, again ? `The ${other} transept, not to be outdone, has its gable opened up for a rose of its own.` : `The ${other} transept has a round window to match.`); }
+  }
   h.events.sort((a, b) => a.year - b.year);
   return h;
 }
@@ -83,5 +105,5 @@ function tell(g: Rng): History {
   const work = { kind: g.chance(0.5) ? ('water' as const) : ('birds' as const), year: g.int(2003, 2024) };
   say(work.year, work.kind === 'water' ? 'A long table of still water is placed in the nave. Some visitors leave coins, until asked not to.' : 'A flock of metal birds is hung under the tower.', 'sculpture');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work, scraped, tiled, screen: { style: 'perp', year: 0 } }; // the screen comes last: see `screened`
+  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 } }; // the screen comes last: see `screened`
 }

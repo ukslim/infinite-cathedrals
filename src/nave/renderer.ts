@@ -10,10 +10,11 @@ import glassCode from '../shaders/glass.wgsl?raw';
 import naveCode from '../shaders/nave.wgsl?raw';
 import carvedCode from '../shaders/carved.wgsl?raw';
 import postCode from '../shaders/post.wgsl?raw';
-import { buildBay, buildEnd, buildNaveEnd, END_DEPTH, endOf, panesOf, type Bay } from './build';
+import { buildBay, buildEnd, buildNaveEnd, END_DEPTH, gableOf, panesOf, type Bay } from './build';
 import { Carvings, type Placed } from './carvings';
 import { buildCrossing, buildFree, buildJunction } from './cross';
 import { buildScreen } from './screen';
+import { MAP } from './rose';
 import { furnish, type Furniture } from './furnish';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { cellOf, eastEnd, farFromCrossing, layout, PLACES, type MeshName, type Part, type Room } from './layout';
@@ -61,6 +62,7 @@ export class Nave {
   carvings!: Carvings;
   /** Each piece of the building once, from full detail to plain, and its roofs. */
   private stones = {} as Record<MeshName, Loaded & Omit<Blocks, 'index'>>; private roofs: Partial<Record<MeshName, Loaded>> = {};
+  private gables!: Record<'north' | 'south', ReturnType<typeof gableOf>>;
   private things!: Loaded; private thingRuns: Run[] = []; private panes!: Loaded; private paneRuns: Run[] = [];
   private voxels: Record<Store, Voxels> & { quire?: Voxels };
   private volumes!: Record<Store, GPUTexture>;
@@ -87,7 +89,7 @@ export class Nave {
       post: d.createBindGroupLayout({ entries: [tex(0, F), tex(1, F, '2d', 'depth'), tex(2, F), tex(3, F), { binding: 4, visibility: F, buffer: {} }, tex(5, F, '2d', 'unfilterable-float')] }),
       flood: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: {} }, { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } }, { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } }, { binding: 3, visibility: C, buffer: { type: 'storage' } }, { binding: 4, visibility: C, storageTexture: { format: HDR, viewDimension: '3d' } }] }),
       probes: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: {} }, ...[1, 2, 3].map((binding): GPUBindGroupLayoutEntry => ({ binding, visibility: C, storageTexture: { format: HDR, viewDimension: '3d' } }))] }),
-      paint: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, buffer: {} }] }),
+      paint: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, buffer: {} }, { binding: 3, visibility: F, texture: { sampleType: 'unfilterable-float' } }] }),
       shrink: d.createBindGroupLayout({ entries: [tex(1, F), { binding: 2, visibility: F, sampler: {} }] }),
     };
   }
@@ -126,7 +128,8 @@ export class Nave {
     if (this.parts.length > PLACES) throw new Error('More pieces than places for them');
     this.stores = plan.arms.quire === plan.arms.nave ? 1 : 2;
     this.bay = time('stone', () => buildBay(plan));
-    const { crossing, quire } = plan.arms, more = time('crossing', () => ({ ...(this.stores > 1 && { quire: buildBay(quire) }), junction: buildJunction(crossing), free: buildFree(crossing), crossing: buildCrossing(crossing), screen: buildScreen(crossing), west: buildNaveEnd(plan), east: buildNaveEnd(quire) })), ends = { sisters: buildEnd(crossing, endOf(crossing, true), plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, endOf(crossing), plan.wall.nave, 5.6, 8) };
+    this.gables = { north: gableOf(plan.arms.crossing, 'north'), south: gableOf(plan.arms.crossing, 'south') };
+    const { crossing, quire } = plan.arms, more = time('crossing', () => ({ ...(this.stores > 1 && { quire: buildBay(quire) }), junction: buildJunction(crossing), free: buildFree(crossing), crossing: buildCrossing(crossing), screen: buildScreen(crossing), west: buildNaveEnd(plan), east: buildNaveEnd(quire) })), ends = { sisters: buildEnd(crossing, this.gables.north, plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, this.gables.south, plan.wall.nave, 5.6, 8) };
     const bays: Partial<Record<MeshName, Bay>> = { bay: this.bay, ...more }, stone = { ...Object.fromEntries(Object.entries(bays).map(([n, b]) => [n, b.stone])), ...ends } as Record<MeshName, Builder>;
     this.furniture = time('furniture', () => furnish(plan));
     const names = Object.keys(stone) as MeshName[], plain = time('plainer', () => Object.fromEntries(names.map((n) => [n, stone[n].blocks(ERRORS)])) as Record<MeshName, Blocks>);
@@ -205,17 +208,19 @@ export class Nave {
     return volume;
   }
   private windows() {
-    const { d, l, p } = this, { designs } = this.furniture.pictures, levels = 11;
+    const { d, l, p } = this, { designs, maps } = this.furniture.pictures, levels = 11, temp: GPUTexture[] = [];
     this.glass = d.createTexture({ size: [...GLASS, designs.length], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     const enc = d.createCommandEncoder();
     designs.forEach((data, i) => {
       const buffer = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       d.queue.writeBuffer(buffer, 0, Float32Array.from(data));
+      const map = maps[i], side = map ? MAP : 1, cells = d.createTexture({ size: [side, side], format: 'rgba32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }); temp.push(cells);
+      if (map) d.queue.writeTexture({ texture: cells }, map, { bytesPerRow: side * 16 }, [side, side]);
       const pass = enc.beginRenderPass({ colorAttachments: [{ view: this.glass.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store' }] });
-      pass.setPipeline(p.draw.paint); pass.setBindGroup(0, d.createBindGroup({ layout: l.paint, entries: [{ binding: 0, resource: { buffer } }] })); pass.draw(3); pass.end();
+      pass.setPipeline(p.draw.paint); pass.setBindGroup(0, d.createBindGroup({ layout: l.paint, entries: [{ binding: 0, resource: { buffer } }, { binding: 3, resource: cells.createView() }] })); pass.draw(3); pass.end();
     });
     d.queue.submit([enc.finish()]);
-    designs.forEach((_, i) => this.shrink(this.glass, i, levels));
+    designs.forEach((_, i) => this.shrink(this.glass, i, levels)); temp.forEach((t) => t.destroy());
   }
   private shrink(t: GPUTexture, layer: number, levels: number, name: Pipes = 'shrink') {
     const { d, l, p } = this, enc = d.createCommandEncoder(), soft = d.createSampler({ magFilter: 'linear', minFilter: 'linear' }), view = (k: number) => t.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1, baseMipLevel: k, mipLevelCount: 1 });
@@ -281,7 +286,7 @@ export class Nave {
     if (!which) this.aimWide(sun.dir);
     const { plan } = this, v = this.voxels.bay, x = this.voxels.cross, c = plan.cross, m = which ? -1 : 1, plane = which === 2 ? this.furniture.pool!.at[2] : 0, b = this.basis(k), flip = (a: V3): V3 => [a[0], a[1], a[2] * m], eye: V3 = which ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, r = flip(b.right), u = flip(b.up), z = flip(b.back), ty = Math.tan(k.fov / 2), tx = ty * aspect, f = new Float32Array(FRAME / 4);
     f.set(this.matrix(eye, r, u, z, tx, ty, (jitter[0] / inner[0]) * 2, (jitter[1] / inner[1]) * 2));
-    const s = sun.dir, ky = s[1] / s[0], kz = s[2] / s[0], arms = [plan, plan.arms.quire, plan.arms.crossing].map((q) => panesOf(q)), g = arms[0], { pictures } = this.furniture, names = ['nave', 'quire', 'crossing'] as const, gable = endOf(plan.arms.crossing), sisters = endOf(plan.arms.crossing, true);
+    const s = sun.dir, ky = s[1] / s[0], kz = s[2] / s[0], arms = [plan, plan.arms.quire, plan.arms.crossing].map((q) => panesOf(q)), g = arms[0], { pictures } = this.furniture, names = ['nave', 'quire', 'crossing'] as const, gable = this.gables.south, sisters = this.gables.north;
     f.set([...eye, (2 * ty) / film[1], ...r, tx, ...u, ty, ...z, this.count, ...s, plan.bay, ...sun.colour, (this.count * 0.61803) % 1, ky, kz, -13 * kz - 1, 13 * kz + plan.tall + 1], 16);
     f.set([g.aisle.x, g.clerestory.x, plan.strings[1] + 0.3, plan.warmth, ...arms.flatMap(({ aisle: a }) => [a.a, a.z0, a.z1, 0]), ...arms.flatMap(({ clerestory: a }, i) => [a.a, a.z0, a.z1, pictures.upper[names[i]]]), ...v.lo, plan.strings[1] + 0.12, ...v.size, 0.8, (-plan.reach - 0.5) * plan.bay, eastEnd(plan), plan.limewash, plan.painted, plane, inner[0] / film[0], -plan.reach, this.time, ...plan.stone, plan.floor, which ? 1 : 0, sun.day, ...inner,
       c.y, c.half, c.ends[1], c.gable + END_DEPTH, c.glass, g.clerestory.x, c.tower.glass, c.tower.base, c.tower.up, c.tower.apart, c.ends.length - 2, c.quire, ...sisters.picture, pictures.sisters, ...gable.picture, pictures.gable,

@@ -10,6 +10,8 @@ import type { Bay, Site } from './build';
 import { NICHES } from './history';
 import { heater, tube } from './memorials';
 import { foiled, trefoil } from './parts';
+import { gildedCross } from './rood';
+import { leftOf, saint } from './saints';
 import { SLIM, string } from './profiles';
 import type { Plan } from './plan';
 import { buttress, canopy, CANOPY, cresting, dress, flat, flower, follow, hollow, nodding, ogee, onWall, pedestal, scaled, vaultOver, wheel } from './tabernacle';
@@ -71,6 +73,7 @@ function front(p: Plan, arch: Arch): Builder {
       const wall = (y0: number, y1: number, lo: number, hi: number) => b.rect([0, y0, lo], [0, y1 - y0, 0], [0, 0, hi - lo], [-1, 0, 0], M.dressed);
       wall(l, r, 0.3, sill); wall(l, y - a, sill, high); wall(y + a, r, sill, high);
       hollow(b, y, a, deep, sill, late ? z0 + 0.05 : z0 + 0.72, colours[i % 2]); pedestal(b, [-0.02, y, sill + 0.02], a * 0.62);
+      { const own = stream(p.salt, 'screen', 'saint', s, i), was = b.wear, from = b.verts.length; b.wear = lerp(0.4, 0.8, p.history.broken); saint(b, own, [late ? 0.03 : 0.045, y, sill + 0.02], late ? 1.2 : 1.24, a, leftOf(own, p.history.broken)); b.wear = was; for (let v = from; v < b.verts.length; v++) b.verts[v].alone = true; }
       wheel(b, y, 0.8, Math.min(0.31, pitch / 2 - 0.085)); shield(b, -0.004, y, 0.79, 0.085, coats[(i + (s > 0 ? 1 : 2)) % 4]);
       follow(b, scaled(SLIM, 0.5), outline(y, pitch / 2 - 0.05, 0.42, 1.18));
       b.run(string.map((q) => q.map((v) => ({ ...v, p: [v.p[0] * 0.55, v.p[1] * 0.55] as P2 }))), [0, l, sill - 0.06], [0, r, sill - 0.06], [-1, 0, 0], [0, 0, 1]);
@@ -141,21 +144,7 @@ export function buildScreen(p: Plan): Bay {
   const f = y0 - 0.225, k = y1 + 0.225; stone.rect([-W, f, loft], [2 * W, 0, 0], [0, k - f, 0], [0, 0, 1], M.floor);
   for (const s of [-1, 1]) stone.rect([s * W, y0, 0], [0, DEEP, 0], [0, 0, loft], [s, 0, 0], M.dressed);
   for (const [a, c] of [[f, f + 0.16], [k - 0.16, k]]) { stone.rect([-W, a + (a === f ? 0.16 : 0), loft], [2 * W, 0, 0], [0, 0, top - 0.1 - loft], [0, a === f ? 1 : -1, 0], M.dressed); stone.rect([-W, a, top - 0.03], [2 * W, 0, 0], [0, c - a, 0], [0, 0, 1], M.dressed); }
-  stone.wear = 0; if (history.rood) cross(stone, y0 + 0.02);
+  stone.wear = 0; if (history.rood) gildedCross(stone, stream(p.salt, 'screen', 'cross'), [0, y0 + 0.02, top - 0.14]);
   for (const s of [-1, 1]) blockers.block([Math.min(s * (way + 0.55), s * (W - 0.1)), y0 + 0.4, 0], [Math.max(s * (way + 0.55), s * (W - 0.1)), y1 - 0.1, loft - 0.1], M.blocker);
   return { stone, blockers, sites };
-}
-
-/** A plain gilded cross, its arms ending in three foils, with a wheel of light where they meet. No figures. */
-function cross(b: Builder, y: number) {
-  const z0 = top - 0.14, high = 2.75, arm = z0 + high * 0.64, t = 0.042, w = 0.045, gold = (lo: V3, hi: V3) => { b.block(lo, hi, M.brass); };
-  gold([-w, y - t, z0], [w, y + t, z0 + high]); gold([-0.72, y - t + 0.002, arm - w], [0.72, y + t - 0.002, arm + w]);
-  for (const e of [[0, z0 + high], [-0.72, arm], [0.72, arm]] as P2[]) plate(b, [e[0], y, e[1]], 0.135, 3, e[0] ? (e[0] > 0 ? 0 : Math.PI) : Math.PI / 2);
-  plate(b, [0, y, arm], 0.15, 4, Math.PI / 4);
-  const ring: V3[] = Array.from({ length: 41 }, (_, i) => { const a = (i / 40) * 2 * Math.PI; return [Math.cos(a) * 0.34, y, arm + Math.sin(a) * 0.34]; });
-  b.grid(41, 9, M.brass, (i, j) => { const a = (j / 8) * 2 * Math.PI, g = (i / 40) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), q = ring[i], n: V3 = [Math.cos(g) * c, s, Math.sin(g) * c]; return { p: [q[0] + n[0] * 0.022, q[1] + n[1] * 0.03, q[2] + n[2] * 0.022], n, u: 0, v: 0, open: 1 }; });
-}
-/** A foiled boss, the same on both sides. */
-function plate(b: Builder, c: V3, r: number, foils: number, turn: number) {
-  for (const s of [-1, 1]) b.grid(6, 33, M.brass, (i, j) => { const q = i / 5, a = (j / 32) * 2 * Math.PI, R = r * (0.6 + 0.4 * Math.abs(Math.cos(((a - turn) * foils) / 2)) ** 0.6) * q, h = 0.075 * Math.sqrt(1 - q ** 4); return { p: [c[0] + R * Math.cos(a), c[1] + s * h, c[2] + R * Math.sin(a)], n: unit([Math.cos(a) * q ** 3, s * 0.8, Math.sin(a) * q ** 3]), u: 0, v: 0, open: 1 }; });
 }

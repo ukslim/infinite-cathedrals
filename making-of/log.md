@@ -147,3 +147,21 @@ What went wrong on the way:
 2. **Niches with no backs.** One could look through them into the hollow screen and out into the quire. `26-screen-2-niches-open-behind`
 3. **Claws.** From below, the leaves looked like horns, and the cusps hung in mid-air like dropped horseshoes. The paint came off in square flakes. `26-screen-3-claws-and-loose-cusps`
 4. **A million points.** The canopies are modelled a metre wide and then shrunk, so every tiny leaf was as finely made as a great one.
+
+### Rose windows
+The user chose these next. The history gives some transepts a round window, of the kind in fashion at the time: a wheel, a ring of circles, petals, or two leaves back to back like the one at Lincoln. The new trick is a map. The stonework is only lines, and the page works out every opening they leave, so that each piece of glass is painted to fit the hole it fills. The windows worked at the first try.
+- `27-rose-2-wheel`, `27-rose-3-circles`, `27-rose-4-petals`, `27-rose-5-leaves`, `27-rose-6-put-back-anyhow`
+
+What went wrong on the way:
+1. **A lattice, not a leaf.** The first leaf was a bent garden fence. Now veins grow from a midrib. `27-rose-1-lattice-not-leaf`
+
+### The saints, or what is left of them
+Asked about the empty niches, the user said "Try broken remains". No face is modelled, and none is needed: a mason was paid to take the heads off. Some figures are cut at the waist, some are only a hem and two feet, and some have left just the iron pin.
+- `28-saints-4-york`, `28-saints-5-close`
+
+1. **Teeth.** The valleys between folds were too sharp for the mesh, and came out like the edge of a saw. `28-saints-1-teeth-in-the-folds`
+2. **A bottle with two sausages.** Sloping shoulders, and arms stuck on the front. `28-saints-2-bottle-and-sausages`
+3. **Ghosts.** Dark shapes stood in empty niches. The light at the crossing is worked out for the south half and mirrored, so each saint in the south cast a shadow in the north. `28-saints-3-ghosts-in-empty-niches`
+
+### No two crosses alike
+"We should have procedural variation." The first attempt looked like brown plastic held up with rope. The metal now has a ridge, a beaten surface and paint. `29-cross-1-brown-plastic`, `29-cross-2-varied.jpg`

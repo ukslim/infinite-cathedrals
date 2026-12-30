@@ -3,9 +3,9 @@ import type { V3 } from '../capital';
 import type { Profile, ProfilePoint, Shape } from './profile';
 
 /** What a surface is made of; the shader draws the joints and grain. */
-export const M = { ashlar: 0, marble: 1, dressed: 2, floor: 3, web: 4, blocker: 5, alabaster: 6, white: 7, lettered: 8, gilded: 9, iron: 10, brass: 11, wax: 12, flame: 13, water: 14, painted: 15, steel: 16, glass: 17, incised: 18, timber: 19, /** Stone with what is left of its paint; `layer` picks the colour: red, blue, green, gold. */ limned: 20 } as const;
+export const M = { ashlar: 0, marble: 1, dressed: 2, floor: 3, web: 4, blocker: 5, alabaster: 6, white: 7, lettered: 8, gilded: 9, iron: 10, brass: 11, wax: 12, flame: 13, water: 14, painted: 15, steel: 16, glass: 17, incised: 18, timber: 19, /** Stone with what is left of its paint; `layer` picks the colour: red, blue, green, gold, and from 4 the same again, but whole. */ limned: 20 } as const;
 export type Material = (typeof M)[keyof typeof M];
-export interface Vert { p: V3; n: V3; u: number; v: number; open: number; /** Which picture it carries: `u` and `v` then run from 0 to 1 across it. */ layer?: number; /** How worn it is, 0 to 1. */ wear?: number }
+export interface Vert { p: V3; n: V3; u: number; v: number; open: number; /** Which picture it carries: `u` and `v` then run from 0 to 1 across it. */ layer?: number; /** How worn it is, 0 to 1. */ wear?: number; /** Left out of the stored light: for what stands on one side of the crossing only, since the store is mirrored from south to north. */ alone?: boolean }
 /** Position (3 floats), octahedral normal (2 x 16 bits), material, openness, picture and wear (bytes), and distances along and across (2 floats). */
 export const VERTEX_BYTES = 28;
 
@@ -40,6 +40,16 @@ export function heightAt(arch: Arch, y: number, out = 0): number {
 }
 /** Height of the crown. */
 export const crownOf = (arch: Arch, out = 0) => heightAt(arch, 0, out);
+
+/** A moulding with plain stone just behind its seams. Seen from afar, each strip of it is thinned by itself, and hairline cracks open between them: this hides them. */
+export function backed(profile: Profile): Profile {
+  const runs = profile.filter((run) => run.length > 1);
+  if (runs.length < 3) return profile;
+  const seams = [runs[0][0], ...runs.map((run) => run[run.length - 1])].filter((q, i, all) => !i || Math.hypot(q.p[0] - all[i - 1].p[0], q.p[1] - all[i - 1].p[1]) > 1e-4), last = seams.length - 1;
+  // Square to the strip at each corner, so that there is no doubt which way its triangles face.
+  const across = seams.map((_, i): [number, number] => { const n = [Math.max(1, i), Math.min(last, i + 1)].map((k) => { const x = seams[k].p[0] - seams[k - 1].p[0], y = seams[k].p[1] - seams[k - 1].p[1], l = Math.hypot(x, y); return [y / l, -x / l]; }), x = n[0][0] + n[1][0], y = n[0][1] + n[1][1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }), side = Math.sign(across.reduce((t, n) => t - n[1], 0)) || 1;
+  return [...profile, seams.map((q, i): ProfilePoint => ({ ...q, p: [q.p[0], q.p[1] + 0.03], n: [side * across[i][0], side * across[i][1]] }))];
+}
 
 /** A stretch of an index. */
 export interface Piece { first: number; count: number }
@@ -144,14 +154,7 @@ export class Builder {
    * distance outside the soffit. With `foot`, the sides carry on straight down to that height.
    */
   arch(profile: Profile, arch: Arch, x0: number, side: number, y0: number, m: Material = M.dressed, foot?: number, axis: 'y' | 'x' = 'y') {
-    // Seen from afar, each strip of the moulding is thinned by itself, and hairline cracks open between them. Plain stone just behind the seams hides that.
-    const runs = profile.filter((run) => run.length > 1);
-    if (runs.length > 2) {
-      const seams = [runs[0][0], ...runs.map((run) => run[run.length - 1])].filter((q, i, all) => !i || Math.hypot(q.p[0] - all[i - 1].p[0], q.p[1] - all[i - 1].p[1]) > 1e-4), last = seams.length - 1;
-      // Square to the strip at each corner, so that there is no doubt which way its triangles face.
-      const across = seams.map((_, i): [number, number] => { const n = [Math.max(1, i), Math.min(last, i + 1)].map((k) => { const x = seams[k].p[0] - seams[k - 1].p[0], y = seams[k].p[1] - seams[k - 1].p[1], l = Math.hypot(x, y); return [y / l, -x / l]; }), x = n[0][0] + n[1][0], y = n[0][1] + n[1][1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }), side = Math.sign(across.reduce((t, n) => t - n[1], 0)) || 1;
-      profile = [...profile, seams.map((q, i): ProfilePoint => ({ ...q, p: [q.p[0], q.p[1] + 0.03], n: [side * across[i][0], side * across[i][1]] }))];
-    }
+    profile = backed(profile);
     const { a, r, spring } = arch, legs = foot === undefined ? 0 : Math.max(1, Math.ceil((spring - foot) / 1.2)), arc = arch.flat === undefined ? Math.max(8, Math.ceil(Math.min(r, 2.2 * a) * 7)) : 2 * Math.max(8, Math.ceil(a * 5)), half = legs + arc, put = (across: number, along: number, z: number): V3 => (axis === 'y' ? [across, along, z] : [along, across, z]);
     for (const s of [-1, 1]) this.sweep(profile, half, m, (i, q) => {
       const x = x0 + side * q.p[0], out = q.p[1];

@@ -35,6 +35,7 @@ export function voxelise({ lo, size, rough, wraps, from, beyond }: Field, parts:
   };
   const hi = lo.map((x, i) => x + size[i]);
   for (const { b, index = b.index, move = (v: P3) => v } of parts) for (let t = 0; t < index.length; t += 3) {
+    if (b.verts[index[t]].alone) continue;
     const a = move(b.verts[index[t]].p), q = move(b.verts[index[t + 1]].p), r = move(b.verts[index[t + 2]].p), m = b.mats[index[t]];
     if ([0, 1, 2].some((i) => (i !== 1 || !wraps) && (Math.max(a[i], q[i], r[i]) < lo[i] || Math.min(a[i], q[i], r[i]) > hi[i]))) continue;
     // Rows of points along the longest side.

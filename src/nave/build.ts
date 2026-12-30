@@ -6,6 +6,8 @@ import { buds, chevron, clustered, cushion, drawTracery, drum, nookShaft, plainC
 import type { Bars, Plan } from './plan';
 import { archOf, base, EDGE, OUTER, rib, ring, slab, splay, string, TRACERY, triforiumSide } from './profiles';
 import { highVault, vault } from './vaults';
+import type { Rose, Side } from './history';
+import { drawRose, linesOf, type RoseLines } from './rose';
 
 export interface Site { address: string; kind: 'capital' | 'boss'; at: V3; yaw: number; scale: number; marble: boolean; /** Centre and radius of the pier behind, in the capital's own frame; radius 0 for none. */ core: [number, number, number]; slab: number }
 
@@ -208,7 +210,7 @@ export function panesOf(p: Plan) {
   return { aisle: { x: glass, a: w.a, z0: sill + 0.2, z1: crownOf(w) }, clerestory: { x: c.glass, a: p.bay / 2, z0: c.sill, z1: c.sill + 5 } };
 }
 /** Windows that fill an end wall, in rows from the bottom up. `picture` is the half-width, bottom and top of the glass that covers them all, and `lights` and `pitch` say how that is divided. */
-export interface End { rows: { z0: number; holes: { y: number; arch: Arch; sill: number }[] }[]; splay: number; bars: Bars; picture: [number, number, number]; lights: number; pitch: number; half: number; /** How far the middle light stands above the others. */ middle: number }
+export interface End { rows: { z0: number; holes: { y: number; arch: Arch; sill: number }[] }[]; splay: number; bars: Bars; picture: [number, number, number]; lights: number; pitch: number; half: number; /** How far the middle light stands above the others. */ middle: number; /** A round window over them, and the height of its middle. */ rose?: { side: Side; made: Rose; z: number; lines: RoseLines } }
 const lancetEnd = (count: number, pitch: number, a: number, r: number, spring: number, middle: number, sill: number, splay: number, picture: End['picture']): End => ({ rows: [{ z0: 0, holes: Array.from({ length: count }, (_, i) => ({ y: (i - (count - 1) / 2) * pitch, arch: { a, r, spring: spring + (i === (count - 1) / 2 ? middle : 0) }, sill })) }], splay, bars: { kind: 'none', lights: 1 }, picture, lights: count, pitch, half: a, middle });
 /** What fills the end wall of an arm. With `narrow`, five tall lights all alike, as in the north transept at York. */
 export function endOf(p: Plan, narrow = false): End {
@@ -219,6 +221,13 @@ export function endOf(p: Plan, narrow = false): End {
   const a = 3.3, perp = p.style === 'perp', arch: Arch = perp ? fourCentred(a, 12.0) : { a, r: a * 1.42, spring: 10.4 }, sill = perp ? 4.6 : 5.0, lights = perp ? (narrow ? 6 : 8) : narrow ? 5 : 7, bars: Bars = perp ? { kind: 'panel', lights, transoms: [7.0, 9.4] } : { kind: narrow ? 'reticulated' : p.aisle.bars.kind, lights };
   return { rows: [{ z0: 0, holes: [{ y: 0, arch, sill }] }], splay: 0.3, bars, picture: [a, sill, crownOf(arch)], lights, pitch: (2 * a) / lights, half: a / lights, middle: 0 };
 }
+/** The end of a transept: like any other, unless history put a round window in its gable. Then short lights stand in a row below it. */
+export function gableOf(p: Plan, side: Side): End {
+  const made = p.history.roses[side]; if (!made) return endOf(p, side === 'north');
+  const lines = linesOf(p, side, made), z = p.strings[0] + 0.42 + ROSE_SPLAY + lines.r, [count, pitch, a, r, spring] = { norman: [3, 2.3, 0.6, 0.6, 7.7], early: [5, 1.6, 0.48, 1.3, 7.5], decorated: [5, 1.6, 0.56, 1.05, 7.45], perp: [6, 1.36, 0.52, 0.72, 7.75] }[p.style], sill = 5.2;
+  return { ...lancetEnd(count, pitch, a, r, spring, 0, sill, 0.15, [Math.max(lines.r, ((count - 1) / 2) * pitch + a) + 0.02, sill, z + lines.r + 0.02]), bars: { kind: p.style === 'decorated' || p.style === 'perp' ? 'intersecting' : 'none', lights: 1 }, rose: { side, made, z, lines } };
+}
+const ROSE_SPLAY = 0.26;
 export const END_DEPTH = 0.62;
 /** The wall that closes an arm of the building, at y = 0 and facing +y: tall windows over a blind arcade. `inner` is half the width of the main vessel, `wide` of the whole wall. */
 export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13, n = 9): Builder {
@@ -226,7 +235,7 @@ export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13
   const b = new Builder(), top = p.tall + 0.4, deep = END_DEPTH, sill = l.rows[0].holes[0].sill, out = l.splay + 0.12;
   for (const [x0, x1] of [[-wide, -inner], [inner, wide]]) b.wall(0, -1, x0, x1, 0, top, []);
   l.rows.forEach(({ z0, holes }, i) => {
-    b.wall(0, -1, -inner, inner, i ? z0 : sill - 0.3, l.rows[i + 1]?.z0 ?? top, holes.map((q) => ({ ...q, out })));
+    b.wall(0, -1, -inner, inner, i ? z0 : sill - 0.3, l.rows[i + 1]?.z0 ?? (l.rose ? p.strings[0] : top), holes.map((q) => ({ ...q, out })));
     for (const h of holes) {
       b.arch(splay(deep, l.splay), h.arch, 0, 1, h.y, M.dressed, h.sill); fill(b, h.arch, h.sill + 0.1, l.bars, deep, h.y);
       const w = h.arch.a + out;
@@ -234,6 +243,7 @@ export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13
       if (p.style === 'norman') chevron(b, h.arch, 0, h.y, out + 0.2, 0.13, 0.036, 2);
     }
   });
+  if (l.rose) { drawRose(b, l.rose.lines, l.rose.made.kind, l.rose.z, deep, splay(deep, ROSE_SPLAY), ROSE_SPLAY + 0.12, inner, p.strings[0], top); b.run(string, [0, -inner, p.strings[0]], [0, inner, p.strings[0]], [-1, 0, 0], [0, 0, 1]); }
   b.run(string, [0, -wide, sill - 0.3], [0, wide, sill - 0.3], [-1, 0, 0], [0, 0, 1]);
   // Blind arcade: shallow arches on the wall below.
   const step = (2 * inner) / n, a = step / 2 - 0.09, shape: Arch = p.style === 'norman' ? { a, r: a, spring: 3.0 } : p.style === 'perp' ? { a, r: a * 1.2, spring: 3.3 } : { a, r: a * 1.9, spring: 3.1 }, niches = Array.from({ length: n }, (_, i) => ({ y: (i + 0.5) * step - inner, arch: shape, out: 0.09, sill: 0.8 }));

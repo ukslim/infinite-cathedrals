@@ -8,6 +8,7 @@ struct Design {
   // and sub: number of lights, distance between them, height of the lowest bar across, 1 to start with a red ground. eye starts with the height of the second bar.
 }
 @group(0) @binding(0) var<uniform> D: Design;
+@group(0) @binding(3) var openings: texture_2d<f32>; // see `cellsOf` in rose.ts
 struct Out { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
 @vertex fn vs(@builtin(vertex_index) i: u32) -> Out { let q = vec2f(f32((i << 1u) & 2u), f32(i & 2u)); return Out(vec4f(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.0, 1.0), q); }
 
@@ -107,7 +108,7 @@ fn figure(p: vec2f, high: f32, k: vec2f) -> vec4f {
   if (halo < 0.0) { return vec4f(select(vec3f(0.92, 0.66, 0.14), vec3f(0.62, 0.03, 0.03), rnd(k, 4.0) < 0.3), min(-halo, face)); }
   if (body < 0.0) {
     let fold = ink(sin(lean * 210.0 / (0.6 + high) + 2.5 * sin(p.y * 14.0 + k.x * 3.0)) * 0.004, 0.0008);
-    let c = potMetal(0.3 + 0.66 * rnd(k + step(0.0, mantle), 5.0), rnd(k, 6.0));
+    let dye = rnd(k + step(0.0, mantle), 5.0); let c = potMetal(select(0.62 + 0.37 * dye, 0.0, dye < 0.22), rnd(k, 6.0)); // never blue, which is what stands behind them
     return vec4f(c * mix(0.45, 1.0, fold), min(-body, abs(mantle)));
   }
   return vec4f(0.0, 0.0, 0.0, min(body, halo));
@@ -171,6 +172,11 @@ fn medallions(p: vec2f, inside: f32, light: f32) -> vec3f {
     if (dot_ < 0.0) { c = vec3f(0.85, 0.8, 0.6); }
     return c * grain * leadLine(min(min(abs(bar - 0.045) * 0.15, abs(dot_) * 0.15), shape), lead);
   }
+  return roundel(p, m, shape, id, grain, 1.0);
+}
+/** What fills a shape round m = 0, a little over a metre across: a beaded border, a red one, and a scene. `size` is how large it will be, so that lead stays as wide as lead is. */
+fn roundel(p: vec2f, m: vec2f, shape: f32, id: vec2f, grain: f32, size: f32) -> vec3f {
+  let lead = 0.0042 / size;
   if (shape > -0.03) { return vec3f(0.88, 0.86, 0.72) * grain * smoothstep(0.004, 0.006, length(vec2f(fract(atan2(m.y, m.x) * 22.0) * 0.028 - 0.014, shape + 0.015))) * leadLine(min(-shape, shape + 0.03), lead * 0.7); }
   if (shape > -0.075) { return vec3f(0.6, 0.02, 0.02) * grain * leadLine(min(-shape - 0.03, shape + 0.075), lead); }
   // The scene: two to four people, on a strip of ground, against blue.
@@ -189,6 +195,50 @@ fn medallions(p: vec2f, inside: f32, light: f32) -> vec3f {
   let cell = abs(fract(vec2f(m.x * 3.1 + 0.3 * sin(m.y * 9.0), m.y * 2.7)) - 0.5);
   if (c.b > c.r * 2.0 && m.y > ground) { edge = min(edge, (0.5 - max(cell.x, cell.y)) * 0.34); }
   return c * grain * leadLine(edge, lead);
+}
+/** One opening of a round window: `d` from its nearest stone, q from its middle, r the radius that fits in it. Large ones hold scenes, and small ones flowers. */
+fn opening(p: vec2f, q: vec2f, d: f32, r: f32, code: f32) -> vec3f {
+  let grain = 0.8 + 0.35 * noise(vec3f(p * 30.0, code)); let odd = fract(code * 0.5) > 0.25; let lead = 0.0042; let id = vec2f(code, 3.0); let a = atan2(q.y, q.x); let l = length(q);
+  let blue = mix(vec3f(0.025, 0.08, 0.5), vec3f(0.08, 0.24, 0.7), noise(vec3f(p * 7.0, 3.0))); let red = mix(vec3f(0.44, 0.012, 0.012), vec3f(0.68, 0.05, 0.03), noise(vec3f(p * 7.0, 4.0))); let gold = vec3f(0.9, 0.66, 0.16); let white = vec3f(0.86, 0.84, 0.7);
+  let ground = select(blue, red, odd); let other = select(red, blue, odd);
+  if (r < 0.085) { return select(select(ground, white * 0.8, rnd(id, 2.0) > 0.7), gold, l < r * 0.35) * grain * leadLine(abs(l - r * 0.35), 0.002); }
+  // Beads of white against the stone, then a strip of colour cut into short lengths.
+  let bead = min(0.026, r * 0.16); if (d < bead) { return white * grain * mix(0.25, 1.0, smoothstep(0.3, 0.42, length(vec2f(fract((p.x + p.y * 1.3) / 0.03) - 0.5, d / bead - 0.5)))) * leadLine(bead - d, 0.002); }
+  let strip = bead + min(0.055, r * 0.2); if (d < strip && r > 0.13) { let k = a * max(l, 0.05) / 0.11; let c = i32(floor(k)) & 3; let edge = 0.5 - abs(fract(k) - 0.5); return select(select(other, gold, c == 1), white, c == 3) * grain * leadLine(min(edge * 0.11, strip - d), lead * 0.8); }
+  let w = r - strip;
+  if (r > 0.27) {
+    // One scene, or four in the largest.
+    let four = r > 0.62; let R = select(w * 0.97, w * 0.43, four); let o = select(q, abs(q) - vec2f(w * 0.47), four); let m = select(q, q - sign(q) * w * 0.47, four); let k = 0.62 / R; let shape = length(o) - R; let which = id + select(vec2f(0.0), vec2f(17.0, 29.0) * step(vec2f(0.0), q) + 1.0, four);
+    if (shape < 0.0) { return roundel(m * k, m * k, shape * k, which, grain, 1.0 / k); }
+    // Between scene and border, leaves on the ground colour.
+    // Lozenges on edge, every other one with a leaf in it, and a thin line of the other colour along the leads between.
+    let g = vec2f(p.x + p.y, p.x - p.y) / 0.19; let f = fract(g) - 0.5; let e = 0.5 - max(abs(f.x), abs(f.y)); let v = vec2f(f.x + f.y, f.x - f.y); let k2 = floor(g); let leafy = ((i32(k2.x) + i32(k2.y)) & 1) == 0; let leaf = min(min(length(v * vec2f(1.6, 1.0) - vec2f(0.0, 0.12)) - 0.13, length(vec2f(abs(v.x), v.y) * vec2f(1.0, 1.5) - vec2f(0.16, -0.02)) - 0.1), max(abs(v.x) - 0.02, abs(v.y + 0.18) - 0.14));
+    var c = ground * (0.8 + 0.4 * rnd(k2, 9.0)); var lines = 9.0; if (leafy) { lines = abs(leaf) * 0.13; if (leaf < 0.0) { c = select(vec3f(0.2, 0.46, 0.16), select(gold, white, rnd(k2, 5.0) < 0.5), rnd(k2, 6.0) < 0.4); } } if (e < 0.05) { c = other; }
+    return c * grain * leadLine(min(min(lines, shape), min(abs(e - 0.05) * 0.13, d - strip)), lead * 0.7);
+  }
+  // A flower on the ground colour, its petals and heart in other glass.
+  let n = 4.0 + 2.0 * floor(rnd(id, 7.0) * 2.99); let petal = w * (0.68 + 0.22 * cos(a * n)); let heart = w * 0.24; let vein = abs(fract(a * n / 6.2832 + 0.5) - 0.5) * l;
+  var c = ground; if (l < petal) { c = select(select(white, gold, odd), other, rnd(id, 8.0) < 0.3) * mix(0.45, 1.0, ink(vein, 0.0012)); } if (l < heart) { c = select(gold, white, odd); }
+  return c * grain * leadLine(min(min(abs(l - petal) * 0.8, abs(l - heart)), select(9.0, (0.5 - abs(fract(a * n / 6.2832) - 0.5)) * l * 6.2832 / n, l > petal)), lead * 0.8);
+}
+/** A round window, with a row of lights below it. */
+fn rose(p: vec2f) -> vec3f {
+  let R = D.eye.y; let o = vec2f(p.x, p.y - D.eye.x); let broken = D.sub.z > 3.5;
+  if (length(o) < R) {
+    let n = i32(textureDimensions(openings).x); let g = (o / R * 0.5 + 0.5) * f32(n) - 0.5; let i = vec2i(floor(g)); let f = g - floor(g); var d = 0.0; var here = vec4f(0.0, 0.0, 0.0, -1.0); var top = 0.0;
+    for (var k = 0; k < 4; k++) { let e = vec2i(k & 1, k >> 1); let t = textureLoad(openings, clamp(i + e, vec2i(0), vec2i(n - 1)), 0); let w = select(1.0 - f.x, f.x, e.x == 1) * select(1.0 - f.y, f.y, e.y == 1); d += t.x * w; if (t.w >= 0.0 && w >= top) { here = t; top = w; } }
+    if (d <= 0.0 || here.w < 0.0) { return vec3f(0.0); }
+    let r = fract(here.w) * 4.0;
+    if (broken) { return mosaic(p) * leadLine(d, 0.004); }
+    return opening(p, o - here.yz, d, r, floor(here.w)) * leadLine(d, 0.003);
+  }
+  for (var i = 0.0; i < D.sub.x; i += 1.0) {
+    let q = vec2f(p.x - (i - (D.sub.x - 1.0) * 0.5) * D.sub.y, p.y); let d = pointed(q, D.arch.x, D.arch.y, D.arch.z, D.arch.w); if (d >= 0.0) { continue; }
+    if (broken && rnd(vec2f(i, 2.0), 31.0) < 0.6) { return mosaic(p) * leadLine(-d, 0.004); }
+    if (fract(D.sub.z * 0.5) > 0.25) { return grisaille(q, d, vec2f(i, 0.0)); }
+    let k = 0.76 / D.arch.x; return medallions((q - vec2f(0.0, D.arch.w)) * k, d * k, i);
+  }
+  return vec3f(0.0);
 }
 /** A new window: weather coming in over the sea, in large pieces drawn out along the wind. No figures, and no lead but what holds it. */
 fn weather(p: vec2f) -> vec3f {
@@ -283,7 +333,7 @@ fn lights(p: vec2f) -> vec3f {
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let p = vec2f((in.uv.x * 2.0 - 1.0) * D.rect.x, mix(D.rect.z, D.rect.y, in.uv.y));
   var c = vec3f(0.0);
-  if (D.rect.w > 5.5) {
+  if (D.rect.w > 11.5) { c = rose(p); } else if (D.rect.w > 5.5) {
     if (D.rect.w > 7.5 && D.rect.w < 8.5) { c = mosaic(p); } else if (D.rect.w > 8.5 && D.rect.w < 9.5) { c = weather(p); } else { c = lights(p); }
   } else if (D.rect.w > 0.5 && D.rect.w < 2.5) {
     for (var i = 0.0; i < D.sub.x; i += 1.0) {

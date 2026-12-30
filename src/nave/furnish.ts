@@ -127,6 +127,8 @@ export function furnish(p: Plan): Furniture {
   // The screen, with its passage left free.
   for (const s of [-1, 1]) solid.push({ lo: [s > 0 ? SCREEN.way : -SCREEN.half, cy + SCREEN.front - 0.2, 0], hi: [s > 0 ? SCREEN.half : -SCREEN.way, cy + SCREEN.back + 0.2, SCREEN.top] });
   spots.screen = { from: [-0.9, cy - 2.6], at: [0, cy + SCREEN.front, 2.95], zoom: 1 };
+  // The round windows, from across the crossing.
+  for (const [name, s] of [['north', -1], ['south', 1]] as const) if (p.history.roses[name]) spots[`${name} rose`] = { from: [-s * 3.2, cy - 0.9], at: [s * p.cross.gable, cy, 11.2], zoom: 1.5 };
   return { mesh: b, bays, letterings, boards, families, pictures, pool, solid, spots };
 }
 
