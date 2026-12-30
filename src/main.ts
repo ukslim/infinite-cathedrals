@@ -1,5 +1,5 @@
 /**
- * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|stalls|altar|organ|south rose|north rose|tomb|ledger|tablet|candles|hatchment|sculpture|new window|chapter house|stations|station 1..14, ?hour=8..16,
+ * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|stalls|altar|organ|south rose|north rose|tomb|ledger|tablet|candles|hatchment|sculpture|new window|chapter house|cloister|garden|stations|station 1..14, ?hour=8..16,
  * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
  * ?lean uses less memory, as touch screens do anyway. ?sticks shows the thumb sticks, which otherwise appear only where there is no mouse or keyboard.
  * ?quiet starts with the panel hidden, ?history with the building's story open. ?time=seconds holds the candle flames as they are then. `/review` shows this page in a frame, and moves the visitor with `visit`.
@@ -61,7 +61,7 @@ async function start() {
     quire: () => { const c = nave.plan.cross; stand(-0.8, c.y + c.half + 1.5, [0.3, c.y + c.half + 30, 7.6]); },
     floor: () => stand(-2.6, -1.2 * nave.plan.bay, [1.5, 3, 0.2]),
   };
-  for (const name of ['screen', 'stalls', 'altar', 'organ', 'south rose', 'north rose', 'window', 'tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window', 'chapter house']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
+  for (const name of ['screen', 'stalls', 'altar', 'organ', 'south rose', 'north rose', 'window', 'tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window', 'chapter house', 'cloister', 'garden']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
   // Each press goes on to the next station, and from the last to the first.
   let station = 0; const visitStation = (n: number) => { const s = nave.furniture.spots[`station ${n}`]; station = n; stand(...s.from, s.at, s.zoom); }; views.stations = () => visitStation((station % 14) + 1);
   for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; b.dataset.view = name; $('views').append(b); }

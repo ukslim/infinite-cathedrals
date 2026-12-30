@@ -11,7 +11,7 @@ describe('switches of the shaders', () => {
   });
   it('are not all used by the glass, or by the shadow map: setting the rest stops the page on an older iPad', () => {
     const light = code('stone', 'light', 'nave');
-    expect(list(light, 'fs')).toBe('CROSSING EAST ASIDE'); expect(list(light, 'fsGlass')).toBe('CROSSING ASIDE'); expect(list(light, 'vsWide')).toBe('ASIDE'); expect(list(code('stone', 'light', 'post'), 'haze')).toBe('CROSSING EAST ASIDE'); expect(list(code('stone', 'light', 'probes'), 'gather')).toBe('CROSSING EAST ASIDE');
+    expect(list(light, 'fs')).toBe('CROSSING EAST ASIDE WALK'); expect(list(light, 'fsGlass')).toBe('CROSSING ASIDE WALK'); expect(list(light, 'vsWide')).toBe('ASIDE WALK'); expect(list(code('stone', 'light', 'post'), 'haze')).toBe('CROSSING EAST ASIDE WALK'); expect(list(code('stone', 'light', 'probes'), 'gather')).toBe('CROSSING EAST ASIDE WALK');
   });
   it('are never set on a pipeline by hand', () => { expect(readFileSync('src/nave/renderer.ts', 'utf8').match(/constants:/g)).toHaveLength(1); });
 });

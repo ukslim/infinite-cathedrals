@@ -291,5 +291,20 @@
     "answer": "Love it",
     "seen": "?x=8.00&y=31.40&yaw=80.0&pitch=6.0&zoom=1.00&hour=10.40#wells",
     "at": "2026-12-30T19:11:22.064Z"
+  },
+  "cloister-1": {
+    "answer": "Love it",
+    "seen": "?x=24.59&y=7.50&yaw=150.8&pitch=1.5&zoom=1.00&hour=10.40#york",
+    "at": "2026-12-30T21:08:48.552Z"
+  },
+  "cloister-garden-1": {
+    "answer": "Love it",
+    "seen": "?x=24.59&y=7.50&yaw=150.8&pitch=1.5&zoom=1.00&hour=10.40#8",
+    "at": "2026-12-30T21:09:00.104Z"
+  },
+  "outside-1": {
+    "answer": "Love it",
+    "seen": "?x=39.23&y=-0.68&yaw=-40.7&pitch=19.0&zoom=0.90&hour=15.50#1",
+    "at": "2026-12-30T21:09:35.263Z"
   }
 }

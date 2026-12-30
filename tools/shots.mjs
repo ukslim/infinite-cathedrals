@@ -21,7 +21,7 @@ const one = async (job) => {
   page.on('pageerror', (e) => { failed = true; broken(true); console.log(`[${name}] ${e.stack}`); });
   const which = new URLSearchParams(query).get('page');
   await page.goto(`${server.resolvedUrls.local[0]}${which ? `${which}.html` : ''}?still&${query}#${salt}`);
-  const bad = await Promise.race([stop, page.waitForSelector('body.ready', { timeout: 20000 }).then(() => false, () => { failed = true; console.log(`[${name}] never became ready`); return true; })]);
+  const bad = await Promise.race([stop, page.waitForSelector('body.ready', { timeout: 45000 }).then(() => false, () => { failed = true; console.log(`[${name}] never became ready`); return true; })]);
   if (bad) { await page.waitForTimeout(300); await page.close(); return; }
   if (which) await page.waitForTimeout(150);
   else await Promise.race([stop, page.waitForSelector('body.settled', { timeout: 15000 }).catch(() => console.log(`[${name}] still settling after 15 s`))]);

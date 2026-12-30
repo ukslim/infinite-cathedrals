@@ -12,7 +12,7 @@ page.on('pageerror', (e) => check('no errors', false, e.stack));
 let told = 0; page.on('console', (m) => { if (m.type() === 'error' && told++ < 3) check('no errors', false, m.text().slice(0, 900)); });
 await page.addInitScript(() => {
   Object.defineProperty(GPUSupportedLimits.prototype, 'maxStorageBufferBindingSize', { get: () => 134217728 }); Object.defineProperty(GPUSupportedLimits.prototype, 'maxBufferSize', { get: () => 268435456 });
-  let now = 0; window.most = 0; const add = (n) => { now += n; window.most = Math.max(window.most, now); }, size = { rgba16float: 8, rgba32float: 16, r8unorm: 1 };
+  let now = 0; window.most = 0; const add = (n) => { now += n; window.most = Math.max(window.most, now); }, size = { depth16unorm: 2, rgba16float: 8, rgba32float: 16, r8unorm: 1 };
   const watch = (kind, bytes) => { const make = GPUDevice.prototype[kind]; GPUDevice.prototype[kind] = function (x) { const o = make.call(this, x), n = bytes(x), end = o.destroy.bind(o); let gone = false; add(n); o.destroy = () => { if (!gone) { gone = true; add(-n); } end(); }; return o; }; };
   watch('createBuffer', (x) => x.size); watch('createTexture', (x) => [...x.size].reduce((a, b) => a * b, 1) * (size[x.format] ?? 4) * ((x.mipLevelCount ?? 1) > 1 ? 4 / 3 : 1));
 });

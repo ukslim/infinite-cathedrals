@@ -237,3 +237,20 @@ While a building went up, the page said only "Raising the walls". It now says wh
 
 ### On an iPad
 Neither Safari nor Chrome on the user's iPad would start: "Fragment library could not be created". Every browser on an iPad is Safari underneath, and everything here had been tested in Chrome on a Mac. The shaders have three switches, for the parts of the building they serve, and the page set all three on every shader. The glass has no use for one of them. The rules allow that, but older Safari refuses, and gives no reason. Reading its source showed why, and imitating the old rule in a small test browser gave the same words. The page now works out which switches each shader uses. No picture: there was nothing to see.
+
+### The cloister, and the church from outside
+The first place under an open sky: four vaulted walks round a garden, reached from the chapter house by a dark passage. From the garden the church itself shows over the roofs, so for the first time it needed an outside: tower, transept, flying buttresses, lead roofs, and in some buildings a spire. The history decides the period of the walks, the vault over them, and whether a well, a broken cross or a labyrinth stands in the grass. It worked at the first attempt, which nothing here had done before.
+- `39-cloister-1-first-picture`, `39-cloister-8-wells`, `39-cloister-9-york-walk`, `39-cloister-10-spire`, `39-cloister-11-labyrinth`
+
+1. **Camouflage again.** Streaks of soot on the outside walls were as large as the windows, and made them look like army tents. The dust in the air, right for a dim church, hung over the garden as a brown fog, and the eye, which gets used to the colour of candlelight, tried to do the same to the sky. `39-cloister-3-camouflage-and-brown-sky`
+2. **Woodworm.** The slender bars of the openings had knocks as deep as those of the walls. `39-cloister-2-worm-eaten-tracery`
+3. **Fans in mid-air.** Fan vaults hung half a metre over the shafts that should carry them. The same code is right for the tower, where the gap is lost in the size of it. `39-cloister-4-fans-in-mid-air`
+4. **Sun through a wall.** The cloister's map of shadows did not know of the passage next door, so the sun shone in where there is a roof. `39-cloister-5-sun-leaks-at-the-door`, `39-cloister-12-from-the-passage`
+5. **Smudged clouds**, then one sky for all: the same cloud stood over every cathedral in England. `39-cloister-6-smudged-clouds`, `39-cloister-13-six-buildings`
+6. **Buttresses indoors.** The outside is made of the backs of walls that already stood, and where the two did not agree, great white posts hung in the crossing. They were hidden in ordinary use, but a glimpse through two doorways might have let them in. A test that draws everything showed it. Now the outside is never drawn from inside the church. `39-cloister-7-buttresses-indoors`
+
+The cloister nearly undid the repair for the iPad. It pushed a phone just over the memory allowed. Listing what was using it showed that the stones themselves took most, a third of it for detail finer than a phone can show. Without that, the page needs less than it did before there was a cloister. No picture: nothing looks different.
+
+A step too short to see was found by a test that walks: sixteen centimetres of floor were missing in the new doorway, and nobody could have got to the cloister at all.
+
+The user loved the chapter house, and asked that its tiles differ from building to building. They now differ in pattern, in the size of the panels, and in how they are laid. `37-chapter-10-floors-differ`

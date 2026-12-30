@@ -161,6 +161,7 @@ export function furnish(p: Plan): Furniture {
   // The round windows, from across the crossing.
   for (const [name, s] of [['north', -1], ['south', 1]] as const) if (p.history.roses[name]) spots[`${name} rose`] = { from: [-s * 3.2, cy - 0.9], at: [s * p.cross.gable, cy, 11.2], zoom: 1.5 };
   { const h = p.chapter; spots['chapter house'] = { from: [h.x - h.wall + 1.75, h.y - 3.5], at: [h.x + 3.6, h.y - 1.0, 4.7], zoom: 1 }; }
+  { const k = p.cloister, m = k.half + k.wide * 0.42; spots.cloister = { from: [k.x - m, k.y + k.half - 0.6], at: [k.x - m + 0.75, k.y, 1.95], zoom: 1 }; spots.garden = { from: [k.x + k.half * 0.62, k.y - k.half * 0.74], at: [k.x - k.half * 0.55, k.y + k.half * 0.62, 8.6], zoom: 0.9 }; }
   return { mesh: b, stations, bays, letterings, boards, families, pictures, pool, solid, spots };
 }
 

@@ -21,15 +21,23 @@ export const crossField = (p: Plan, rough = 0.125): Field => {
   };
 };
 /** The chapter house and its passage, about the middle of the room. */
-export const chapterField = ({ glass, passage, thick, narrow, ridge, crown }: Plan['chapter'], rough = 0.15): Field => {
+export const chapterField = ({ glass, passage, thick, narrow, ridge, crown }: Plan['chapter'], mid: number, rough = 0.15): Field => {
   const west = passage[0] - 2 * thick, slant = Math.SQRT1_2;
   return {
     lo: [west, -glass - 0.5, -0.35], size: [glass + 0.5 - west, 2 * glass + 1, ridge + crown + 0.9], rough, wraps: false, from: [2.5, 1.5, 1.6],
-    beyond: (x, y0, z) => { const y = Math.abs(y0), ax = Math.abs(x); return x < -glass ? y > narrow + 0.3 || z > 4.6 : Math.max(ax, y, (ax + y) * slant) > glass + 0.03; },
+    beyond: (x, y0, z) => { const y = Math.abs(y0), ax = Math.abs(x); return x < -glass ? (y0 > 0 ? y > narrow + 0.3 : y > (Math.abs(x - mid) < 1.3 ? narrow + 2 * thick + 0.03 : narrow + 0.03)) || z > 4.6 : Math.max(ax, y, (ax + y) * slant) > glass + 0.03; },
   };
 };
-/** The materials that `COLOUR` in flood.wgsl knows: the first seven as they are, then oak. The rest pass for one of these. */
-const OAK = 7, kindOf = (m: number) => (m === M.incised ? M.ashlar : m === M.timber || m === M.tile ? M.floor : m === M.limned ? M.dressed : m === M.oak || m === M.starred ? OAK : Math.min(m, M.alabaster));
+/** The cloister with its garden and slype, about the middle of the garden. The sky over the garden counts as air. */
+export const walkField = ({ cloister: k, chapter: h }: Plan, rough = 0.15): Field => {
+  const out = k.half + k.wide + 0.5, end = k.slype[1] - k.y + 2 * h.thick;
+  return {
+    lo: [-out, -out, -0.35], size: [2 * out, out + end + 0.3, k.back + 0.75], rough, wraps: false, from: [3, 3, 1.6],
+    beyond: (x, y, z) => x < -out + 0.22 || x > out - 0.22 || y < -out + 0.22 || (y > out - 0.22 && (x > -k.half + 0.25 || y > end + 0.03 || z > k.ridge + 0.4)),
+  };
+};
+/** The materials that `COLOUR` in flood.wgsl knows: the first seven as they are, then oak and grass. The rest pass for one of these. */
+const OAK = 7, GRASS = 8, kindOf = (m: number) => (m === M.incised ? M.ashlar : m === M.timber || m === M.tile ? M.floor : m === M.limned ? M.dressed : m === M.oak || m === M.starred ? OAK : m === M.garth ? GRASS : m === M.lead || m === M.leaded ? M.floor : Math.min(m, M.alabaster));
 /** Part of the building, with the triangles to use and where it is moved to. */
 export interface Piece { b: Builder; index?: ArrayLike<number>; move?: (v: P3) => P3 }
 

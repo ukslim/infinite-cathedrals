@@ -85,10 +85,10 @@ export function bent(b: Builder, pts: V3[], p: Profile, up: V3 = [0, 0, 1]) {
 /** Height of a fan at a distance from its springing, as a share of the way up: steep, then nearly flat. */
 export const fanRise = (u: number) => Math.sqrt(1 - (1 - Math.min(1, Math.max(0, u))) ** 2.3);
 /** Fan vault: from each corner a trumpet of equal ribs, cut off where it meets its neighbours, with rings of small arches across them. */
-export function fan(b: Builder, x0: number, x1: number, bay: number, spring: number, ridge: number, big: Profile, sides: Sides): V3[] {
+export function fan(b: Builder, x0: number, x1: number, bay: number, spring: number, ridge: number, big: Profile, sides: Sides, /** How far from the wall the ribs begin. A small vault rises so fast there that it would leave a gap over the shaft. */ R0 = 0.02): V3[] {
   const y1 = bay / 2, cx = (x0 + x1) / 2, X = (x1 - x0) / 2, H = ridge - spring, small = rib(0.15, 0.14), fine = rib(0.07, 0.07), SPLIT = 8, z = (r: number) => spring + H * fanRise(r / X);
   for (const sy of [-1, 1]) for (const sx of [-1, 1]) {
-    const at = (g: number, r: number, lift = 0): V3 => { const w = z(r); return [cx + sx * (X - Math.cos(g) * r), sy * (y1 - Math.sin(g) * r), w + lift]; }, edge = (g: number) => Math.min(X / Math.max(1e-6, Math.cos(g)), y1 / Math.max(1e-6, Math.sin(g))), R0 = 0.02, corner = Math.atan2(y1, X);
+    const at = (g: number, r: number, lift = 0): V3 => { const w = z(r); return [cx + sx * (X - Math.cos(g) * r), sy * (y1 - Math.sin(g) * r), w + lift]; }, edge = (g: number) => Math.min(X / Math.max(1e-6, Math.cos(g)), y1 / Math.max(1e-6, Math.sin(g))), corner = Math.atan2(y1, X);
     const pts = (n: number, f: (t: number) => [number, number]) => Array.from({ length: n + 1 }, (_, i) => at(...f(i / n)));
     // The surface, in two parts either side of the corner so that its edge is straight.
     for (const [g0, g1, n] of [[0, corner, 7], [corner, Math.PI / 2, 12]] as const) b.grid(29, n + 1, M.web, (i, j) => {

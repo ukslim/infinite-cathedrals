@@ -22,12 +22,12 @@ const frames = await page.evaluate(async (sizes) => {
   window.requestAnimationFrame = () => 0; // stop the page's own drawing
   await new Promise((r) => setTimeout(r, 400));
   const nave = window.nave, d = nave.d, y = nave.plan.cross.y, sun = { dir: [0.614, 0.4, 0.68], colour: [16.6, 14, 10.6], day: 1 }, out = {}, at = (x, y, yaw, pitch, zoom = 1) => ({ eye: [x, y, 1.65], yaw, pitch, fov: 2 * Math.atan(0.554 / zoom) });
-  const views = { 'down the nave': (t) => at(-0.9, -24 + 1.7 * t, 0.03, 0.1), crossing: (t) => at(-1.4, y - 9.5 + 1.7 * t, 0.16, 0.46), transept: (t) => at(-3 + 1.7 * t, y - 1.6, 1.48, 0.22), aisle: (t) => at(8.5, -12 + 1.7 * t, 0.05, 0.1), screen: (t) => at(-0.9 + 1.2 * t, y - 2.6, 0.1, 0.18), 'screen, 4x': (t) => at(-2.2 + 0.5 * t, y + 1.4, 0.08, 0.42, 4), 'boss, 13x': (t) => at(0.6 + 0.05 * t, -5.2, -0.1, 1.28, 13) };
+  const k = nave.plan.cloister, views = { 'down the nave': (t) => at(-0.9, -24 + 1.7 * t, 0.03, 0.1), crossing: (t) => at(-1.4, y - 9.5 + 1.7 * t, 0.16, 0.46), transept: (t) => at(-3 + 1.7 * t, y - 1.6, 1.48, 0.22), aisle: (t) => at(8.5, -12 + 1.7 * t, 0.05, 0.1), ...(k && { cloister: (t) => at(k.x - k.half - k.wide * 0.42, k.y + 5 - 1.7 * t, 2.9, 0.06), garden: (t) => at(k.x + k.half * 0.55, k.y - k.half * 0.6 + 1.7 * t, -0.7, 0.3) }), screen: (t) => at(-0.9 + 1.2 * t, y - 2.6, 0.1, 0.18), 'screen, 4x': (t) => at(-2.2 + 0.5 * t, y + 1.4, 0.08, 0.42, 4), 'boss, 13x': (t) => at(0.6 + 0.05 * t, -5.2, -0.1, 1.28, 13) };
   for (const s of sizes) {
     const [w, h, share] = s.split(/[x@]/).map(Number), target = d.createTexture({ size: [w, h], format: navigator.gpu.getPreferredCanvasFormat(), usage: GPUTextureUsage.RENDER_ATTACHMENT });
     for (const [name, look] of Object.entries(views)) { nave.share = share || 1;
       for (let i = 0; i < 40; i++) { nave.draw(target, look(0), sun); await d.queue.onSubmittedWorkDone(); if (i > 4 && !nave.carvings.waiting) break; }
-      nave.rounds = { bay: 999, cross: 999 }; // bounced light is only gathered for a few seconds after the sun moves
+      nave.rounds = { bay: 999, cross: 999, aside: 999, walk: 999 }; // bounced light is only gathered for a few seconds after the sun moves
       const flying = []; let cpu = 0; const go = async (n) => { for (let i = 0; i < n; i++) { const t = performance.now(); nave.draw(target, look(i / 60), sun); cpu += performance.now() - t; flying.push(d.queue.onSubmittedWorkDone()); if (flying.length > 2) await flying.shift(); } await Promise.all(flying.splice(0)); };
       await go(12); cpu = 0; const t = performance.now(); await go(36); out[name] ??= {}; out[name][s] = +((performance.now() - t) / 36).toFixed(1); out[name]['of that, CPU'] = +(cpu / 36).toFixed(1);
     }

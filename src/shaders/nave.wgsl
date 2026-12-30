@@ -73,25 +73,83 @@ fn scarred(p: vec3f, n: vec3f, px: f32, wear: f32) -> vec3f {
 fn pock(p: vec3f, px: f32) -> f32 { return (noise(p * 11.0) - 0.5) * 0.007 - pow(smoothstep(0.58, 1.0, noise(p * 31.0 + 3.0 + 1.5 * noise(p * 23.0))), 1.5) * 0.0026 * seen(0.03, px) + (noise(p * 130.0) - 0.5) * 0.0006 * seen(0.008, px); }
 /** Clay tiles inlaid with white clay under a yellow glaze, set cornerwise in panels, with borders of plain dark ones. Feet have taken off the glaze, and then the pattern. */
 fn tiles(p: vec3f, n0: vec3f, px: f32) -> Surface {
-  let r = p.xy - F.house.xy; let g = vec2f(r.x + r.y, r.x - r.y) * 0.70711 / 0.152 + 0.5; let id = floor(g); let f = fract(g) - 0.5; let blur = px / 0.152 + 0.012;
-  let own = i32(abs(fract(dot(F.house, vec4f(13.71, 57.31, 91.17, 3.33)))) * 9973.0) * 31; let block = floor((id + 0.5) / 9.0); let q = id - block * 9.0; let h = hash3(vec3i(vec2i(id), 7 + own)); let kind = i32(floor(hash3(vec3i(vec2i(block), 11 + own)) * 4.99));
+  let r = p.xy - F.house.xy; let seed = fract(dot(F.house, vec4f(13.71, 57.31, 91.17, 3.33))); let own = i32(abs(seed) * 9973.0) * 31;
+  // Every chapter bought other tiles, and laid them its own way: square or cornerwise, in larger or smaller panels, of a few patterns or of many.
+  let across = select(8.0, select(6.0, 12.0, hash3(vec3i(own, 2, 1)) > 0.55), hash3(vec3i(own, 1, 1)) > 0.45); let square_ = hash3(vec3i(own, 3, 1)) > 0.6; let few = hash3(vec3i(own, 4, 1)) > 0.4;
+  let g = select(vec2f(r.x + r.y, r.x - r.y) * 0.70711, r, square_) / 0.152 + 0.5; let id = floor(g); let f = fract(g) - 0.5; let blur = px / 0.152 + 0.012;
+  let block = floor((id + 0.5) / (across + 1.0)); let q = id - block * (across + 1.0); let h = hash3(vec3i(vec2i(id), 7 + own)); let first = hash3(vec3i(own, 5, 1)) * 7.99; let which = select(hash3(vec3i(vec2i(block), 11 + own)) * 7.99, first + 3.0 * f32((i32(block.x) + i32(block.y)) & 1), few); let kind = i32(floor(which)) % 8;
   let border = q.x < 0.5 || q.y < 0.5; let joint_ = (0.5 - max(abs(f.x), abs(f.y))) * 0.152;
-  // Panels are eight tiles across, and four tiles together make one figure.
+  // Panels are an even number of tiles across, and four tiles together make one figure.
   let c = (q - 1.0) - 2.0 * floor((q - 1.0) * 0.5) + f + 0.5 - 1.0; let l = length(c); let a = atan2(c.y, c.x); var d = 1.0; let fl = length(f); let fa = atan2(f.y, f.x);
   switch (kind) {
     case 0: { d = min(abs(l - 0.82) - 0.055, max(l - 0.62 * abs(cos(a * 2.0)), 0.12 - l)); d = min(d, length(abs(c) - 0.86) - 0.09); }        // a flower in a ring
     case 1: { d = min(abs(abs(c.x) + abs(c.y) - 0.86) - 0.05, max(l - 0.3 - 0.24 * cos(a * 8.0), 0.1 - l)); d = min(d, abs(length(abs(c) - 1.0) - 0.36) - 0.045); } // a star in a lozenge
     case 2: { let u = length(abs(c) - vec2f(0.4)); d = min(abs(u - 0.4) - 0.05, l - 0.13); d = max(d, 0.32 - max(abs(c.x), abs(c.y)) - 0.24); }                              // four foils
     case 3: { d = min(max(fl - 0.36 * pow(abs(cos(fa * 2.0 + 0.785)), 0.6), 0.06 - fl), abs(max(abs(f.x), abs(f.y)) - 0.42) - 0.022); }                         // a leaf cross on every tile
+    case 4: { let u = fract(vec2f(c.x + 0.5 * f32(i32(floor(c.y * 2.0 + 8.0)) & 1), c.y * 2.0)) - vec2f(0.5, 0.0); d = min(abs(length(u * vec2f(1.0, 0.62)) - 0.46) - 0.05, abs(length(u * vec2f(1.0, 0.62)) - 0.24) - 0.045); }                // fish scales
+    case 5: { let k = abs(fract((c.x + c.y) * 1.0) - 0.5); let m = abs(fract((c.x - c.y) * 1.0) - 0.5); d = min(max(abs(k - 0.25) - 0.07, 0.1 - m), max(abs(m - 0.25) - 0.07, 0.1 - k)); d = min(d, l - 0.1); }                            // a lattice of straps
+    case 6: { let w = abs(c); d = min(abs(max(w.x, w.y) - 0.86) - 0.05, max(l - 0.7, 0.5 - l) ); d = min(d, max(min(w.x, w.y) - 0.07, l - 0.52)); d = min(d, length(w - 0.66) - 0.08); }                                                       // a wheel cross
     default: { d = min(abs(l - 0.9) - 0.05, abs(l - 0.68) - 0.03); let fleur = max(abs(c.x) - 0.075 - 0.2 * smoothstep(-0.1, 0.35, c.y) * smoothstep(0.62, 0.3, c.y), abs(c.y) - 0.52); d = min(d, max(fleur, l - 0.58)); d = min(d, max(abs(c.y + 0.12) - 0.05, abs(c.x) - 0.24)); } // a lily
   }
   let paths = smoothstep(0.95, 0.35, abs(length(r) - 0.62 * F.house.w) / 1.6); let worn = clamp(0.36 + 0.5 * paths + 0.5 * (noise(vec3f(r * 1.3, 3.0)) - 0.5) + 0.3 * (h - 0.5), 0.0, 1.0); let rubbed = smoothstep(0.98 - 0.62 * worn, 1.12 - 0.62 * worn, noise(vec3f(r * 17.0, 1.0)) * 0.62 + noise(vec3f(r * 61.0, 2.0)) * 0.38 + 0.12);
   let clay = mix(vec3f(0.2, 0.062, 0.034), vec3f(0.3, 0.115, 0.055), h) * (0.8 + 0.35 * noise(vec3f(r * 23.0, 5.0))); let slip = mix(vec3f(0.58, 0.4, 0.17), vec3f(0.62, 0.52, 0.36), worn);
   var colour = mix(clay, slip, smoothstep(blur, -blur, d) * (1.0 - 0.9 * rubbed) * min(0.09 / px, 1.0)); if (px > 0.09) { colour = mix(clay, slip, 0.3); }
-  if (border) { colour = select(vec3f(0.032, 0.036, 0.03), vec3f(0.34, 0.24, 0.1), q.x < 0.5 && q.y < 0.5) * (0.8 + 0.5 * h); colour = mix(colour, clay, rubbed * 0.8); }
+  if (border) { colour = select(select(vec3f(0.032, 0.036, 0.03), vec3f(0.035, 0.07, 0.03), hash3(vec3i(own, 6, 1)) > 0.6), vec3f(0.34, 0.24, 0.1), q.x < 0.5 && q.y < 0.5) * (0.8 + 0.5 * h); colour = mix(colour, clay, rubbed * 0.8); }
   let gap = joint(joint_, px); let tilt = vec3f(hash3(vec3i(vec2i(id), 23)) - 0.5, hash3(vec3i(vec2i(id), 29)) - 0.5, 0.0) * 0.022;
   let dip = (vec3f(noise(vec3f(r * 9.0, 1.0)), noise(vec3f(r * 9.0, 2.0)), 0.5) - 0.5) * 0.02;
   return Surface(mix(colour, vec3f(0.12, 0.1, 0.08), gap * 0.85), mix(0.2 + 0.3 * worn + 0.12 * rubbed, 0.9, gap), normalize(n0 + tilt + dip));
+}
+/** Flags of the cloister: rows of mixed width, some of them old gravestones, worn hollow and never polished. */
+fn flags(p: vec3f, n0: vec3f, px: f32) -> Surface {
+  let g = p.xy - F.garth.xy; let across = select(g.x, g.y, abs(g.x) > abs(g.y)); let along_walk = select(g.y, g.x, abs(g.x) > abs(g.y)); // rows run across each walk
+  let row = floor(across / 0.72 + 0.4); let r = hash3(vec3i(i32(row), 57, 9)); let w = 0.52 + 0.5 * r; let t = along_walk / w + r * 7.0; let k = floor(t); let id = hash3(vec3i(i32(row), i32(k), 41));
+  let d = min(min(fract(across / 0.72 + 0.4), 1.0 - fract(across / 0.72 + 0.4)) * 0.72, min(fract(t), 1.0 - fract(t)) * w); let q = vec3f(p.xy, 2.0);
+  var c = calm(limestone(p + 13.7, px, F.planes.w).colour) * mix(vec3f(1.0), F.stone.rgb, 0.5) * mix(vec3f(0.5, 0.49, 0.47), vec3f(0.86, 0.8, 0.71), id) * 0.8;
+  if (id > 0.9) { c = marble(p + 13.7, px).colour * 1.5 + 0.045; }
+  let worn = noise(q * 2.3) * 0.6 + noise(q * 11.0) * 0.4; c *= 0.75 + 0.4 * worn; c = mix(c, vec3f(0.09, 0.105, 0.055), 0.4 * smoothstep(0.5, 0.75, noise(q * 1.1 + 9.0) * 0.6 + noise(q * 7.0) * 0.4) * smoothstep(1.6, 0.2, max(abs(g.x), abs(g.y)) - F.garth.z)); // green where the rain drives in
+  let gap = joint(d - 0.004 * noise(q * 13.0), px); let tilt = vec3f(hash3(vec3i(i32(row), i32(k), 23)) - 0.5, hash3(vec3i(i32(row), i32(k), 29)) - 0.5, 0.0) * 0.03;
+  return Surface(mix(c, c * 0.32, gap * 0.85), 0.62 + 0.2 * worn, scarred(p, normalize(n0 + tilt), px, 0.6));
+}
+/** One turn of a labyrinth: 1 on its path, 0 on the grass between. Rings of stone, joined where the way turns back. */
+fn labyrinth(g: vec2f, px: f32) -> f32 {
+  let r = length(g); let pitch = 0.78; let n = 8.0; let k = r / pitch - 0.9; if (k < 0.0) { return step(r, 0.72); } if (k > n) { return 0.0; }
+  let ring = floor(k); let f = (fract(k) - 0.5) * pitch; let blur = px * 0.5 + 0.012; let half_ = 0.25;
+  // Walls stand on the lines between rings, and one more runs out from the middle to the edge, along +x. Each ring's path stops short of it, and gets by to the next at alternate sides.
+  let a = atan2(g.y, g.x); let off = a * r; let gate = select(-1.0, 1.0, (i32(ring) & 1) == 0);
+  var on = smoothstep(half_ + blur, half_ - blur, abs(f));
+  let across = off * gate; let near = smoothstep(0.62 + blur, 0.62 - blur, abs(across - 0.62) + 0.33); // a short way between this ring and the next one out
+  if (g.x > 0.0) { on *= smoothstep(0.14 - blur, 0.14 + blur, abs(off)); if (across > 0.0 && f > 0.0 && ring < n - 0.5) { on = max(on, near); } let below = off * -gate; if (below > 0.0 && f < 0.0) { on = max(on, smoothstep(0.62 + blur, 0.62 - blur, abs(below - 0.62) + 0.33)); } }
+  return on;
+}
+/** The garden: a lawn mown in stripes, paths to whatever stands in the middle, or a labyrinth of stone let into the grass. */
+fn lawn(p: vec3f, n0: vec3f, px: f32) -> Surface {
+  let g = p.xy - F.garth.xy; let q = vec3f(p.xy, 1.0); let away = max(abs(g.x), abs(g.y)); let r = length(g); var stone = 0.0; let edge = 0.03 * (noise(q * 9.0) - 0.5) + 0.012 * (noise(q * 37.0) - 0.5); let blur = px * 0.5 + 0.01;
+  if (F.garth.w > 1.5) { stone = labyrinth(g + edge, px); if (r > 6.9) { stone = max(stone, smoothstep(0.55 + blur, 0.55 - blur, min(abs(g.x), abs(g.y)) + edge)); } }
+  else { let wide = select(0.72, 0.6, F.garth.w > 0.5); stone = max(smoothstep(wide + blur, wide - blur, min(abs(g.x), abs(g.y)) + edge), smoothstep(2.75 + blur, 2.75 - blur, r + edge)); }
+  stone = max(stone, smoothstep(F.garth.z - 0.42 - blur, F.garth.z - 0.42 + blur, away + edge)); // a gutter of stone along the walls
+  // Grass: blades are far smaller than a pixel from anywhere but one's own feet, so mostly tufts, stripes and the odd daisy.
+  let stripe = smoothstep(-0.12, 0.12, sin((g.x + g.y) * 0.70711 * PI / 0.62)); let tuft = noise(q * 5.0) * 0.4 + noise(q * 23.0) * 0.35 + noise(q * vec3f(190.0, 90.0, 1.0)) * 0.5 * seen(0.008, px);
+  var c = mix(vec3f(0.032, 0.062, 0.012), vec3f(0.075, 0.125, 0.026), clamp(tuft, 0.0, 1.0)) * mix(0.82, 1.18, stripe); c = mix(c, vec3f(0.12, 0.115, 0.04), 0.5 * smoothstep(0.55, 0.8, noise(q * 0.7 + 3.0) * 0.6 + noise(q * 3.1) * 0.4));
+  let cell = floor(p.xy / 0.23); let at = (fract(p.xy / 0.23) - 0.5) * 0.23 - (vec2f(hash3(vec3i(vec2i(cell), 3)), hash3(vec3i(vec2i(cell), 4))) - 0.5) * 0.16; let daisy = step(0.9 - 0.25 * smoothstep(0.5, 0.7, noise(q * 0.6 + 30.0)), hash3(vec3i(vec2i(cell), 5))) * smoothstep(0.011 + px * 0.5, 0.008, length(at)) * min(0.02 / px, 1.0);
+  c = mix(c, mix(vec3f(0.75, 0.74, 0.68), vec3f(0.7, 0.45, 0.04), smoothstep(0.004, 0.003, length(at))), daisy);
+  var n = normalize(n0 + (vec3f(noise(q * 31.0), noise(q * 31.0 + 7.0), 0.5) - 0.5) * 0.5 * seen(0.03, px));
+  if (stone > 0.01) {
+    let s = flags(p, n0, px); let moss = 0.45 * smoothstep(0.45, 0.7, noise(q * 3.0 + 5.0) * 0.5 + noise(q * 17.0) * 0.5); c = mix(c, mix(s.colour * 1.1, vec3f(0.06, 0.085, 0.025), moss), stone); n = normalize(mix(n, s.n, stone));
+  }
+  return Surface(c, 0.9, n);
+}
+/** Clouds of a fair day, drawn on a ceiling far overhead, and the sun. */
+fn heavens(d: vec3f, sharp: bool) -> vec3f {
+  let up = max(d.z, 0.02); let own = fract(dot(F.house, vec4f(13.71, 57.31, 91.17, 3.33))); let high = d.xy / (up + 0.12) * 1.5 + vec2f(7.0 + 60.0 * own, 7.0 + 37.0 * fract(own * 17.0)); // every building has a sky of its own
+  let lit = 0.25 + 0.75 * F.extra.y;
+  var c = mix(vec3f(0.66, 0.77, 0.92), vec3f(0.2, 0.38, 0.8), pow(clamp(d.z, 0.0, 1.0), 0.55)) * 0.95 * lit;
+  // Heaps of cloud, eaten away at the edges by finer and finer noise. Their undersides are greyer the thicker they are.
+  let warp = vec2f(noise(vec3f(high * 0.7, 3.0)), noise(vec3f(high * 0.7, 8.0))) * 1.1; let heap = noise(vec3f((high + warp) * 0.62, 1.0));
+  var f = 0.0; var a = 0.5; var q = (high + warp * 0.6) * 1.9; let N = select(2, 6, sharp); for (var i = 0; i < N; i++) { f += a * noise(vec3f(q, 1.0 + f32(i))); q = mat2x2f(1.68, 1.26, -1.26, 1.68) * q; a *= 0.58; }
+  let g = max(dot(d, F.sun), 0.0); let thick = heap * 0.62 + f / select(0.79, 1.14, sharp) * 0.42 - 0.46 - 0.1 * fract(own * 41.0); let body = smoothstep(0.0, 0.11, thick) * smoothstep(0.02, 0.2, d.z); let shade = smoothstep(0.05, 0.24, thick);
+  let cloud = (mix(vec3f(3.0, 2.95, 2.85), vec3f(1.15, 1.22, 1.36), shade * 0.85) * (0.86 + 0.3 * f) + F.sunColour * 0.07 * pow(g, 5.0) * (1.0 - shade)) * lit;
+  c = mix(c, cloud, body * 0.92); c += F.sunColour * (0.02 * pow(g, 8.0) + 0.12 * pow(g, 90.0) + 25.0 * smoothstep(0.99995, 0.99998, g)) * (1.0 - body * 0.8);
+  return c;
 }
 fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   let p = in.p; let warmth = F.planes.w;
@@ -133,6 +191,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       let f = abs(fract(in.uv.x / 0.37 + 0.45) - 0.5); gap = joint((0.5 - f) * 0.37, px); tooled = 0.3;
     }
     case 3u: {
+      if (WALK) { return flags(p, n, px); }
       // Flagstones: rows across the nave, some of dark stone.
       let row = floor(p.y / 0.64 + 0.27); let r = hash3(vec3i(i32(row), 91, 2));
       let w = 0.62 + 0.36 * r; let t = p.x / w + r * 5.0; let k = floor(t); let id = hash3(vec3i(i32(row), i32(k), 17));
@@ -296,6 +355,20 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       return Surface(t.rgb * clamp(1.0 + 1.1 * dot(m, up * 0.85 - right * 0.4), 0.35, 1.8), array<f32, 4>(0.8, 0.2, 0.36, 0.46)[(in.layer >> 4) & 3], m);
     }
     case 25u: { return tiles(p, n, px); }
+    case 26u: {
+      // Sheets of lead, dressed over a roll of wood wherever two meet, and grey with age.
+      let sheet = in.uv.x / 0.62; let k = floor(sheet); let f = (fract(sheet) - 0.5) * 0.62; let edge = 0.31 - abs(f); let drip = fract(in.uv.y / 2.1 + 0.37 * hash3(vec3i(i32(k), 2, 6))) * 2.1; let side = normalize(cross(vec3f(0.0, 0.0, 1.0), n0) + vec3f(1e-5));
+      let streak = noise(vec3f(in.uv.x * 9.0, in.uv.y * 0.6, 4.0)) * 0.6 + noise(vec3f(in.uv.x * 41.0, in.uv.y * 1.9, 5.0)) * 0.4; var c = mix(vec3f(0.15, 0.158, 0.17), vec3f(0.36, 0.37, 0.38), streak) * (0.88 + 0.24 * hash3(vec3i(i32(k), i32(floor(in.uv.y / 2.1)), 7)));
+      c *= 1.0 - 0.45 * smoothstep(0.05 + px, 0.03, abs(edge - 0.05)) - 0.4 * smoothstep(0.012 + px, 0.0, drip) * min(0.03 / px, 1.0);
+      return Surface(c, 0.55, normalize(n0 + side * sign(f) * -0.9 * smoothstep(0.05, 0.02, edge) * smoothstep(0.0, 0.02, edge) * seen(0.05, px) + (vec3f(noise(p * 5.0), noise(p * 5.0 + 9.0), 0.5) - 0.5) * 0.12));
+    }
+    case 27u: { return lawn(p, n, px); }
+    case 29u: {
+      // Windows by day, from outside: dark, crossed with lead, each quarry leaning its own way.
+      let g = vec2f(p.x + p.y, p.z) / vec2f(0.17, 0.24); let u = vec2f(g.x + g.y, g.x - g.y); let id = floor(u); let f = 0.5 - abs(fract(u) - 0.5); let lead = smoothstep(0.045 + px * 2.0, 0.03, min(f.x, f.y)) * min(0.03 / px, 1.0);
+      let bend = vec3f(hash3(vec3i(vec2i(id), 11)) - 0.5, hash3(vec3i(vec2i(id), 12)) - 0.5, hash3(vec3i(vec2i(id), 13)) - 0.5) * 0.14 * seen(0.3, px);
+      return Surface(mix(vec3f(0.012, 0.015, 0.017) * (0.6 + 0.9 * hash3(vec3i(vec2i(id), 14))), vec3f(0.05, 0.052, 0.055), lead), mix(0.12, 0.7, lead), normalize(n0 + bend));
+    }
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
     default: {}
   }
@@ -306,6 +379,15 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   }
   var c = s.colour * (0.9 + 0.22 * tone) * mix(vec3f(1.0), vec3f(1.03, 0.98, 0.9), hash3(vec3i(i32(tone * 997.0), 3, 3)));
   c *= 0.93 + 0.14 * noise(vec3f(p.xy * 0.9, p.z * 0.35)); // damp, soot and cleaning
+  if (WALK) {
+    // Out of doors: lichen in spots, black where rain never washes, and green low down and wherever it stays wet.
+    let coat = noise(p * 1.7 + 11.0) * 0.55 + noise(p * 8.0) * 0.3 + noise(p * 33.0) * 0.15; let away_ = max(abs(p.x - F.garth.x), abs(p.y - F.garth.y)) - F.garth.z; let bare_ = smoothstep(0.75, 0.05, away_) + smoothstep(5.6, 6.6, p.z);
+    let old = clamp(bare_, 0.0, 1.0); let run = noise(vec3f(p.xy * 2.3, p.z * 0.22) + 5.0) * 0.55 + noise(vec3f(p.xy * 11.0, p.z * 0.7)) * 0.3 + noise(vec3f(p.xy * 43.0, p.z * 3.0)) * 0.15;
+    c *= mix(1.0, 0.8 + 0.4 * coat, old); c = mix(c, vec3f(dot(c, vec3f(0.33))) * vec3f(1.02, 1.0, 0.95), 0.4 * old); // weathered grey
+    c *= 1.0 - old * (0.34 * smoothstep(0.46, 0.76, run) + 0.5 * (1.0 - clamp(in.open, 0.0, 1.0)));
+    let wet = smoothstep(1.15, 0.0, p.z + 0.5 * (noise(p * 2.7) - 0.5)) * smoothstep(0.36, 0.62, coat); c = mix(c, c * vec3f(0.5, 0.66, 0.34), wet * mix(0.55, 0.9, clamp(bare_, 0.0, 1.0)));
+    if (bare_ > 0.5) { let spot = smoothstep(0.71, 0.76, noise(p * 19.0 + 2.0) * 0.6 + noise(p * 5.0 + 40.0) * 0.4); c = mix(c, vec3f(0.5, 0.47, 0.32), spot * 0.55 * seen(0.12, px)); }
+  }
   c = mix(c, c * vec3f(0.62, 0.58, 0.52), gap);
   if (px < 0.004) {
     let e = max(0.0004, px * 0.7); let q = p + shift;
@@ -326,6 +408,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
 
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let foot = fwidth(in.uv) * F.mirror.y; // before any branch, as derivatives must be
+  if (WALK && in.material == 28u) { return hold(heavens(normalize(in.p - F.eye), true)); }
   if (F.extra.x > 0.5 && in.p.z < F.mirror.x + 0.004) { discard; }
   if (in.material == 13u) { return vec4f(hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y)) * (0.96 + 0.04 * sin(F.mirror.w * 3.7 + in.p.x * 30.0))).rgb, 0.3); }
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;
@@ -353,6 +436,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
     }
   }
   let f = 0.04 + 0.96 * pow(1.0 - max(dot(s.n, v), 0.0), 5.0);
+  if (WALK) { if (in.material == 29u && s.rough < 0.5) { let r = reflect(-v, s.n); c += select(groundMean() * 0.7, heavens(r, false), r.z > 0.0) * f * 0.9; } return hold(c); }
   if ((in.material == 3u || in.material == 25u) && F.extra.x < 0.5) {
     // The floor is polished by feet, not by machines: reflections stretch and soften.
     let uv = in.clip.xy / F.extra.zw + (s.n.xy) * vec2f(0.9, 1.6) * vec2f(dot(F.right.xy, vec2f(1.0)), 1.0) * 0.5;

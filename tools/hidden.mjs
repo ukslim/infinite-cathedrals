@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-const jobs = ['view=nave#wells', 'view=crossing#salt 3', 'x=12&y=31&yaw=-60&pitch=8#wells', 'x=9&y=-10&yaw=20&pitch=10#salt 7', 'x=2&y=43&yaw=200&pitch=10&hour=14#wells', 'view=organ#ely', 'view=altar&yaw=170#york', 'view=chapter house#8', 'view=chapter house&yaw=-86&pitch=2#wells', 'x=15&y=30.6&yaw=84&pitch=2#wells'];
+const jobs = ['view=nave#wells', 'view=crossing#salt 3', 'x=12&y=31&yaw=-60&pitch=8#wells', 'x=9&y=-10&yaw=20&pitch=10#salt 7', 'x=2&y=43&yaw=200&pitch=10&hour=14#wells', 'view=organ#ely', 'view=altar&yaw=170#york', 'view=chapter house#8', 'view=chapter house&yaw=-86&pitch=2#wells', 'x=15&y=30.6&yaw=84&pitch=2#wells', 'view=garden#york', 'view=cloister#8', 'x=23.8&y=32.1&yaw=184&pitch=2#wells', 'x=23.8&y=24&yaw=2&pitch=2#wells'];
 const server = await createServer({ server: { port: 0 }, logLevel: 'error' }); await server.listen();
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'] });
 let failed = false;
@@ -25,5 +25,5 @@ const one = async (job) => {
   console.log(`${job}: largest change ${diff} of 255 at ${where} (grain ${grain}); ${a.drawn.parts} of ${b.drawn.parts} parts on the screen, stone ${(a.drawn.triangles / 1e6).toFixed(2)} of ${(b.drawn.triangles / 1e6).toFixed(2)} M triangles, furnishings ${(a.drawn.furnishings / 1e3).toFixed(0)} of ${(b.drawn.furnishings / 1e3).toFixed(0)} k, carvings ${a.drawn.carvings} of ${b.drawn.carvings}${a.drawn.settled && b.drawn.settled ? '' : ' (not settled)'}`);
   await page.close();
 };
-const queue = [...jobs]; await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()).catch((e) => { failed = true; console.log(String(e)); }); }));
+const queue = jobs.filter((j) => j.includes(process.env.ONLY ?? '')); await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()).catch((e) => { failed = true; console.log(String(e)); }); }));
 await browser.close(); await server.close(); process.exit(failed ? 1 : 0);

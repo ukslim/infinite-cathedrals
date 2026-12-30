@@ -8,8 +8,9 @@ import { keepIn, piers } from '../src/nave/walk';
 const salts = ['wells', ...Array.from({ length: 11 }, (_, i) => `salt ${i}`)], plans = salts.map((s) => ({ s, p: planOf(s) }));
 
 describe('walking', () => {
-  it('keeps a visitor out of the stone, but lets them go everywhere else', () => {
-    for (const { s, p } of plans.slice(0, 6)) {
+  // Since the cloister came there is three times as much floor, so each building is a test of its own.
+  it.each(plans.slice(0, 6).map((q) => [q.s, q] as const))('keeps a visitor out of the stone, but lets them go everywhere else: %s', (_, { s, p }) => {
+    {
       const f = furnish(p), round = piers(p), reached = new Set<number>(), step = 0.3, seen = new Set(['0,0']), todo: [number, number][] = [[0, 0]];
       while (todo.length) {
         const [i, j] = todo.pop()!;
@@ -21,6 +22,7 @@ describe('walking', () => {
           if (Math.hypot(e[0] - a * step, e[1] - b * step) < 0.02 && !seen.has(`${a},${b}`)) { seen.add(`${a},${b}`); todo.push([a, b]); }
         }
       }
+      { const k = p.cloister, w = (k.half + k.wide / 2); for (const [x, y, what] of [[k.x - w, k.y, 'north walk'], [k.x + w, k.y, 'south walk'], [k.x, k.y + w, 'east walk'], [k.x, k.y - w, 'west walk'], [k.x + 5, k.y + 5, 'garden'], [k.mid, (k.slype[0] + k.slype[1]) / 2, 'slype']] as const) expect(seen.has(`${Math.round(x / step)},${Math.round(y / step)}`), `${s} ${what}`).toBe(true); }
       for (const q of layout(p)) expect(reached.has(q.cell), `${s} ${q.address}`).toBe(true);
       for (const [name, { from }] of Object.entries(f.spots)) { const e: V3 = [...from, 1.65]; keepIn(p, round, f.solid, e); expect(Math.hypot(e[0] - from[0], e[1] - from[1]), `${s} ${name}`).toBeLessThan(0.6); }
     }

@@ -32,19 +32,23 @@ export function onLevel(e: Eye, [x0, y0]: [number, number], [x1, y1]: [number, n
 }
 
 export class Sight {
-  /** Whether the visitor is in the chapter house. */ readonly inside: boolean;
-  readonly rooms: Record<Room, Rect[]> = { nave: [], crossing: [], quire: [], chapter: [] };
+  /** Whether the visitor is in the chapter house. */ readonly inside: boolean; /** Or in the cloister. */ readonly inWalk: boolean;
+  readonly rooms: Record<Room, Rect[]> = { nave: [], crossing: [], quire: [], chapter: [], walk: [], outside: [] };
   /** `mirror`: height of a level mirror in which the building is seen upside down. */
   constructor(private e: Eye, p: Plan, private mirror?: number, /** Draw whatever is on the screen, hidden or not. */ all = false, /** The part of the screen that matters. */ within: Rect = SCREEN) {
     const c = p.cross, q = e.at[1] - c.y, order: Room[] = ['nave', 'crossing', 'quire'], at = q < -VERGE ? 0 : q > VERGE ? 2 : 1;
     // The doorway of the chapter house, where it is narrowest: in the middle of the wall.
-    const { door, thick } = p.chapter, x = c.gable + thick, beyond = e.at[0] - x, inside = (this.inside = beyond > 0 && Math.abs(q) < p.chapter.corner + 1);
-    if (all) { for (const r of [...order, 'chapter' as const]) this.rooms[r] = [within]; return; }
+    const { door, thick } = p.chapter, x = c.gable + thick, beyond = e.at[0] - x, h = p.chapter, side = -h.narrow - thick, inWalk = (this.inWalk = beyond > 0 && (q < -h.corner - 1.2 || (e.at[0] < h.x - h.wall - thick && q < side))), inside = (this.inside = beyond > 0 && !inWalk);
+    if (all) { for (const r of [...order, 'chapter' as const, 'walk' as const]) this.rooms[r] = [within]; if (beyond > 0) this.rooms.outside = [within]; return; }
     const hole = this.opening([[x, c.y - door.a - 0.02], [x, c.y + door.a + 0.02]], crownOf(door) + 0.02);
-    const through = (a: Room, b: Room) => { if (hole && !this.rooms[b].includes(within)) for (const w of this.rooms[a]) { const m = meet(w, hole); if (m) this.rooms[b].push(m); } };
-    this.rooms[inside ? 'chapter' : order[at]] = [within];
+    // And its other doorway, on the way to the cloister.
+    const mid = p.cloister.mid, gap = this.opening([[mid - door.a - 0.02, c.y + side], [mid + door.a + 0.02, c.y + side]], crownOf(door) + 0.02);
+    const through = (a: Room, b: Room, hole: Rect | undefined) => { if (hole && !this.rooms[b].includes(within)) for (const w of this.rooms[a]) { const m = meet(w, hole); if (m) this.rooms[b].push(m); } };
+    this.rooms[inWalk ? 'walk' : inside ? 'chapter' : order[at]] = [within];
     if (Math.abs(beyond) < 0.6 && Math.abs(q) < 1.6) this.rooms.crossing = this.rooms.chapter = [within];
-    if (inside) through('chapter', 'crossing');
+    if (beyond > 0 && Math.abs(q - side) < 0.6 && Math.abs(e.at[0] - mid) < 1.6) this.rooms.walk = this.rooms.chapter = [within];
+    if (inWalk) through('walk', 'chapter', gap);
+    if (inside || inWalk) through('chapter', 'crossing', hole);
     // Standing in an opening, or nearly, both sides of it count as here.
     const gate = Math.abs(Math.abs(q) - VERGE) < 0.6;
     if (gate) for (const r of ['crossing', q < 0 ? 'nave' : 'quire'] as const) this.rooms[r] = [within];
@@ -59,7 +63,9 @@ export class Sight {
     };
     for (let i = at; i > 0; i--) pass(i, i - 1);
     for (let i = at; i < 2; i++) pass(i, i + 1);
-    if (!inside) through('crossing', 'chapter');
+    if (!inside && !inWalk) through('crossing', 'chapter', hole);
+    if (!inWalk) through('chapter', 'walk', gap);
+    if (beyond > 0) this.rooms.outside = this.rooms.walk;
   }
   /** The part of the screen an upright opening takes up, from the floor to z. In a mirror, a line of sight may pass through it before it is reflected or after, so both the opening and its image count. */
   private opening([a, b]: [[number, number], [number, number]], z: number): Rect | undefined { const z0 = this.mirror === undefined ? 0 : 2 * this.mirror - z; return bounds(this.e, [[...a, z0], [...b, z0], [...b, z], [...a, z]], RING); }

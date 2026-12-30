@@ -1,7 +1,7 @@
 // Everything that reaches a point in the nave: sun through the glass, its shadows, and light that has bounced.
 // The nave repeats every bay, so all of this is stored for one bay and wraps along y. The eastern arm does the same. If its style is
 // another, its bay is stored after the nave's in the same textures (`stack`). The crossing and transepts have a volume and a shadow map of their own,
-// and so has the chapter house, bound in the place of the crossing's for whatever stands there (`ASIDE`).
+// and so has the chapter house, bound in the place of the crossing's for whatever stands there (`ASIDE`). The cloister has another (`WALK`), under the open sky.
 /** What one bay holds that others do not. */
 struct Things {
   lo0: vec4f, hi0: vec4f, lo1: vec4f, hi1: vec4f, // two solid boxes, in world space, for shade; far below the floor if there are none
@@ -35,7 +35,10 @@ struct Frame {
   asideWide: array<vec4f, 3>, asideScale: vec4f, // as `wide`, for its own shadow map
   house: vec4f,                    // middle of the chapter house, and from there to its glass and to the faces of its walls
   housePane: vec4f,                // its windows: half-width, bottom, top and picture
-  places: array<vec4f, 64>,        // where each piece stands: cos and sin of its turn, then the move
+  walkLo: vec4f, walkSize: vec4f,  // box of the cloister's light and distances
+  walkWide: array<vec4f, 3>, walkScale: vec4f, // as `wide`, for the map that covers the cloister and what shows over it
+  garth: vec4f,                    // middle of the garden, how far it reaches from there, and what is in it: 0 a cross, 1 a well, 2 a labyrinth
+  places: array<vec4f, 160>,       // where each piece stands: cos and sin of its turn, then the move
   bays: array<Things, 23>,         // eleven of the nave, five of the eastern arm, seven across the transepts from north to south
 }
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -61,6 +64,8 @@ override CROSSING: bool = true;
 override EAST: bool = true;
 /** True in the shaders for the chapter house, which has a store of light to itself. It is bound where the crossing's would be. */
 override ASIDE: bool = false;
+/** True in the shaders for the cloister, its garden and the outside of the church, which have another. `ASIDE` is then true as well. */
+override WALK: bool = false;
 /** Distance along y from the middle of the crossing. */
 fn past(y: f32) -> f32 { return y - F.cross.x; }
 /** Bays east of the crossing carry on where the nave's stopped. */
@@ -79,7 +84,10 @@ fn armOf(y: f32) -> i32 { return select(0, 1, y > F.cross.x); }
 /** Where a height (0..1) in one arm's store is in a texture that holds both, one after the other. `edge` is half a texel, to keep them apart. */
 fn stack(z: f32, y: f32, edge: f32) -> f32 { if (F.crossStone.w < 1.5) { return z; } return 0.5 * (clamp(z, edge, 1.0 - edge) + f32(armOf(y))); }
 fn inVolume(p: vec3f, edge: f32) -> vec3f { let v = (vec3f(p.x, along_(p.y), p.z) - F.lo.xyz) / F.size.xyz; return vec3f(v.xy, stack(v.z, p.y, edge)); }
+/** Whether a place is outside the box that the cloister's light is stored for: high up, or beyond the walks. */
+fn openAir(p: vec3f) -> bool { let v = (p - F.walkLo.xyz) / F.walkSize.xyz; return any(v < vec3f(0.0)) || any(v > vec3f(1.0)); }
 fn stoneNear(p: vec3f) -> vec4f {
+  if (WALK) { if (openAir(p)) { return vec4f(0.3, 0.28, 0.24, 4.0); } return textureSampleLevel(half_, filtered, (p - F.walkLo.xyz) / F.walkSize.xyz, 0.0); }
   if (ASIDE) { return textureSampleLevel(half_, filtered, (p - F.asideLo.xyz) / F.asideSize.xyz, 0.0); }
   let q = past(p.y);
   // The north wall has no doorway, so nothing there looks into the south wall's (END_DEPTH before the glass).
@@ -88,7 +96,19 @@ fn stoneNear(p: vec3f) -> vec4f {
 }
 
 struct Bounce { r: vec4f, g: vec4f, b: vec4f }
+/** What the sky gives, on average, and what comes back up from sunlit ground and roofs. */
+fn skyMean() -> vec3f { return vec3f(0.56, 0.68, 0.88) * (0.25 + 0.75 * F.extra.y); }
+fn groundMean() -> vec3f { return vec3f(0.2, 0.19, 0.14) * (skyMean() + F.sunColour * max(F.sun.z, 0.0) / PI); }
+/** Light in the open, high above the garden. Sunlit walls to the north of everything add some from that side. */
+fn aloft() -> Bounce {
+  let s = skyMean(); let g = groundMean(); let mean = (s + g) * 0.5; let lean = (s - g) * 0.75; let wall = F.sunColour * F.sun.x * 0.018;
+  return Bounce(vec4f(mean.r + wall.r, -1.5 * wall.r, 0.0, lean.r), vec4f(mean.g + wall.g, -1.5 * wall.g, 0.0, lean.g), vec4f(mean.b + wall.b, -1.5 * wall.b, 0.0, lean.b));
+}
 fn bounceAt(p: vec3f) -> Bounce {
+  if (WALK) {
+    let v = (p - F.walkLo.xyz) / F.walkSize.xyz; let up = aloft(); let w = smoothstep(0.8, 1.0, v.z); if (w >= 1.0 || openAir(p)) { return up; }
+    return Bounce(mix(textureSampleLevel(crossR, filtered, v, 0.0), up.r, w), mix(textureSampleLevel(crossG, filtered, v, 0.0), up.g, w), mix(textureSampleLevel(crossB, filtered, v, 0.0), up.b, w));
+  }
   if (ASIDE) { let v = (p - F.asideLo.xyz) / F.asideSize.xyz; return Bounce(textureSampleLevel(crossR, filtered, v, 0.0), textureSampleLevel(crossG, filtered, v, 0.0), textureSampleLevel(crossB, filtered, v, 0.0)); }
   // The two stores of light overlap for a couple of metres, and one fades into the other.
   let q = past(p.y); let w = smoothstep(F.cross.y + 0.4, F.cross.y + 2.6, abs(q));
@@ -152,6 +172,7 @@ var<private> endless: bool = false;
 fn dark(wide: bool) -> Ray { return Ray(vec3f(0.0), wide); }
 /** The sun is a disc, so the picture blurs by 1/107 of the distance. */
 fn sunRay(p: vec3f) -> Ray {
+  if (WALK) { return Ray(vec3f(1.0), true); } // nothing coloured in the way
   if (ASIDE) { return houseRay(p); }
   let c = (F.planes.y - p.x) / F.sun.x; let a = (F.planes.x - p.x) / F.sun.x;
   // Where the ray would leave a building that was all nave.
@@ -175,10 +196,10 @@ fn sunRay(p: vec3f) -> Ray {
   return Ray(nave.colour, true);
 }
 fn onShadow(p: vec3f) -> vec3f { return vec3f((p.y - p.x * F.shear.x) / F.bay, (p.z - p.x * F.shear.y - F.shear.z) / (F.shear.w - F.shear.z), (p.x + 13.0) / 26.0); }
-fn onWide(p: vec3f) -> vec3f { let v = vec4f(p, 1.0); if (ASIDE) { return vec3f(dot(F.asideWide[0], v), dot(F.asideWide[1], v), dot(F.asideWide[2], v)); } return vec3f(dot(F.wide[0], v), dot(F.wide[1], v), dot(F.wide[2], v)); }
-fn wideSize() -> vec3f { if (ASIDE) { return F.asideScale.xyz; } return F.wideScale.xyz; }
+fn onWide(p: vec3f) -> vec3f { let v = vec4f(p, 1.0); if (WALK) { return vec3f(dot(F.walkWide[0], v), dot(F.walkWide[1], v), dot(F.walkWide[2], v)); } if (ASIDE) { return vec3f(dot(F.asideWide[0], v), dot(F.asideWide[1], v), dot(F.asideWide[2], v)); } return vec3f(dot(F.wide[0], v), dot(F.wide[1], v), dot(F.wide[2], v)); }
+fn wideSize() -> vec3f { if (WALK) { return F.walkScale.xyz; } if (ASIDE) { return F.asideScale.xyz; } return F.wideScale.xyz; }
 fn unshadowed(p0: vec3f, wide: bool) -> f32 {
-  if (ASIDE || ((CROSSING || EAST) && wide)) { let q = onWide(p0); return textureSampleCompareLevel(wideMap, compare, q.xy, q.z + 0.03 / wideSize().z); }
+  if (ASIDE || ((CROSSING || EAST) && wide)) { let q = onWide(p0); if (WALK && any(abs(q - 0.5) >= vec3f(0.5))) { return 1.0; } return textureSampleCompareLevel(wideMap, compare, q.xy, q.z + 0.03 / wideSize().z); }
   let q = onShadow(vec3f(p0.x, along_(p0.y), p0.z)); return textureSampleCompareLevel(shadowMap, compare, vec2f(q.x, stack(q.y, p0.y, 0.0003)), q.z + 0.0008);
 }
 /** Shadow whose edge widens with the distance to whatever casts it. */
@@ -206,7 +227,7 @@ fn sunShadow(p0: vec3f, wide: bool, jitter: f32) -> f32 {
 }
 /** The same in the crossing's map, which looks straight along the sun and does not wrap. */
 fn wideShadow(p: vec3f, jitter: f32) -> f32 {
-  let q = onWide(p); let size = vec2f(textureDimensions(wideMap)); let whole = wideSize(); let metre = 1.0 / whole.xy; let slack = 0.03 / whole.z;
+  let q = onWide(p); if (WALK && any(abs(q - 0.5) >= vec3f(0.499))) { return 1.0; } let size = vec2f(textureDimensions(wideMap)); let whole = wideSize(); let metre = 1.0 / whole.xy; let slack = 0.03 / whole.z;
   var sum = 0.0; var n = 0.0;
   for (var i = 0; i < 9; i++) {
     let a = 2.4 * f32(i) + jitter * 6.283; let r = sqrt((f32(i) + 0.5) / 9.0) * 0.08;

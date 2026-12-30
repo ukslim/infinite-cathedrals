@@ -1,5 +1,7 @@
 /** Where a visitor can stand: within the walls, and clear of piers and furnishings. */
 import type { V3 } from '../capital';
+import { SEAT } from './chapter';
+import { MIDST } from './cloister';
 import { eastEnd } from './layout';
 import type { Plan } from './plan';
 
@@ -12,6 +14,7 @@ export function piers(p: Plan): V3[] {
     for (let k = 0; k <= c.quire; k++) out.push([s * p.pier.x, c.y + c.half + k * p.bay, room(p.arms.quire)]);
     for (const t of [-1, 1]) out.push([s * p.pier.x, c.y + t * p.pier.x, c.rim + 0.35], [s * c.ends[1], c.y + t * p.pier.x, room(p.arms.crossing)]);
   }
+  { const k = p.cloister, r = MIDST[p.history.cloister.garth]; if (r) out.push([k.x, k.y, r]); }
   if (p.chapter.pier) out.push([p.chapter.x, p.chapter.y, 1.12]);
   return out;
 }
@@ -21,11 +24,20 @@ function inChapter({ x, y, wall }: Plan['chapter'], e: V3): [number, number] {
   for (let again = 0; again < 3; again++) for (let k = 0; k < 8; k++) { const c = Math.cos((k * Math.PI) / 4), s = Math.sin((k * Math.PI) / 4), over = u * c + v * s - most; if (over > 0) { u -= over * c; v -= over * s; } }
   return [x + u, y + v];
 }
+/** The floors of the cloister: from the passage through the slype, round four walks, and out through the middle of each side to the grass. */
+function inCloister({ cloister: k, chapter: h }: Plan): number[][] {
+  const near = k.half + 0.4, far = k.half + k.wide - SEAT.out - 0.35, grass = k.half - k.thick - 0.35, side = SEAT.out + 0.35, gap = k.arch.a - 0.3, out = h.y - h.narrow;
+  return [
+    [k.mid - h.door.a + 0.36, k.mid + h.door.a - 0.36, k.slype[1] - 0.6, out + 0.9], [k.mid - k.wide / 2 + side, k.mid + k.wide / 2 - side, k.y + near, k.slype[1] - 0.35],
+    [k.x - far, k.x + far, k.y + near, k.y + far], [k.x - far, k.x + far, k.y - far, k.y - near], [k.x + near, k.x + far, k.y - far, k.y + far], [k.x - far, k.x - near, k.y - far, k.y + far],
+    [k.x - grass, k.x + grass, k.y - grass, k.y + grass], [k.x - near - 0.1, k.x + near + 0.1, k.y - gap, k.y + gap], [k.x - gap, k.x + gap, k.y - near - 0.1, k.y + near + 0.1],
+  ];
+}
 /** Move a point to the nearest place where a visitor can stand. */
 export function keepIn(p: Plan, round: V3[], solid: Block[], e: V3) {
   const c = p.cross, h = p.chapter, side = p.aisle.outer - 0.75, m = 0.35;
-  // The nave with its aisles runs the whole length, and the transepts cross it. The last is the passage to the chapter house.
-  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75], [c.gable - 0.6, h.x - h.wall + 1, c.y - h.door.a + 0.36, c.y + h.door.a - 0.36]];
+  // The nave with its aisles runs the whole length, and the transepts cross it. Then comes the passage to the chapter house, and the cloister.
+  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75], [c.gable - 0.6, h.x - h.wall + 1, c.y - h.door.a + 0.36, c.y + h.door.a - 0.36], ...inCloister(p)];
   // More than once, since what pushes you off a pier may push you into a tomb.
   for (let again = 0; again < 4; again++) {
     const near = floors.map(([x0, x1, y0, y1]) => [Math.min(x1, Math.max(x0, e[0])), Math.min(y1, Math.max(y0, e[1]))]).concat([inChapter(h, e)]), far = near.map(([x, y]) => Math.hypot(x - e[0], y - e[1])), at = near[far.indexOf(Math.min(...far))];

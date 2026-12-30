@@ -23,6 +23,15 @@ export interface Chapter {
   spring: number; ridge: number; /** How much higher the vault is in the middle, where no pier holds it. */ crown: number;
   sill: number; window: Arch; bars: Bars; ribs: number; /** Round the pier. */ shafts: number; seats: number; marble: boolean;
 }
+/** The cloister: four vaulted walks round a square garden, south of the nave. It is reached from the chapter house's passage by way of a slype, a dark walk with walls on both sides. */
+export interface Cloister {
+  style: 'early' | 'decorated' | 'perp'; /** Middle of the garden. */ x: number; y: number;
+  /** Width of a walk, which is also the length of its bays; how many bays to a side; from the middle to the inner face of the arcade; and how thick that is. */ wide: number; bays: number; half: number; thick: number;
+  /** The slype: ends along y, and where along x it and the doorway to it have their middle. */ slype: [number, number]; mid: number;
+  /** Openings to the garden: the arch, the low wall under it, and the stonework in it. */ arch: Arch; sill: number; bars: Bars;
+  vault: 'four' | 'star' | 'net' | 'fan'; spring: number; ridge: number; /** Foot of the parapet, and top of the wall at the back, where the roof ends. */ eaves: number; back: number;
+  /** Whether a spire stands on the tower, which can be seen from the garden. */ spire: boolean;
+}
 /** Stonework that fills a window: how it is set out, how many lights, and the heights of any bars across them. */
 export interface Bars { kind: 'none' | 'plate' | 'geometric' | 'intersecting' | 'reticulated' | 'panel'; lights: number; transoms?: number[] }
 /**
@@ -30,7 +39,7 @@ export interface Bars { kind: 'none' | 'plate' | 'geometric' | 'intersecting' | 
  * and the glass, the heights of the strings, and where the high vault springs.
  */
 export interface Plan {
-  cross: Cross; chapter: Chapter;
+  cross: Cross; chapter: Chapter; cloister: Cloister;
   salt: string; history: History; style: Style; arms: Record<Arm, Plan>;
   /** Ridge of the tallest high vault in the building. */ tall: number;
   /** Length of a bay, and how many there are each way from the middle one. */
@@ -110,13 +119,21 @@ const STYLES: Record<Style, (salt: string, bay: number) => (low: number) => Choi
 };
 
 function chapterOf(salt: string, { style, pier }: History['chapter'], c: Cross): Chapter {
-  const g = stream(salt, 'chapter', 'plan'), wall = g.range(7.7, 8.3), half = wall * Math.tan(Math.PI / 8), root = 0.34, thick = 0.3, long = g.range(2.8, 3.6), spring = g.range(7.3, 7.9), rise = Math.max(g.range(4.9, 5.4), wall * 0.62), across = half - root;
+  const g = stream(salt, 'chapter', 'plan'), wall = g.range(7.7, 8.3), half = wall * Math.tan(Math.PI / 8), root = 0.34, thick = 0.3, long = g.range(3.2, 3.6), spring = g.range(7.3, 7.9), rise = Math.max(g.range(4.9, 5.4), wall * 0.62), across = half - root;
   // The window follows the arch that the vault makes on the wall, a little way inside it.
   const outer = (across * across + rise * rise) / (2 * across), a = across - 0.62, lights = style === 'perp' ? 5 : style === 'early' ? 4 : g.pick([4, 5]), kind = style === 'perp' ? 'panel' : style === 'early' ? 'geometric' : g.pick(['reticulated', 'geometric', 'intersecting', 'reticulated'] as const);
   return {
     style, x: c.gable + 4 * thick + long + wall, y: c.y, wall, corner: wall / Math.cos(Math.PI / 8), glass: wall + 0.6, half, door: { a: 0.92, r: 1.5, spring: 2.15 }, reach: 0.334, thick, passage: [-(wall + 2 * thick + long), -(wall + 2 * thick)], narrow: 1.32,
     pier, root, spring, ridge: spring + rise, crown: pier ? 0 : g.range(1.1, 1.7), sill: 4.5, window: { a, r: a + outer - across, spring }, bars: { kind, lights, ...(style === 'perp' && { transoms: [6.2] }) }, ribs: g.pick([1, 1, 2]), shafts: g.pick([8, 10, 12]), seats: 6, marble: style !== 'perp' && g.chance(0.8),
   };
+}
+function cloisterOf(salt: string, { style, fan }: History['cloister'], h: Chapter, spired: boolean): Cloister {
+  // The passage of the chapter house is one bay of the grid: the slype runs on from it, and the north walk from that.
+  const g = stream(salt, 'cloister', 'plan'), [x0, x1] = h.passage.map((x) => x + h.x), wide = x1 - x0, bays = 7, half = (bays * wide) / 2, thick = 0.42, end = h.y - h.narrow - 2 * h.thick, start = end - 3 * wide, spring = 2.25, rise = wide * 0.72 + 0.04, ridge = spring + rise;
+  // The openings keep clear of the walls that meet them in the corners of the garden. Their arches run side by side with those of the vault.
+  const a = wide / 2 - thick - 0.1, R = ((wide / 2) ** 2 + rise ** 2) / wide, arch: Arch = style === 'perp' ? fourCentred(a, spring + 0.62) : { a, r: R - (wide / 2 - a), spring };
+  const bars: Bars = style === 'perp' ? { kind: 'panel', lights: g.pick([4, 4, 3]) } : style === 'early' ? { kind: 'geometric', lights: g.pick([4, 4, 2]) } : { kind: g.pick(['reticulated', 'intersecting', 'geometric', 'reticulated'] as const), lights: 3 };
+  return { style, x: x1 + half, y: start - wide - half, wide, bays, half, thick, slype: [start, end], mid: (x0 + x1) / 2, arch, sill: 0.72, bars, vault: style === 'early' ? 'four' : style === 'decorated' ? 'star' : fan ? 'fan' : 'net', spring, ridge, eaves: ridge + 0.32, back: ridge + 1.75, spire: spired };
 }
 /** The nave, from which the crossing and the quire can be reached by `arms`. Arms of one style are built alike, and share one plan. */
 export function planOf(salt: string, history = historyOf(salt)): Plan {
@@ -130,7 +147,8 @@ export function planOf(salt: string, history = historyOf(salt)): Plan {
     tower: { base, string: base + 2.5, up: base + 2.9 - own.clerestory.sill, apart: 2.1, glass: PIER_X + 0.15, spring: base + 5.6, ridge: base + c.range(11, 12) }, quire: c.pick([3, 4, 4, 5]),
   };
   const g = stream(salt, 'nave', 'surface'), white = history.events.some((e) => e.year === 1548) && !history.scraped, stone = look.pick([0, 0, 1, 1, 2, 2, 3, 4, 5].map((i) => STONES[i])), floor = history.tiled ? look.pick([2, 3] as const) : look.pick([0, 1, 1] as const);
-  const shared = { cross, chapter: chapterOf(salt, history.chapter, cross), salt, history, bay, reach, tall, warmth: g.next(), limewash: white ? g.range(0.5, 0.9) : g.range(0, 0.25), stone, floor, ruby: look.chance(0.3), painted: look.chance(0.5) ? look.range(0.55, 0.95) : 0, wall: { nave: PIER_X - 0.62, aisle: PIER_X + 0.62 }, strings: [low, low + 3.55] as [number, number], arms: {} as Plan['arms'] };
+  const chapter = chapterOf(salt, history.chapter, cross), cloister = cloisterOf(salt, history.cloister, chapter, history.spire !== undefined);
+  const shared = { cross, chapter, cloister, salt, history, bay, reach, tall, warmth: g.next(), limewash: white ? g.range(0.5, 0.9) : g.range(0, 0.25), stone, floor, ruby: look.chance(0.3), painted: look.chance(0.5) ? look.range(0.55, 0.95) : 0, wall: { nave: PIER_X - 0.62, aisle: PIER_X + 0.62 }, strings: [low, low + 3.55] as [number, number], arms: {} as Plan['arms'] };
   const plans = choices.map((q, i): Plan => ({ ...shared, ...q, style: styles[i], aisle: { ...q.aisle, inner: PIER_X + 0.66, outer: 11.6, glass: 12.12 } }));
   for (const a of ARMS) shared.arms[a] = plans[styles.indexOf(history.arms[a].style)];
   return shared.arms.nave;

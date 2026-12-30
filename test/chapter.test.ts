@@ -26,20 +26,20 @@ describe('chapter house', () => {
       for (let i = 0; i < b.index.length; i += 3) { const [x, y, z] = [0, 1, 2].map((k) => b.verts[b.index[i + k]]), n = cross(sub(y.p, x.p), sub(z.p, x.p)); if (dot(n, x.n) + dot(n, y.n) + dot(n, z.n) < 0) bad++; }
       expect(bad).toBe(0);
     }
-    const v = voxelise(chapterField(c), pieces.flatMap(([m, k]) => [{ ...turned(m.stone, k), index: m.stone.coarse(0.008) }, turned(m.blockers, k)]));
+    const v = voxelise(chapterField(c, (c.passage[0] + c.passage[1]) / 2), pieces.flatMap(([m, k]) => [{ ...turned(m.stone, k), index: m.stone.coarse(0.008) }, turned(m.blockers, k)]));
     const at = ([x, y, z]: V3) => (v.cells[Math.floor((x - v.lo[0]) / v.voxel[0]) + v.dims[0] * (Math.floor((y - v.lo[1]) / v.voxel[1]) + v.dims[1] * Math.floor((z - v.lo[2]) / v.voxel[2]))] & 256) > 0, mid = (c.passage[0] + c.passage[1]) / 2;
     expect([[5, 1, 3], [-5, -2, 9], [0, 6, 2], [mid, 0, 1], [c.passage[0] - 0.4, 0, 1]].map((q) => at(q as V3))).toEqual([true, true, true, true, true]);
     expect([[1, 1, c.ridge + c.crown + 0.6], [mid, 3, 2], [mid, 0, 5.5], [-c.glass - 0.3, -3, 6], [c.glass + 0.3, 0, 7], [6.5, 6.5, 3], ...(c.pier ? [[0, 0, c.spring + 0.6]] : [])].map((q) => at(q as V3))).toEqual(Array(c.pier ? 7 : 6).fill(false));
     console.log(`${c.style}${c.pier ? '' : ', no pier'}: ${Math.round((plain.stone.index.length * 3 + door.stone.index.length + middle.stone.index.length) / 3e3)} thousand triangles, ${plain.sites.length * 3 + door.sites.length + middle.sites.length} carvings, air ${Math.round(v.air)} m³`);
   }, 40000);
-  it('can be walked into from the transept, and round, but not through', () => {
+  it('can be walked into from the transept, and round, and out only by its two doors', () => {
     for (const { s, p } of plans) {
       const c = p.chapter, round = piers(p), e: V3 = [p.cross.gable - 2, c.y + 0.3, 1.65];
       for (let i = 0; i < 200; i++) { e[0] += 0.05; keepIn(p, round, [], e); }
       expect(e[0], s).toBeGreaterThan(c.x - c.wall + 0.8);
       const g = stream(s, 'stroll');
       for (let i = 0; i < 300; i++) { const a = g.range(0, 6.3); for (let k = 0; k < 10; k++) { e[0] += Math.cos(a) * 0.3; e[1] += Math.sin(a) * 0.3; keepIn(p, round, [], e); }
-        const x = e[0] - c.x, y = e[1] - c.y; if (e[0] > c.x - c.wall + 0.8) { expect(Math.max(Math.abs(x), Math.abs(y), (Math.abs(x) + Math.abs(y)) * Math.SQRT1_2), s).toBeLessThan(c.wall - 0.5); if (c.pier) expect(Math.hypot(x, y)).toBeGreaterThan(1.1); } else if (e[0] > p.cross.gable) expect(Math.abs(y), s).toBeLessThan(0.7); }
+        const x = e[0] - c.x, y = e[1] - c.y; if (y < -c.corner - 1 || (e[0] > p.cross.gable && e[0] < c.x - c.wall && y < -0.6)) { expect(e[1] < p.cloister.slype[1] || Math.abs(e[0] - p.cloister.mid) < c.door.a, s).toBe(true); } else if (e[0] > c.x - c.wall + 0.8) { expect(Math.max(Math.abs(x), Math.abs(y), (Math.abs(x) + Math.abs(y)) * Math.SQRT1_2), s).toBeLessThan(c.wall - 0.5); if (c.pier) expect(Math.hypot(x, y)).toBeGreaterThan(1.1); } else if (e[0] > p.cross.gable) expect(Math.abs(y), s).toBeLessThan(0.7); }
     }
   });
 });

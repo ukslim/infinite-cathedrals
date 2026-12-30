@@ -2,19 +2,21 @@
 import type { V3 } from '../capital';
 import { ALTAR, altarAt, BACK, BACKED, choirOf, ORGAN, organAt, PIECE, REACH, STALL } from './choir';
 import type { Arm } from './history';
+import { faces } from './outside';
 import type { Plan } from './plan';
 
 /** `quire` is a bay of the eastern arm, when its style is not the nave's. */
-export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle';
-/** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. The chapter house, with its passage, is seen only through its doorway in the south transept. */
-export type Room = 'nave' | 'crossing' | 'quire' | 'chapter';
+export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle'
+  | 'walk' | 'walkDoor' | 'walkPier' | 'corner' | 'gate' | 'slype' | 'garth' | 'outBay' | 'outArm' | 'outJoin' | 'outGable' | 'outTower' | 'outHouse' | 'outWest' | 'sky';
+/** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. The chapter house, with its passage, is seen only through its doorway in the south transept, and the cloister only through another in that passage. `walk` is all of the cloister and its garden. `outside` is what shows over its roofs: the backs of the same walls that stand round the other rooms, which would stick through them if it were ever drawn from there. */
+export type Room = 'nave' | 'crossing' | 'quire' | 'chapter' | 'walk' | 'outside';
 export interface Part {
-  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'altar' | 'organ' | 'chapter'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
+  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'altar' | 'organ' | 'chapter' | 'walk' | 'outside' | 'sky'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
   /** Quarter turns from x to y, then the move. */ quarters: number; at: [number, number];
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
 /** Bays are counted along the nave, then the eastern arm, then along the transepts from north to south. The shader does the same in `bayOf`. */
-export const NAVE = 11, QUIRE = 5, ARM = 3, CELLS = NAVE + QUIRE + 2 * ARM + 1, MIDDLE = NAVE + QUIRE + ARM, PLACES = 64;
+export const NAVE = 11, QUIRE = 5, ARM = 3, CELLS = NAVE + QUIRE + 2 * ARM + 1, MIDDLE = NAVE + QUIRE + ARM, PLACES = 160;
 /** How far from the middle of the crossing its last stones reach into the nave. Beyond this, the crossing is seen only through the openings there. */
 export const VERGE = 6.72;
 
@@ -79,5 +81,34 @@ export function layout(p: Plan): Part[] {
     add({ mesh: k === 2 ? 'chapterDoor' : 'chapter', kind: 'chapter', arm: 'crossing', address: `chapter house ${k}`, rooms: ['chapter'], quarters: k, at: [h.x, h.y], cell: CELLS - 1, box: [[Math.min(a[0], b[0]), Math.min(a[1], b[1]), 0], [Math.max(a[0], b[0]), Math.max(a[1], b[1]), up]] });
   }
   add({ mesh: 'chapterMiddle', kind: 'chapter', arm: 'crossing', address: 'chapter house middle', rooms: ['chapter'], quarters: 0, at: [h.x, h.y], cell: CELLS - 1, box: [[h.x + h.passage[0] - 2 * h.thick, h.y - out, 0], [h.x + out, h.y + out, up]] });
+  cloister(p, add);
   return parts;
+}
+
+/** The cloister: four sides round a garden, turned from one bay, one corner and one buttress. Then the slype, and the parts of the church that show over the roofs. */
+function cloister(p: Plan, add: (q: Part) => void) {
+  const k = p.cloister, c = p.cross, h = p.chapter, w = k.wide, top = k.back + 0.2;
+  /** `lo` and `hi` are the piece's own box, before it is turned. */
+  const put = (mesh: MeshName, kind: Part['kind'], address: string, quarters: number, at: [number, number], lo: V3, hi: V3) => {
+    const cos = [1, 0, -1, 0][quarters], sin = [0, 1, 0, -1][quarters], a = [cos * lo[0] - sin * lo[1] + at[0], sin * lo[0] + cos * lo[1] + at[1]], b = [cos * hi[0] - sin * hi[1] + at[0], sin * hi[0] + cos * hi[1] + at[1]];
+    add({ mesh, kind, arm: 'crossing', address, rooms: [kind === 'walk' ? 'walk' : 'outside'], quarters, at, cell: cellOf(p, ...at), box: [[Math.min(a[0], b[0]), Math.min(a[1], b[1]), lo[2]], [Math.max(a[0], b[0]), Math.max(a[1], b[1]), hi[2]]] });
+  };
+  for (const [q, side] of ['south', 'east', 'north', 'west'].entries()) {
+    const cos = [1, 0, -1, 0][q], sin = [0, 1, 0, -1][q], from = (x: number, y: number): [number, number] => [k.x + cos * x - sin * y, k.y + sin * x + cos * y], n = (k.bays - 1) / 2;
+    for (let i = -n; i <= n; i++) {
+      put(i ? 'walk' : 'walkDoor', 'walk', `${side} walk ${i}`, q, from(k.half, i * w), [-k.thick - 0.2, -w / 2 - 0.3, 0], [w + 0.5, w / 2 + 0.3, top]);
+      if (i < n) put('walkPier', 'walk', `${side} walk buttress ${i}`, q, from(k.half, (i + 0.5) * w), [-k.thick - 0.6, -0.4, 0], [-k.thick + 0.3, 0.4, top]);
+    }
+    put(q === 1 ? 'gate' : 'corner', 'walk', `${side} corner`, q, from(k.half, k.half), [-k.thick - 0.1, -k.thick - 0.1, 0], [w + 0.5, w + 0.5, top]);
+  }
+  put('slype', 'walk', 'slype', 0, [h.x + h.passage[0], k.slype[0]], [-0.5, -0.3, 0], [w + 0.5, k.slype[1] - k.slype[0] + 0.5, k.ridge + 0.4]);
+  put('garth', 'walk', 'garth', 0, [k.x, k.y], [-k.half, -k.half, -0.1], [k.half, k.half, 2.4]);
+  const f = faces(p), low = 5, roof = p.tall + 7.5, spires = p.tall + 11;
+  for (let b = -p.reach; b <= p.reach; b++) put('outBay', 'outside', `outside of bay ${b}`, 2, [0, bayAt(p, b)], [-f.aisle - 1.9, -p.bay / 2 - 0.6, low], [0.2, p.bay / 2 + 0.8, roof]);
+  put('outWest', 'outside', 'outside of the west front', 2, [0, -(p.reach + 0.5) * p.bay], [-f.aisle - 1.4, -1.6, low], [0, 1.6, spires]);
+  for (let i = 1; i < c.ends.length; i++) { const m = (c.ends[i] - c.ends[i - 1]) / 2 + 0.5; put(i > 1 ? 'outArm' : 'outJoin', 'outside', `outside of the transept ${i}`, 1, [armAt(p, i), c.y], [-f.high - 1.5, -m, low], [0.2, m + 0.3, roof]); }
+  put('outGable', 'outside', 'outside of the south gable', 2, [f.gable, c.y], [-1, -f.high - 1.4, low - 0.3], [2, f.high + 1.4, spires]);
+  put('outTower', 'outside', 'outside of the tower', 0, [0, c.y], [-f.tower - 1.2, -f.tower - 1.2, low], [f.tower + 1.2, f.tower + 1.2, c.tower.ridge + (k.spire ? 42 : 20)]);
+  { const r = (h.wall + 1.12) / Math.cos(Math.PI / 8) + 1.2; put('outHouse', 'outside', 'outside of the chapter house', 0, [h.x, h.y], [-r, -r, low - 1.3], [r, r, h.ridge + 11]); }
+  put('sky', 'sky', 'sky', 0, [k.x, k.y], [-400, -400, -60], [400, 400, 401]);
 }
