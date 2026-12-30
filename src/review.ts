@@ -16,7 +16,7 @@ function look(s: string, film?: string) {
   salt = film ?? s; clip.hidden = !film; frame.style.visibility = film ? 'hidden' : 'visible';
   if (film) { clip.src = film; clip.play().catch(() => {}); } else {
     clip.pause();
-    if (hall()?.visit) hall()!.visit!(q.view, s); else frame.src = `./?quiet&${q.view}#${encodeURIComponent(s)}`;
+    if (q.page) frame.src = `./${q.page}?${q.view}#${encodeURIComponent(s)}`; else if (hall()?.visit) hall()!.visit!(q.view, s); else frame.src = `./?quiet&${q.view}#${encodeURIComponent(s)}`;
   }
   drawPlaces();
 }

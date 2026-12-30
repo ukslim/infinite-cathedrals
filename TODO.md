@@ -1,15 +1,18 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **26**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **27**. Sizes compare items with each other.
 
 ## Order of work
 
-John chose 10, 15, 13, 19: the side spaces, more modern works, bosses and misericords, then the font.
+26 came first: "Postpone the last answers. Top priority now is Stations of the Cross. A cathedral needs these." It is built and waits for John's opinion.
+
+After it, John's earlier choice stands: 10, 15, 13, 19, which are the side spaces, more modern works, bosses and misericords, then the font.
 
 ## Waiting for John's opinion
 
 Answer these at `/review` while `npm run dev` is running. Answers are kept in `review/answers.json`.
 
+- **Stations of the Cross** (26): the eleven artists, how they hang in the aisles, whether each scene can be recognised, and the page that shows a set.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -68,7 +71,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 21 | **Faster loading**: 4 to 5 s for a new building, and longer since the stalls, altar and organ | Medium | With a film rendering beside it, York took 10.0 s with them and 8.7 s before; not yet measured on a quiet machine. Most of it is making meshes and their plainer copies, which could be done in workers |
 | 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB, but only an imitation phone has confirmed it. Unknown: how long phones load, how fast they draw |
-| 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU. Compare with `e9a14c0` |
+| 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung. Measure the aisles too. Compare with `e9a14c0` |
 | 23 | **Better windows** | Large | John sees the great windows as placeholders. Includes 22. The rose windows fit glass to every opening of the stonework (`cellsOf` in `rose.ts`), which would work for the others too |
 | 22 | **Faces in the glass** | Small | A few strokes each, all alike. They hold up from the floor, less well through the binoculars |
 
@@ -83,5 +86,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 1 and 2: niches and canopies, rood screen; flames that keep moving; hidden history | `62e7c3c` |
 | 8: rose windows; broken saints; varied crosses; calmer flames | `996eeff` |
 | 3, 4 and 5: choir stalls, high altar, organ; bare saints; settled questions hidden | `8cb6c5b` |
-| Published as `infinite-cathedrals`: Unlicense, README, icons, sharing image, GitHub Pages, GoatCounter | with this list |
-| Thumb sticks and a menu for touch screens | with this list |
+| Published as `infinite-cathedrals`: Unlicense, README, icons, sharing image, GitHub Pages, GoatCounter | `55a0247` |
+| Thumb sticks and a menu for touch screens | `5c7b472` |
+| The page keeps to a phone's graphics limits | `8e3ea55` |
+| 26: Stations of the Cross by eleven artists, a set in every building, and a page of their own | with this list |

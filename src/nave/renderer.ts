@@ -19,6 +19,8 @@ import { buildScreen } from './screen';
 import { buildStallEnd, buildStalls, buildTurned } from './stalls';
 import { MAP } from './rose';
 import { furnish, type Furniture } from './furnish';
+import { studio } from '../stations/studio';
+import { orderOf } from './hang';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { cellOf, eastEnd, farFromCrossing, layout, PLACES, type MeshName, type Part, type Room } from './layout';
 import { planOf, type Plan } from './plan';
@@ -66,11 +68,11 @@ export class Nave {
   /** Each piece of the building once, from full detail to plain, and its roofs. */
   private stones = {} as Record<MeshName, Loaded & Omit<Blocks, 'index'>>; private roofs: Partial<Record<MeshName, Loaded>> = {};
   private gables!: Record<'north' | 'south', ReturnType<typeof gableOf>>;
-  private things!: Loaded; private thingRuns: Run[] = []; private panes!: Loaded; private paneRuns: Run[] = [];
+  private things!: Loaded; private thingRuns: Run[] = []; /** The stations of the cross, how many are still being painted, and how to stop that. */ private stationed!: Loaded; private stationRuns: Run[] = []; private wet = 14; private callOff = () => {}; private panes!: Loaded; private paneRuns: Run[] = [];
   private voxels: Record<Store, Voxels> & { quire?: Voxels };
   private volumes!: Record<Store, GPUTexture>;
   private bounce!: Record<Store, GPUTexture[][]>;
-  private shadow!: GPUTexture; private wideMap!: GPUTexture; private glass!: GPUTexture; private lettering!: GPUTexture; private painting!: GPUTexture;
+  private shadow!: GPUTexture; private wideMap!: GPUTexture; private glass!: GPUTexture; private lettering!: GPUTexture; private painting!: GPUTexture; private stations!: GPUTexture;
   private frames: GPUBuffer[] = []; /** By which half of each store of light holds the latest, then by frame. */ private groups: GPUBindGroup[][][] = [];
   private probeGroups!: Record<Store, GPUBindGroup[]>; private probeJobs!: Record<Store, GPUBuffer>; private filmSettings!: GPUBuffer;
   private adapted = false; /** How much the eye makes of each colour: it gets used to the tint of coloured light, but not wholly. */ private balance: V3 = [1, 1, 1]; private metered = 0;
@@ -149,12 +151,12 @@ export class Nave {
     time('upload', () => {
       for (const n of names) { const { index, levels, blocks } = plain[n]; this.stones[n] = { ...this.load(stone[n], index), levels, blocks }; if (bays[n]) this.roofs[n] = this.load(bays[n].blockers); }
       const rooms = (cell: number): Room[] => this.parts.find((q) => q.cell === cell)!.rooms;
-      this.thingRuns = sortByCell(this.furniture.mesh, plan, rooms); this.things = this.load(this.furniture.mesh);
+      this.thingRuns = sortByCell(this.furniture.mesh, plan, rooms); this.things = this.load(this.furniture.mesh); this.stationRuns = sortByCell(this.furniture.stations, plan, rooms); this.stationed = this.load(this.furniture.stations);
       const g = glazing(plan, this.parts, this.furniture.bays.map((b) => b.windows), this.furniture.pictures); this.panes = this.load(g.mesh);
       g.owner.forEach((o, i) => { const last = this.paneRuns.at(-1), part = this.parts[o]; if (last && last.box === part.box) last.levels[0].count += 6; else this.paneRuns.push({ levels: [{ first: i * 6, count: 6 }], rooms: part.rooms, box: part.box }); });
       this.volumes = { bay: this.flood([this.voxels.bay, ...(this.voxels.quire ? [this.voxels.quire] : [])], true), cross: this.flood([this.voxels.cross], false) }; this.windows();
     });
-    time('writing', () => this.write());
+    time('writing', () => { this.write(); this.commission(salt); });
     const A = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING, pair = <T>(make: (s: Store) => T) => ({ bay: make('bay'), cross: make('cross') });
     this.shadow = d.createTexture({ size: [SHADOW[0], SHADOW[1] * this.stores], format: DEPTH, usage: A }); this.wideMap = d.createTexture({ size: [WIDE, WIDE], format: DEPTH, usage: A });
     // Whatever might stand between the sun and the crossing or the eastern arm.
@@ -185,6 +187,12 @@ export class Nave {
     this.painting = d.createTexture({ size: [PANEL, PANEL, Math.max(2, boards.length)], mipLevelCount: 8, format: 'rgba8unorm-srgb', usage: use });
     letterings.forEach((l, i) => { drawLettering(page, l); if (this.lean) small.getContext('2d')!.drawImage(page, 0, 0, ...held); d.queue.copyExternalImageToTexture({ source: this.lean ? small : page }, { texture: this.lettering, origin: [0, 0, i] }, held); this.shrink(this.lettering, i, 9, 'shrinkLetters'); });
     boards.forEach((b, i) => { drawBoard(panel, b); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, i] }, [PANEL, PANEL]); this.shrink(this.painting, i, 8); });
+  }
+  /** The stations take a second or two to paint, so they are done to one side and hung as they are ready. */
+  private commission(salt: string) {
+    const { d } = this, c = orderOf(this.plan), wide = this.lean ? 384 : 768, size: [number, number] = [wide, Math.round(wide / c.aspect) + Math.round(wide * c.plate.tall)], levels = Math.floor(Math.log2(Math.min(...size))) - 1;
+    this.stations = d.createTexture({ size: [...size, 14], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+    this.callOff = studio(salt, c.artist, wide, ({ n, w, h, data }) => { d.queue.writeTexture({ texture: this.stations, origin: [0, 0, n] }, data, { bytesPerRow: w * 4 }, [w, h]); this.shrink(this.stations, n, levels); this.wet--; this.lastLook = ''; }, (e) => { this.wet = 0; console.error((e as Error).message); });
   }
   private load(b: Builder, sorted?: Blocks['index']): Loaded {
     const { vertices, index = sorted! } = { ...b.pack(), ...(sorted && { index: sorted }) };
@@ -264,8 +272,8 @@ export class Nave {
       for (let k = 4; k >= 0; k--) this.post[`up${i}${k}`] = group(f.bloom[k], k === 4 ? f.bloom[5] : f.bloom[7 + k]);
     });
     // While a mirror is being drawn it cannot be read, so something else is bound in its place.
-    const room = (mirror: GPUTexture, pool: GPUTexture) => d.createBindGroup({ layout: l.room, entries: [mirror, this.lettering, pool, this.painting].map((t, binding) => ({ binding, resource: t.createView({ dimension: binding % 2 ? '2d-array' : '2d' }) })) });
-    this.post.room = room(this.t.mirror, this.t.pool); this.post.roomR = room(one, one);
+    const room = (mirror: GPUTexture, pool: GPUTexture, pictures = this.painting) => d.createBindGroup({ layout: l.room, entries: [mirror, this.lettering, pool, pictures].map((t, binding) => ({ binding, resource: t.createView({ dimension: binding % 2 ? '2d-array' : '2d' }) })) });
+    this.post.room = room(this.t.mirror, this.t.pool); this.post.roomR = room(one, one); this.post.hung = room(this.t.mirror, this.t.pool, this.stations); this.post.hungR = room(one, one, this.stations);
   }
 
   private basis(k: Look) {
@@ -392,12 +400,13 @@ export class Nave {
         return { i, q, pieces };
       });
       pass.setBindGroup(0, this.frameGroup(which));
-      if (!mirrored) { this.drawn.furnishings = runs('firstOnce', this.things, this.thingRuns); this.drawn.triangles = stones('first'); this.drawn.parts = shown.length; this.drawn.carvings = 0; }
+      if (!mirrored) { this.drawn.furnishings = runs('firstOnce', this.things, this.thingRuns) + runs('firstOnce', this.stationed, this.stationRuns); this.drawn.triangles = stones('first'); this.drawn.parts = shown.length; this.drawn.carvings = 0; }
       for (const c of near) {
         if ((mirrored && (far(c) > 4 * plan.bay || k.pitch > 0.5)) || !eyes.sees(parts[c.part].rooms, ball(c.at, 0.5))) continue;
         if (!mirrored) this.drawn.carvings++;
         use(`carved${s}`, ball(c.at, 0.5)); pass.setBindGroup(1, c.bind!); pass.setVertexBuffer(0, c.made!.vertices); pass.setIndexBuffer(c.made!.index, 'uint32'); if (c.made!.count === undefined) pass.drawIndexedIndirect(c.made!.draw, 0); else pass.drawIndexed(c.made!.count);
       }
+      pass.setBindGroup(1, mirrored ? this.post.hungR : this.post.hung); runs(`once${s}`, this.stationed, this.stationRuns);
       pass.setBindGroup(1, mirrored ? this.post.roomR : this.post.room);
       runs(`once${s}`, this.things, this.thingRuns); stones(`stone${s}`); runs(`glass${s}`, this.panes, this.paneRuns);
       pass.end();
@@ -451,9 +460,9 @@ export class Nave {
   /** Start averaging afresh. */
   again() { this.accumulated = 0; this.last = undefined; }
   /** Nothing in view still to be cut, the eye used to the light, and enough frames averaged to be free of grain. */
-  get settled() { return this.adapted && this.samples > 15 && !this.carvings.waitingInView; }
+  get settled() { return !this.wet && this.adapted && this.samples > 15 && !this.carvings.waitingInView; }
   /** Drawing more would change nothing worth seeing. */
-  get finished() { return this.adapted && this.samples > 48 && this.accumulated > 60 && !this.carvings.waiting; }
+  get finished() { return !this.wet && this.adapted && this.samples > 48 && this.accumulated > 60 && !this.carvings.waiting; }
   /** Whether a candle flame shows large enough, in a picture `h` pixels high, for its movement to be seen. */
   flickers(k: Look, h: number): boolean {
     const b = this.basis(k), scale = (Math.tan(k.fov / 2) * 2) / h;
@@ -462,9 +471,9 @@ export class Nave {
   /** How often each pixel of the picture has been shaded since anything moved. */
   private get samples() { return this.films.length ? this.accumulated * (this.inner[0] / this.films[this.films.length - 1].size[0]) ** 2 : 0; }
   destroy() {
-    this.carvings.destroy();
-    for (const m of [...Object.values(this.stones).flat(), ...Object.values(this.roofs), this.things, this.panes]) { m.vertices.destroy(); m.index.destroy(); }
-    for (const t of [...Object.values(this.volumes), this.shadow, this.wideMap, this.glass, this.lettering, this.painting, ...Object.values(this.bounce).flat(2), ...Object.values(this.t)]) t.destroy();
+    this.callOff(); this.carvings.destroy();
+    for (const m of [...Object.values(this.stones).flat(), ...Object.values(this.roofs), this.things, this.stationed, this.panes]) { m.vertices.destroy(); m.index.destroy(); }
+    for (const t of [...Object.values(this.volumes), this.shadow, this.wideMap, this.glass, this.lettering, this.painting, this.stations, ...Object.values(this.bounce).flat(2), ...Object.values(this.t)]) t.destroy();
     for (const f of this.films) dropFilm(f);
     for (const b of [...this.frames, ...Object.values(this.probeJobs), this.filmSettings]) b.destroy();
   }

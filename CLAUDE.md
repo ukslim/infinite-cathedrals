@@ -6,18 +6,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A walkable English medieval cathedral, generated procedurally and rendered in real time, with stained glass, tombs, paintings and carving at close to the density of a real one.
 
-**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. On seeing the crossing the user said "It looks beautiful at rest", but not good enough while moving, which led to a round of work on speed. They then chose a simulated history, and love the four styles it brought. The ornate rood screen came next, and they like it. Then came rose windows and varied crosses, which they love, and broken saints, which they wanted without paint. The choir stalls, high altar and organ came next, and they love those. It is published, as a work in progress.
+**Status:** research, a capital page the user approved ("good enough for me"), a first nave built round it, also approved ("feels like the right building, carry on adding to it"), then furnishings, and then a crossing with its tower, transepts and an eastern arm. On seeing the crossing the user said "It looks beautiful at rest", but not good enough while moving, which led to a round of work on speed. They then chose a simulated history, and love the four styles it brought. The ornate rood screen came next, and they like it. Then came rose windows and varied crosses, which they love, and broken saints, which they wanted without paint. The choir stalls, high altar and organ came next, and they love those. It is published, as a work in progress. Then came Stations of the Cross, which wait for their opinion.
 
 ## Commands
 
-- `npm run dev`: the nave at `/`, the carving test page at `/capital.html`. `#salt` picks the building or carving. Query options are listed at the top of `src/main.ts` and `src/capital-page.ts`.
+- `npm run dev`: the nave at `/`, a set of Stations of the Cross at `/stations.html`, the carving test page at `/capital.html`. `#salt` picks the building, set or carving. Query options are listed at the top of `src/main.ts`, `src/stations-page.ts` and `src/capital-page.ts`.
 - `/review` on the dev server asks the user what they think of things, showing each one live. See "Asking the user".
 - `npm test`: CPU checks only. One test: `npx vitest run -t "turned parts"`.
-- `npm run build`: type-check, then build both pages.
+- `npm run build`: type-check, then build the three pages.
 - `npm run shots -- <outDir> "name=view=boss&hour=14#wells@1000x700"`: screenshots in headless Chrome; add `page=capital` for the carving page. Shader errors show up here and nowhere else, so run it after any change to WGSL. "Still settling" only means the picture may be a little grainy.
 - `npm run motion -- <outDir> walk=walk#wells@0.7`: films a set path (walk, turn, zoom, glass, crossing) and scores how far moving frames are from finished ones, and how much they shimmer. `ROOT=<copy of the repo>` films another version. Run it after changing anything about how frames are combined: single stills cannot show flicker.
 - `npm run perf`: times frames while walking, and the cutting of capitals. `SALT=york` picks the building and `ONLY=walk` leaves out the capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
-- `npm run hidden`: checks that leaving out hidden parts never changes the picture. Run it after touching `sight.ts` or `layout.ts`.
+- `npm run hidden`: checks that leaving out hidden parts never changes the picture. Run it after touching `sight.ts` or `layout.ts`. The view of `wells` from y = 43 has candles in it, and their flicker alone sometimes fails it.
 - `npm run share`: makes the sharing picture and the icons again (`public/`), from a view of the building and `public/favicon.svg`.
 - `npm run touch -- <outDir>`: an imitation phone with only the limits WebGPU promises: fails on any error, says how much memory the page takes, and tries the thumb sticks with real touches. Run it after changing the controls or layout, or adding a large buffer or texture.
 - `npm run images`: downloads any reference pictures missing from `research/images`, which git ignores.
@@ -70,6 +70,17 @@ Every push to `main` is tested, built and published to https://john.hartnup.uk/i
 - `windows.ts` decides which pictures the windows hold and places the panes; `glass.wgsl` paints them once per building. `DRAW` lists the kinds, which must match the numbers in the shader.
 - `wear`, 0 to 1, travels with each vertex (`Builder.wear`). Edges are chipped in the mesh, by `batter` in `memorials.ts`; stains, lost paint and small dents are in `nave.wgsl` (`aged`, `scarred`). Ledgers take theirs from `F.bays`.
 
+## How the Stations of the Cross work
+
+The user's requirement: a viewer can tell which station each one is from the picture alone, and sets differ in whether they use roman numerals, arabic numerals or words. `research/10-stations.md` lists what settles each scene; `test/stations.test.ts` checks it.
+
+- `src/stations/story.ts` poses the fourteen scenes with the figures of `figure.ts` and gives the sentence that explains each (`reads`). Every artist works from the same scenes, so a clearer pose helps all eleven. `Piece.is` marks faces, arms and legs for artists who simplify.
+- `commission.ts` lists the `ARTISTS` and settles each set's colours, shape, frame, plate and numbering. `artists.ts` has one function for each in `PAINT`. To add one, add both, `RELIEF`, a `SHEEN` in `hang.ts` and a line for the history in `walked`. The history picks which one a building has.
+- A picture is painted on the CPU, in workers (`studio.ts`), about a quarter of a second each. Its fourth channel is the height of the relief, not transparency. The building shows them as soon as they are dry: `nave.settled` waits for all fourteen.
+- Gold leaf is known by its colour alone: `golden` in `artists.ts` and material 24 in `nave.wgsl` must use the same numbers, and no wood or skin may come near them (`wooden`).
+- `src/nave/hang.ts` hangs seven in each aisle, in an order that keeps him walking towards the next one. `?view=station 5` stands before the fifth. `wall.ts` has the `Wall` that furnishings are fixed to.
+- Low relief that looks fine on the page can vanish in the even light of an aisle. Judge it with `npm run shots`, and keep figures lighter than their ground.
+
 ## How the capital works
 
 - `src/capital.ts` decides, on the CPU, the carver's habits and where each *blade* goes. A blade is a ribbon that rolls up along a spiral. Stalks and lobes are both blades, and a head is a fan of them over a solid core.
@@ -87,7 +98,7 @@ Every push to `main` is tested, built and published to https://john.hartnup.uk/i
 
 ## Asking the user
 
-- Questions are in `review/questions.json`; add one for each new thing that needs the user's eye. `view` is what follows the `?` in the nave's address, and `salts` are buildings that contain the thing. Without `options` the answers are "Love it" to "Take it out". Once an answer has been acted on, give the question `"settled": true`: the page drops it, and only its answer stays on record. `"kind": "order"` offers the items in `TODO.md`. That one, `next-4`, is never settled: the user wants the list kept from round to round, and built items drop out by themselves.
+- Questions are in `review/questions.json`; add one for each new thing that needs the user's eye. `view` is what follows the `?` in the nave's address, or in that of another page named by `page`, and `salts` are buildings that contain the thing. Without `options` the answers are "Love it" to "Take it out". Once an answer has been acted on, give the question `"settled": true`: the page drops it, and only its answer stays on record. `"kind": "order"` offers the items in `TODO.md`. That one, `next-4`, is never settled: the user wants the list kept from round to round, and built items drop out by themselves.
 - Answers are in `review/answers.json`, written by the page through `tools/review.ts`. Never edit it by hand. Read it at the start of work. `seen` is where the user stood: put it after the page's address, or its query in `npm run shots`, to see what they saw.
 - Once an answer has been acted on, record it in `TODO.md`. To ask again about something that has changed, give the question a new id.
 

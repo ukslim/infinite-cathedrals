@@ -9,7 +9,7 @@ describe('review', () => {
     const rows = readFileSync('TODO.md', 'utf8').split('\n').filter((l) => /^\| \d+ \|/.test(l)); expect(items.length).toBe(rows.length);
     for (const i of items) expect(i.title && i.size, String(i.n)).toBeTruthy();
   });
-  it('asks each question once, with somewhere to look', () => { expect(new Set(questions.map((q) => q.id)).size).toBe(questions.length); for (const q of questions) expect(q.ask && q.view && q.salts.length, q.id).toBeTruthy(); });
+  it('asks each question once, with somewhere to look', () => { expect(new Set(questions.map((q) => q.id)).size).toBe(questions.length); for (const q of questions) expect(q.ask && (q.view || q.page) && q.salts.length, q.id).toBeTruthy(); });
   it('takes only answers that were offered', () => {
     const n = items[0].n, open: Question = { id: 'open', title: '', ask: '?', about: '', view: '', salts: ['a'] }, some = [open, { ...open, id: 'settled', settled: true as const }, ...questions];
     expect(answerOf({ id: 'open', answer: 'Love it', note: ' Lovely ' }, some, items)).toEqual(['open', { answer: 'Love it', note: 'Lovely', seen: undefined }]);

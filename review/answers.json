@@ -225,5 +225,39 @@
     "answer": "Love it",
     "seen": "?x=-1.50&y=30.84&yaw=10.0&pitch=31.2&zoom=1.25&hour=10.40#york",
     "at": "2026-12-30T08:58:21.441Z"
+  },
+  "stations-aisle": {
+    "answer": "Like it",
+    "seen": "?x=-8.38&y=8.89&yaw=-26.0&pitch=4.5&zoom=1.00&hour=10.40#2",
+    "at": "2026-12-30T15:41:31.708Z"
+  },
+  "stations-tell": {
+    "answer": "Love it",
+    "at": "2026-12-30T15:43:47.898Z"
+  },
+  "stations-page": {
+    "answer": "Love it",
+    "at": "2026-12-30T15:43:56.432Z"
+  },
+  "stations-old": {
+    "note": "Great pictures, could do with some ageing.",
+    "seen": "?x=-9.85&y=14.29&yaw=-90.7&pitch=-8.9&zoom=1.15&hour=10.40#exeter",
+    "at": "2026-12-30T15:45:00.847Z"
+  },
+  "stations-wood": {
+    "answer": "Could be better",
+    "note": "Looks good but age it.",
+    "seen": "?x=-9.85&y=0.02&yaw=-90.7&pitch=-8.8&zoom=1.15&hour=10.40#3",
+    "at": "2026-12-30T15:45:32.797Z"
+  },
+  "stations-bold": {
+    "answer": "Love it",
+    "seen": "?x=-9.85&y=-4.98&yaw=-90.7&pitch=-8.8&zoom=1.15&hour=10.40#ely",
+    "at": "2026-12-30T15:45:49.311Z"
+  },
+  "stations-new": {
+    "answer": "Love it",
+    "seen": "?x=-9.85&y=-15.45&yaw=-90.7&pitch=-10.9&zoom=1.15&hour=10.40#ripon",
+    "at": "2026-12-30T15:46:05.118Z"
   }
 }

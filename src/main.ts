@@ -1,5 +1,5 @@
 /**
- * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|stalls|altar|organ|south rose|north rose|tomb|ledger|tablet|candles|hatchment|sculpture|new window, ?hour=8..16,
+ * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|stalls|altar|organ|south rose|north rose|tomb|ledger|tablet|candles|hatchment|sculpture|new window|stations|station 1..14, ?hour=8..16,
  * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
  * ?lean uses less memory, as touch screens do anyway. ?sticks shows the thumb sticks, which otherwise appear only where there is no mouse or keyboard.
  * ?quiet starts with the panel hidden, ?history with the building's story open. ?time=seconds holds the candle flames as they are then. `/review` shows this page in a frame, and moves the visitor with `visit`.
@@ -56,6 +56,8 @@ async function start() {
     floor: () => stand(-2.6, -1.2 * nave.plan.bay, [1.5, 3, 0.2]),
   };
   for (const name of ['screen', 'stalls', 'altar', 'organ', 'south rose', 'north rose', 'window', 'tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window']) views[name] = () => { const s = nave.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
+  // Each press goes on to the next station, and from the last to the first.
+  let station = 0; const visitStation = (n: number) => { const s = nave.furniture.spots[`station ${n}`]; station = n; stand(...s.from, s.at, s.zoom); }; views.stations = () => visitStation((station % 14) + 1);
   for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; b.dataset.view = name; $('views').append(b); }
   /** What happened here, with a way to go and see what is left of it. */
   const tell = () => {
@@ -74,7 +76,7 @@ async function start() {
 
   /** Stand where the address says. */
   const arrive = () => {
-    (views[q.get('view') ?? 'nave'] ?? views.nave)();
+    station = 0; const view = q.get('view') ?? 'nave', one = /^station (\d+)$/.exec(view); if (one) visitStation(Math.min(14, Math.max(1, Number(one[1])))); else (views[view] ?? views.nave)();
     if (q.has('x') || q.has('y') || q.has('z')) look.eye = [num('x', look.eye[0]), num('y', look.eye[1]), num('z', EYE)];
     look.yaw = q.has('yaw') ? num('yaw', 0) * RAD : look.yaw; look.pitch = q.has('pitch') ? num('pitch', 0) * RAD : look.pitch; zoomTo = num('zoom', zoomTo); look.fov = 2 * Math.atan(Math.tan(wide / 2) / zoomTo);
   };
@@ -87,7 +89,7 @@ async function start() {
     arrive();
     await nave.settle(look, sunAt(hour), canvas.width, canvas.height);
     building = false;
-    $('name').textContent = salt; tell();
+    $('name').textContent = salt; ($('fourteen') as unknown as HTMLAnchorElement).href = `stations.html#${encodeURIComponent(salt)}`; tell();
     (window as unknown as { made: unknown }).made = { ms: Math.round(performance.now() - t), ...Object.fromEntries(Object.entries(nave.ms).map(([k, v]) => [k, Math.round(v)])), triangles: nave.bay.stone.index.length / 3 };
     (window as unknown as { nave: Nave }).nave = nave; // for the tools
     document.body.classList.add('ready');

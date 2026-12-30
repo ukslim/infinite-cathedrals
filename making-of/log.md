@@ -201,3 +201,12 @@ On a small screen the panel covered half the building, and the only way to walk 
 - `34-phone-1-panel-in-the-way`, `34-phone-2-thumb-sticks`
 
 On the user's own phone it did not start at all: "[Invalid CommandBuffer] is invalid due to a previous error". One buffer, for cutting the finest carvings, was 137 MB. WebGPU promises 134, and this Mac allows far more, so nobody had noticed. The page also hid the cause, because it showed the last error and not the first. No picture: there was nothing to see.
+
+### Stations of the Cross
+The user put everything else aside for this: "A cathedral needs these." Fourteen pictures in every building, by at least six invented artists, and anyone must be able to tell which is which. There are eleven artists. They all start from the same fourteen poses, so the poses came first, in flat colour. `35-stations-1-flat-poses`
+- `35-stations-7-one-scene-eleven-artists`, `35-stations-8-in-the-aisle`
+
+1. **Heads astray.** The abstract painter turns each person into a slab and a disc. It took the bare chest for the face, and put the discs there. Hands counted as body, so the man on the cross became a kite. Now each part of a figure says what it is. `35-stations-2-eleven-artists-first-go`, `35-stations-3-abstract-heads-astray`
+2. **Slate.** Fine on the page, unreadable on the wall: the light in an aisle is too even for thin lines on dark stone. That artist was let go, and the carvers now put pale figures on a darker ground. `35-stations-4-first-hung`, `35-stations-5-slate-unreadable`
+3. **Golden oak.** Gold leaf is recognised by its colour, and so was new oak. `35-stations-6-oak-taken-for-gold`
+4. **Gold bathroom tiles.** The gold behind the steel figures broke into small squares, because a pattern meant to be faint is not faint on something that shines. No picture kept.

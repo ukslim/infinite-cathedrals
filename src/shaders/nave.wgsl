@@ -248,6 +248,19 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       figure = max(figure, smoothstep(edge * 0.5, 0.0, r - 0.05 * (0.62 + 0.38 * abs(cos(a * 4.0)))) * smoothstep(0.004, 0.012, abs(r - 0.022))); figure = max(figure, smoothstep(edge * 0.4, 0.0, abs(c.x) - 0.022 * sin(clamp((abs(c.y) - 0.055) / 0.06, 0.0, 1.0) * PI)) * step(0.055, abs(c.y)) * step(abs(c.y), 0.115));
       return Surface(mix(ground, thread, figure * 0.8) * (0.82 + 0.3 * noise(p * vec3f(90.0, 90.0, 8.0))) * (0.85 + 0.15 * weave), mix(0.9, 0.55, figure), n);
     }
+    case 24u: {
+      // A station of the cross: its colours, with the height of its relief where other pictures keep transparency. See src/stations.
+      let size = vec2f(textureDimensions(painting)); let k = in.layer & 15; let l = max(log2(max(foot.x * size.x, foot.y * size.y)), 0.0); let t = textureSampleLevel(painting, filtered, in.uv, k, l);
+      // Gold is known by its colour, as `golden` in artists.ts knows it. Those numbers are for colours as a screen has them.
+      let gilt = in.wear > 0.499; let c = pow(t.rgb, vec3f(1.0 / 2.2)); let gold = gilt && smoothstep(0.5, 0.38, c.b / max(c.r, 0.01)) * smoothstep(0.62, 0.68, c.g / max(c.r, 0.01)) * smoothstep(0.5, 0.64, c.r) > 0.5;
+      let deep = (in.wear - select(0.0, 0.5, gilt)) * 0.2 * size.x; let e = max(exp2(l), select(1.0, 2.5, gold)); let x = vec2f(e / size.x, 0.0); let y = vec2f(0.0, e / size.y); // in the picture's own pixels
+      let hx = textureSampleLevel(painting, filtered, in.uv + x, k, l).a - textureSampleLevel(painting, filtered, in.uv - x, k, l).a; let hy = textureSampleLevel(painting, filtered, in.uv + y, k, l).a - textureSampleLevel(painting, filtered, in.uv - y, k, l).a;
+      let up = vec3f(0.0, 0.0, 1.0); let right = normalize(cross(up, n0)); let flat_ = select(1.0, smoothstep(0.006, 0.02, abs(hx) + abs(hy)), gold); // heights come in steps of 1/255, and gold would show each of them
+      let m = normalize(n0 - (right * hx - up * hy) * flat_ * deep / (2.0 * e));
+      if (gold) { return Surface(vec3f(1.0, 0.72, 0.3) * (t.r / 0.71) * (0.92 + 0.1 * noise(p * 23.0) + 0.06 * noise(p.zyx * 71.0 + p.yxz * 40.0)), -0.3, m); } // below nothing: metal
+      // The stored light is too even to show carving. In an aisle most of it comes from above, over one's shoulder.
+      return Surface(t.rgb * clamp(1.0 + 1.1 * dot(m, up * 0.85 - right * 0.4), 0.35, 1.8), array<f32, 4>(0.8, 0.2, 0.36, 0.46)[(in.layer >> 4) & 3], m);
+    }
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
     default: {}
   }
@@ -287,7 +300,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
   var c = s.colour * (ambient(in.p, n0, s.colour, in.open, j) * (0.82 + 0.18 * dot(s.n, n0)) + lamps(in.p, s.n) / PI * mix(in.open, 1.0, 0.4));
   let near = candleLight(in.p, s.n);
   c += s.colour * near / PI * mix(clamp(in.open, 0.0, 1.0), 1.0, 0.3);
-  let metal = in.material == 11u || in.material == 16u;
+  let metal = in.material == 11u || in.material == 16u || s.rough < 0.0;
   if (metal) { // no colour of its own, only what it reflects
     let r = reflect(-v, s.n); let hall = bounceAt(in.p + n0 * 0.2);
     // The stored light is too smooth to be a reflection, so the piers and windows it lacks are made up. What is shut in reflects its neighbours.

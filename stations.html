@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stations of the Cross: Infinite Cathedrals</title>
+<meta name="description" content="Fourteen Stations of the Cross by one of eleven invented artists, in mosaic, enamel, oak, stone, steel and more, all made by code in your browser. A new set every time.">
+<meta name="theme-color" content="#8f8673">
+<link rel="canonical" href="https://john.hartnup.uk/infinite-cathedrals/stations.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Infinite Cathedrals">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://john.hartnup.uk/infinite-cathedrals/stations.html">
+<meta property="og:title" content="Stations of the Cross: Infinite Cathedrals">
+<meta property="og:description" content="Fourteen Stations of the Cross by one of eleven invented artists, in mosaic, enamel, oak, stone, steel and more, all made by code in your browser. A new set every time.">
+<meta property="og:image" content="https://john.hartnup.uk/infinite-cathedrals/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The words Infinite Cathedrals over the nave of a medieval cathedral, with stained glass reflected in its stone floor">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./favicon.ico" sizes="32x32">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./site.webmanifest">
+<style>
+  :root { --ink: #241f18; --wall: #a89e89; }
+  html, body { margin: 0; min-height: 100%; background: var(--wall); color: var(--ink); font: 15px/1.5 ui-sans-serif, system-ui, sans-serif; }
+  /* A plain wall of squared stone, lit from the upper left. */
+  body { background: radial-gradient(120% 900px at 22% -8%, #ffffff40, transparent 70%), repeating-linear-gradient(#0000 0 118px, #0000001c 118px 119px, #ffffff14 119px 120px), var(--wall); }
+  header { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 28px; padding: 30px clamp(18px, 4vw, 56px) 8px; }
+  h1 { margin: 0; font: 400 clamp(30px, 4.4vw, 46px)/1.05 "Hoefler Text", Baskerville, Georgia, serif; }
+  header p { margin: 6px 0 0; }
+  form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-left: auto; }
+  button, select { font: inherit; color: inherit; background: #ffffff59; border: 1px solid #00000040; border-radius: 6px; padding: 6px 13px; min-height: 38px; cursor: pointer; box-sizing: border-box; }
+  button:hover, select:hover { background: #ffffff8c; }
+  :is(button, select, a, input):focus-visible { outline: 3px solid #7a1f14; outline-offset: 2px; }
+  a { color: inherit; } label { display: inline-flex; align-items: center; gap: 6px; } input { width: 17px; height: 17px; accent-color: #7a1f14; margin: 0; }
+  ol { list-style: none; margin: 0; padding: 26px clamp(18px, 4vw, 56px) 60px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr)); gap: 40px clamp(20px, 3vw, 44px); align-items: start; }
+  li button { display: block; width: 100%; background: none; border: 0; padding: 0; cursor: zoom-in; } li button:hover { background: none; }
+  canvas { display: block; width: 100%; height: auto; } li canvas { filter: drop-shadow(5px 8px 7px #1a120766); }
+  li p { margin: 12px 0 0; text-align: center; text-wrap: balance; min-height: 3em; } body.untitled li p { visibility: hidden; }
+  dialog { border: 0; padding: 0; background: none; color: #efe7d8; max-width: none; max-height: none; width: 100vw; height: 100dvh; } dialog::backdrop { background: #14110ef7; }
+  dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 330px); align-items: center; gap: 30px; box-sizing: border-box; padding: 24px clamp(18px, 4vw, 56px); }
+  dialog canvas { width: auto; max-width: 100%; max-height: calc(100dvh - 48px); margin: auto; }
+  dialog h2 { margin: 0 0 10px; font: 400 28px/1.15 "Hoefler Text", Baskerville, Georgia, serif; } dialog p { margin: 0 0 14px; } dialog button { background: #ffffff17; border-color: #ffffff3d; } dialog button:hover { background: #ffffff33; }
+  .turn { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  @media (min-width: 1150px) { ol { grid-template-columns: repeat(7, 1fr); gap: 30px clamp(16px, 1.8vw, 34px); padding-top: 18px; } li p { font-size: 14px; margin-top: 9px; } }
+  @media (max-width: 760px) { form { margin-left: 0; } dialog[open] { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; overflow-y: auto; } dialog canvas { max-height: 62dvh; } }
+  #error:empty { display: none; } #error { position: fixed; inset: auto 0 0; background: #7a1f14; color: #fff; padding: 12px 20px; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Stations of the Cross</h1><p id="stats" aria-live="polite"></p></div>
+  <form id="choose">
+    <select id="artist" aria-label="Artist"></select>
+    <button type="button" id="new">New set by this artist</button>
+    <button type="button" id="other">Another cathedral</button>
+    <label><input type="checkbox" id="titles" checked> Titles</label>
+    <a id="visit" href="./">Walk round their cathedral</a>
+  </form>
+</header>
+<ol id="set"></ol>
+<dialog id="near" aria-labelledby="what">
+  <canvas id="large"></canvas>
+  <div><h2 id="what"></h2><p id="reads"></p><p id="by"></p><div class="turn"><button id="back">Previous</button><button id="on">Next</button><button id="shut">Close</button></div></div>
+</dialog>
+<p id="error" role="alert"></p>
+<script type="module" src="/src/stations-page.ts"></script>
+</body>
+</html>

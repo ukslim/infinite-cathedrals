@@ -3,7 +3,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
-export interface Question { id: string; title: string; ask: string; about: string; view: string; salts: string[]; kind?: 'order'; options?: string[]; clips?: [string, string][]; /** Answered and acted on: no longer asked. Kept so that its answer still means something, and its id is not used again. */ settled?: true }
+export interface Question { id: string; title: string; ask: string; about: string; view: string; /** Another page to show in place of the nave. */ page?: string; salts: string[]; kind?: 'order'; options?: string[]; clips?: [string, string][]; /** Answered and acted on: no longer asked. Kept so that its answer still means something, and its id is not used again. */ settled?: true }
 /** `answer` is one of the options, or for an ordering, the numbers of items in TODO.md. `seen` is where the visitor stood, as a link into the building. */
 export interface Answer { answer?: string | number[]; note?: string; seen?: string; at: string }
 export interface Item { n: number; title: string; more: string; size: string; notes: string }

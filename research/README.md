@@ -4,7 +4,7 @@ A survey of English medieval cathedrals as things to generate: structure, carvin
 
 | File | What it answers |
 | --- | --- |
-| [gallery.html](gallery.html) | What does it look like? 118 credited photographs, plans and elevations. The pictures are not in git: run `npm run images` to download them, then open it in a browser. |
+| [gallery.html](gallery.html) | What does it look like? 132 credited photographs, plans and elevations. The pictures are not in git: run `npm run images` to download them, then open it in a browser. |
 | [01-buildings-and-plans.md](01-buildings-and-plans.md) | Which buildings to learn from, how big, how laid out |
 | [02-timeline.md](02-timeline.md) | What was built, moved and smashed, and when |
 | [03-structure.md](03-structure.md) | Piers, arches, vaults, tracery, roofs, with the geometry medieval designers used |
@@ -14,6 +14,7 @@ A survey of English medieval cathedrals as things to generate: structure, carvin
 | [07-modern-works.md](07-modern-works.md) | Works from 1960 to now, and how to make our own |
 | [08-build-catalogue.md](08-build-catalogue.md) | Every object type with technique, difficulty and priority, and a first bay |
 | [09-decisions.md](09-decisions.md) | What has been decided, and what that means for the design |
+| [10-stations.md](10-stations.md) | Stations of the Cross: how they are made and hung, and what tells each from the others |
 
 ## Findings that should change the plan
 

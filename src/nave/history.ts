@@ -3,6 +3,7 @@
  * of each arm, how much old glass is left, how worn the monuments are, and which new works have been added.
  */
 import { stream, type Rng } from '../rng';
+import { ARTISTS, type Artist } from '../stations/commission';
 
 /** Norman (about 1070 to 1175), Early English (to 1265), Decorated (to 1355) and Perpendicular. */
 export type Style = 'norman' | 'early' | 'decorated' | 'perp';
@@ -19,6 +20,7 @@ export interface History {
   /** The oak stalls of the choir, and when the wall behind them was painted with stars, if it was. */ stalls: { style: 'decorated' | 'perp'; year: number; painted?: number };
   /** The carved wall behind the high altar, and when it was put right, if it was: its niches are painted again then, and it has more candles. */ altar: { style: 'decorated' | 'perp'; year: number; restored?: number };
   /** The organ, and where it stands: on the screen, unless a cross has that place. */ organ: { style: 'classical' | 'gothic'; year: number; place: 'screen' | 'north' };
+  /** The stations of the cross: who made them, and when they went up. */ stations: { artist: Artist; year: number };
   /** Round windows in the transepts. */ roses: Partial<Record<Side, Rose>>;
   /** Whether the Victorians scraped the walls and relaid the floor. */ scraped: boolean; tiled: boolean;
 }
@@ -39,7 +41,7 @@ const styleAt = (year: number, lag: number): Style => (year < 1175 + lag ? 'norm
 
 /** Two periods should always be in view of each other, so a history that leaves only one is told again. */
 export function historyOf(salt: string): History {
-  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')); }
+  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')); }
 }
 /** Then the screen went in, and lost its saints. */
 function screened(h: History, g: Rng): History {
@@ -86,6 +88,21 @@ function piped(h: History, g: Rng): History {
   if (old && h.broken > 0.5) h.events.push({ year: g.int(1642, 1646), text: 'The old organ is pulled down. Boys go about the town blowing on its pipes.' });
   h.events.push({ year, see: 'organ', text: old ? g.pick([`A new organ goes up ${where}, with a crown on it, in case anyone doubts whose side the canons were on.`, `The organ builder asks for three hundred pounds, and is paid most of it. The case stands ${where}.`]) : g.pick([`A new organ in an oak case, its pipes painted like a fairground, is raised ${where}.`, `The organ is rebuilt ${where}. A man is hired to pump it, and found asleep in the first week.`]) });
   h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
+/** Fourteen stations of the cross. No English cathedral had them before the Victorians, and in most of them somebody has been against it since. */
+function walked(h: History, g: Rng): History {
+  const it = g.pick(ARTISTS), year = g.int(...it.years), who = g.pick(['a canon who had been to Rome', 'the widow of a brewer', 'an aunt of the organist', 'a churchwarden who wished to be thanked, and was', 'nobody would say whom']), against = g.pick(['A petition against them gets nine names, four of them in one hand.', 'The dean asks whether they could be smaller.', 'A colonel changes his seat so as not to see them.', 'Two of the canons walk round the other way.']);
+  h.stations = { artist: it.id, year };
+  const text: Record<Artist, string> = {
+    plaster: `Fourteen stations of the cross in painted plaster come by rail from Munich, the gift of ${who}. ${against}`, mosaic: `Stations of the cross are laid in glass mosaic along the aisles, by men from ${g.pick(['Venice', 'Battersea'])}. They are still finding pieces in the bench.`,
+    stone: `A carver sits in the aisles for ${g.pick(['three winters', 'two years'])} and cuts fourteen stations of the cross. He asks not to be spoken to before noon.`, enamel: `Fourteen stations of the cross in enamel, blue as a kingfisher, are given by ${who}. ${against}`,
+    print: `Fourteen woodcuts of the stations of the cross are framed and hung in the aisles for one Lent. No one takes them down.`, oak: `The stations of the cross are carved in oak by ${g.pick(['the head verger, over nine winters', 'a wheelwright from the next village', 'two brothers, who disagreed about the seventh'])}.`,
+    paint: `A painter is asked for fourteen stations of the cross, and told to keep them cheerful. The chapter is pleased with the frames.`, cast: `New stations of the cross, cast in a shed behind the bus station, are bolted to the aisle walls. They took six men each, and some explaining.`,
+    cloth: `The Guild of Needlewomen finish fourteen stations of the cross, sewn from ${g.pick(['old curtains, choir robes and one wedding dress', 'whatever came', 'two hundred donated skirts'])}.`, steel: `Stations of the cross, cut from steel plate, are hung in the aisles. It is some years before anyone is sure that the rust is meant.`,
+    abstract: `Fourteen paintings of the stations of the cross go up in the aisles. The titles are added in the second week, by request.`,
+  };
+  h.events.push({ year, see: 'stations', text: text[it.id] }); h.events.sort((a, b) => a.year - b.year);
   return h;
 }
 /** Round windows. A transept may have been given one when it was built, or later, and the Victorians liked them too. */
@@ -144,5 +161,5 @@ function tell(g: Rng): History {
   const work = { kind: g.chance(0.5) ? ('water' as const) : ('birds' as const), year: g.int(2003, 2024) };
   say(work.year, work.kind === 'water' ? 'A long table of still water is placed in the nave. Some visitors leave coins, until asked not to.' : 'A flock of metal birds is hung under the tower.', 'sculpture');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' } }; // these come last: see `screened`, `seated`, `served` and `piped`
+  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 } }; // these come last: see `screened`, `seated`, `served`, `piped` and `walked`
 }
