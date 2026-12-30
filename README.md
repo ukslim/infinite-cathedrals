@@ -15,7 +15,7 @@ English medieval cathedrals that never existed, made by code while you wait, for
 | ![Oak choir stalls on both sides, leading to a gilded altar under a great window](docs/quire.jpg) | ![A round window of petals over five narrow ones](docs/rose.jpg) |
 | ![An organ with painted pipes hanging high on the wall over the choir stalls](docs/organ.jpg) | ![Two headless stone figures and an empty niche in a carved screen](docs/saints.jpg) |
 
-- **A building with a past.** Before anything is built, a history is made up: who began it, what fell down, what was rebuilt in a newer style, who smashed the saints and who restored them. The stone follows from that, so a Norman nave may lead to a Gothic choir.
+- **A building with a past.** Before anything is built, a history is made up: who began it, what fell down, what was rebuilt in a newer style, who smashed the saints and who restored them. The stone follows from that, so a Norman nave may lead to a Gothic choir. The History button tells the story, and takes you to what is left of it.
 - **Light through glass.** Sunlight is traced back to the pane it came through, so the colours on the floor and in the dusty air are those of the windows. Move the slider to change the time of day.
 - **Stations of the Cross.** Fourteen pictures round the aisles, made for each cathedral by one of eleven artists who work in anything from mosaic to rusty steel. [See a whole set on one page](https://john.hartnup.uk/infinite-cathedrals/stations.html), or ask another artist for one.
 - **Things to look at closely.** Tombs, coats of arms, brass, broken statues, carved capitals and a few modern works. The binoculars magnify up to 18 times, and carving is cut more finely as you look closer.

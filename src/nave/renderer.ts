@@ -21,6 +21,7 @@ import { buildStallEnd, buildStalls, buildTurned } from './stalls';
 import { MAP } from './rose';
 import { furnish, type Furniture } from './furnish';
 import { studio } from '../stations/studio';
+import { NAMES } from './history';
 import { orderOf } from './hang';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { cellOf, eastEnd, farFromCrossing, layout, PLACES, type MeshName, type Part, type Room } from './layout';
@@ -56,8 +57,8 @@ const MOVING = 4.2e6;
 
 export class Nave {
   readonly plan: Plan;
-  readonly bay: Bay;
-  readonly furniture: Furniture;
+  bay!: Bay;
+  furniture!: Furniture;
   /** How many arms have a store of light of their own: the eastern arm shares the nave's if it is built alike. */ readonly stores: 1 | 2;
   readonly parts: Part[];
   /** How many pixels are shaded for each pixel of the moving picture, across and down. Earlier frames make up the rest. */ share = 1;
@@ -70,7 +71,7 @@ export class Nave {
   private stones = {} as Record<MeshName, Loaded & Omit<Blocks, 'index'>>; private roofs: Partial<Record<MeshName, Loaded>> = {};
   private gables!: Record<'north' | 'south', ReturnType<typeof gableOf>>;
   private things!: Loaded; private thingRuns: Run[] = []; /** The stations of the cross, how many are still being painted, and how to stop that. */ private stationed!: Loaded; private stationRuns: Run[] = []; private wet = 14; private callOff = () => {}; private panes!: Loaded; private paneRuns: Run[] = [];
-  private voxels: Record<Store, Voxels> & { quire?: Voxels };
+  private voxels!: Record<Store, Voxels> & { quire?: Voxels };
   private volumes!: Record<Store, GPUTexture>;
   private bounce!: Record<Store, GPUTexture[][]>;
   private shadow!: GPUTexture; private wideMap!: GPUTexture; private asideMap!: GPUTexture; private glass!: GPUTexture; private lettering!: GPUTexture; private painting!: GPUTexture; private stations!: GPUTexture;
@@ -133,26 +134,44 @@ export class Nave {
     return { draw: Object.fromEntries(names.map((n, i) => [n, made[i]])) as Record<Pipes, GPURenderPipeline>, start, spread, finish, gather, gatherAside };
   }
 
-  constructor(private d: GPUDevice, private l: ReturnType<typeof Nave.layouts>, private p: Awaited<ReturnType<typeof Nave.pipes>>, baker: Baker, salt: string, /** For phones and tablets, which have less memory: pictures of glass and lettering half as wide and high. */ private lean = false) {
-    const time = <T>(name: string, f: () => T) => { const t = performance.now(), r = f(); this.ms[name] = performance.now() - t; return r; };
-    const plan = (this.plan = planOf(salt)), c = plan.cross;
+  /** Only settles what will be built: `raise` builds it. */
+  constructor(private d: GPUDevice, private l: ReturnType<typeof Nave.layouts>, private p: Awaited<ReturnType<typeof Nave.pipes>>, private baker: Baker, private salt: string, /** For phones and tablets, which have less memory: pictures of glass and lettering half as wide and high. */ private lean = false) {
+    const plan = (this.plan = planOf(salt));
     this.parts = layout(plan);
     if (this.parts.length > PLACES) throw new Error('More pieces than places for them');
     this.stores = plan.arms.quire === plan.arms.nave ? 1 : 2;
+  }
+  /** Builds it all. `say` is told before each step what comes next, and may take a moment to show it: the page can draw nothing while a step runs. */
+  async raise(say: (doing?: string) => Promise<void> = async () => {}) {
+    const { d, l, plan, baker, salt } = this, c = plan.cross;
+    const time = <T>(name: string, f: () => T) => { const t = performance.now(), r = f(); this.ms[name] = (this.ms[name] ?? 0) + performance.now() - t; return r; };
+    /** Several things one after another, each with what to say first. */
+    const inTurn = async <K extends string, T>(name: string, jobs: Record<K, [string, () => T]>) => { const made = {} as Record<K, T>; for (const k of Object.keys(jobs) as K[]) { await say(jobs[k][0]); made[k] = time(name, jobs[k][1]); } return made; };
+    await say(`Raising the ${NAMES[plan.arms.nave.style]} nave`);
     this.bay = time('stone', () => buildBay(plan));
     this.gables = { north: gableOf(plan.arms.crossing, 'north'), south: gableOf(plan.arms.crossing, 'south') };
-    const { crossing, quire } = plan.arms, more = time('crossing', () => ({ ...(this.stores > 1 && { quire: buildBay(quire) }), junction: buildJunction(crossing), free: buildFree(crossing), crossing: buildCrossing(crossing), screen: buildScreen(crossing), stalls: buildStalls(quire), turned: buildTurned(quire), stallEnd: buildStallEnd(quire), altar: buildAltar(quire), organ: buildOrgan(plan), west: buildNaveEnd(plan), east: buildNaveEnd(quire) })), house = time('chapter house', () => ({ chapter: buildQuadrant(plan), chapterDoor: buildQuadrant(plan, true), chapterMiddle: buildCentre(plan) })), { door, reach, thick } = plan.chapter, ends = { sisters: buildEnd(crossing, this.gables.north, plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, this.gables.south, plan.wall.nave, 5.6, 8, { arch: door, reach, thick, sides: halfDoorway(plan.chapter, -1) }) };
+    const { crossing, quire } = plan.arms, more = {
+      ...(this.stores > 1 && (await inTurn('crossing', { quire: [`Raising the ${NAMES[quire.style]} quire`, () => buildBay(quire)] }))),
+      ...(await inTurn('crossing', {
+        junction: ['Joining the transepts to the nave', () => buildJunction(crossing)], free: [`Raising ${NAMES[crossing.style]} transepts`, () => buildFree(crossing)], crossing: ['Hoisting stone up the tower', () => buildCrossing(crossing)],
+        screen: ['Carving the rood screen', () => buildScreen(crossing)], stalls: ['Fitting the choir stalls', () => buildStalls(quire)], turned: ['Turning the return stalls', () => buildTurned(quire)], stallEnd: ['Carving poppyheads', () => buildStallEnd(quire)],
+        altar: ['Dressing the high altar', () => buildAltar(quire)], organ: ['Voicing the organ', () => buildOrgan(plan)], west: ['Closing the west front', () => buildNaveEnd(plan)], east: ['Setting out the great east window', () => buildNaveEnd(quire)],
+      })),
+    }, house = await inTurn('chapter house', { chapter: ['Seating the chapter', () => buildQuadrant(plan)], chapterDoor: ['Cutting a door to the chapter house', () => buildQuadrant(plan, true)], chapterMiddle: ['Laying tiles in the chapter house', () => buildCentre(plan)] }), { door, reach, thick } = plan.chapter, ends = { sisters: buildEnd(crossing, this.gables.north, plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, this.gables.south, plan.wall.nave, 5.6, 8, { arch: door, reach, thick, sides: halfDoorway(plan.chapter, -1) }) };
     const bays: Partial<Record<MeshName, Bay>> = { bay: this.bay, ...more, ...house }, stone = { ...Object.fromEntries(Object.entries(bays).map(([n, b]) => [n, b.stone])), ...ends } as Record<MeshName, Builder>;
+    await say('Burying the great and the good');
     this.furniture = time('furniture', () => furnish(plan));
-    const names = Object.keys(stone) as MeshName[], plain = time('plainer', () => Object.fromEntries(names.map((n) => [n, stone[n].blocks(ERRORS)])) as Record<MeshName, Blocks>);
+    const names = Object.keys(stone) as MeshName[], plain = await inTurn('plainer', Object.fromEntries(names.map((n) => [n, ['', () => stone[n].blocks(ERRORS)]])) as unknown as Record<MeshName, [string, () => Blocks]>);
     const shut = shutDoorway(plan);
     const placed = (q: Part, y: number, level: number) => { const cos = [1, 0, -1, 0][q.quarters], sin = [0, 1, 0, -1][q.quarters], move = (v: V3): V3 => [cos * v[0] - sin * v[1] + (q.kind === 'chapter' ? 0 : q.at[0]), sin * v[0] + cos * v[1] + q.at[1] - y, v[2]], roof = bays[q.mesh]?.blockers; return [{ b: stone[q.mesh], index: plain[q.mesh].index.subarray(plain[q.mesh].levels[level].first, plain[q.mesh].levels[level + 1].first), move }, ...(roof ? [{ b: roof, move }] : [])]; };
-    this.voxels = time('voxels', () => ({
-      bay: voxelise(bayField(plan), [{ b: this.bay.stone }, { b: this.bay.blockers }]), quire: more.quire && voxelise(bayField(quire), [{ b: more.quire.stone }, { b: more.quire.blockers }]),
+    const { quire: apart } = more as { quire?: Bay }, field = (f: () => Voxels, doing: string): [string, () => Voxels] => [doing, f];
+    this.voxels = {
+      ...(await inTurn('voxels', { bay: field(() => voxelise(bayField(plan), [{ b: this.bay.stone }, { b: this.bay.blockers }]), 'Looking for draughts') })), ...(apart && (await inTurn('voxels', { quire: field(() => voxelise(bayField(quire), [{ b: apart.stone }, { b: apart.blockers }]), 'Looking for draughts in the quire') }))),
       // The half that runs south, with the first bays of the nave and the eastern arm.
-      cross: voxelise(crossField(plan), this.parts.filter((q) => q.box[1][0] > 0 && q.box[1][1] > c.y - 9 && q.box[0][0] < c.gable + 1 && q.box[0][1] < c.y + 9 && q.mesh !== 'sisters' && q.kind !== 'chapter').flatMap((q): Shape[] => placed(q, c.y, 2)).concat([{ b: shut }])),
-      aside: voxelise(chapterField(plan.chapter), this.parts.filter((q) => q.kind === 'chapter').flatMap((q) => placed(q, plan.chapter.y, 2))),
-    }));
+      ...(await inTurn('voxels', { cross: field(() => voxelise(crossField(plan), this.parts.filter((q) => q.box[1][0] > 0 && q.box[1][1] > c.y - 9 && q.box[0][0] < c.gable + 1 && q.box[0][1] < c.y + 9 && q.mesh !== 'sisters' && q.kind !== 'chapter').flatMap((q): Shape[] => placed(q, c.y, 2)).concat([{ b: shut }])), 'Measuring the gloom under the tower'),
+      aside: field(() => voxelise(chapterField(plan.chapter), this.parts.filter((q) => q.kind === 'chapter').flatMap((q) => placed(q, plan.chapter.y, 2))), 'Airing the chapter house') })),
+    };
+    await say('Glazing the windows');
     time('upload', () => {
       for (const n of names) { const { index, levels, blocks } = plain[n]; this.stones[n] = { ...this.load(stone[n], index), levels, blocks }; if (bays[n]) this.roofs[n] = this.load(bays[n].blockers); }
       const rooms = (cell: number): Room[] => this.parts.find((q) => q.cell === cell)!.rooms;
@@ -161,7 +180,8 @@ export class Nave {
       g.owner.forEach((o, i) => { const last = this.paneRuns.at(-1), part = this.parts[o]; if (last && last.box === part.box) last.levels[0].count += 6; else this.paneRuns.push({ levels: [{ first: i * 6, count: 6 }], rooms: part.rooms, box: part.box }); });
       this.volumes = { bay: this.flood([this.voxels.bay, ...(this.voxels.quire ? [this.voxels.quire] : [])], true), cross: this.flood([this.voxels.cross], false), aside: this.flood([this.voxels.aside], false) }; this.windows();
     });
-    time('writing', () => { this.write(); this.commission(); });
+    await say('Cutting the epitaphs'); time('writing', () => this.write());
+    await say(`Commissioning Stations of the Cross`); time('writing', () => this.commission());
     const A = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
     this.shadow = d.createTexture({ size: [SHADOW[0], SHADOW[1] * this.stores], format: DEPTH, usage: A }); this.wideMap = d.createTexture({ size: [WIDE, WIDE], format: DEPTH, usage: A }); this.asideMap = d.createTexture({ size: [ASIDE, ASIDE], format: DEPTH, usage: A });
     // Whatever might stand between the sun and the crossing or the eastern arm.
@@ -199,7 +219,10 @@ export class Nave {
   private commission() {
     const { d } = this, c = orderOf(this.plan), wide = this.lean ? 384 : 768, size: [number, number] = [wide, Math.round(wide / c.aspect) + Math.round(wide * c.plate.tall)], levels = Math.floor(Math.log2(Math.min(...size))) - 1;
     this.stations = d.createTexture({ size: [...size, 14], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
-    this.callOff = studio(c, wide, ({ n, w, h, data }) => { d.queue.writeTexture({ texture: this.stations, origin: [0, 0, n] }, data, { bytesPerRow: w * 4 }, [w, h]); this.shrink(this.stations, n, levels); this.wet--; this.lastLook = ''; }, (e) => { this.wet = 0; console.error((e as Error).message); });
+    // Until its picture comes, each shows a bare primed board. An empty texture is black, like a hole in the wall.
+    const enc = d.createCommandEncoder(); for (let n = 0; n < 14; n++) for (let k = 0; k < levels; k++) enc.beginRenderPass({ colorAttachments: [{ view: this.stations.createView({ dimension: '2d', baseArrayLayer: n, arrayLayerCount: 1, baseMipLevel: k, mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store', clearValue: [0.3, 0.255, 0.19, 0.5] }] }).end();
+    d.queue.submit([enc.finish()]);
+    this.callOff = studio(c, wide, ({ n, w, h, data }) => { d.queue.writeTexture({ texture: this.stations, origin: [0, 0, n] }, data, { bytesPerRow: w * 4 }, [w, h]); this.shrink(this.stations, n, levels); this.wet--; this.lastLook = ''; }, (e, n) => { this.wet--; console.error(`Station ${n + 1} could not be painted: ${(e as Error).message}`); }, this.lean ? { hands: 2 } : {});
   }
   private load(b: Builder, sorted?: Blocks['index']): Loaded {
     const { vertices, index = sorted! } = { ...b.pack(), ...(sorted && { index: sorted }) };

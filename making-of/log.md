@@ -229,3 +229,8 @@ The user said "Keep going", and the next thing on the list was a place beyond th
 4. **A draught in the roof.** That wall had no floor under it. Air got below it, up behind the gable and into the roof, and darkened walls far away. Nothing looked wrong by itself: a test found it.
 5. **Square-headed seats.** The gables over the seats were cut straight across at the bottom, and hid the points of the arches. `37-chapter-4-gables-hide-arches`, `37-chapter-5-gables-open`
 6. **A crack.** A white sliver no wider than a finger, seen while filming a walk through the door: a moulding stopped short of the wall, and a window forty feet away showed through behind it. `37-chapter-6-crack-of-window`
+
+### Black squares, and something to read
+On the user's phone the Stations of the Cross were black squares, twice, and fine after a reload. The pictures are painted by several helpers in the background. When a phone is short of memory it may stop one without a word, and nobody noticed or tried again. Switching a helper off on purpose gave the same black squares. Now a station that fails is given to someone else, then to the page itself, and until it is dry there is a bare board in the frame. (The first repair had the same fault one step further on: with every helper gone, the queue stood still. Sabotaging the page again showed it.) No picture kept: a black square is a black square.
+
+While a building went up, the page said only "Raising the walls". It now says what it is really doing, mixed with what it is not, such as reticulating splines, and gives the name of the cathedral at once. `38-waiting-1-names-and-messages`

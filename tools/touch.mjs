@@ -37,6 +37,7 @@ a = await where(); b = await touch([by(L, 0, 60), by(R, -50, 0)], 1200); check('
 a = await where(); b = await touch([[centre[0], [195, 200]], [centre[1], [195, 430]]], 800); check('a pinch zooms', b.zoom > 2, `${b.zoom}×`);
 await page.touchscreen.tap(...(await middle('#menu'))); await page.waitForTimeout(500); await page.screenshot({ path: `${out}/menu.png` });
 check('the menu opens', await page.evaluate(() => getComputedStyle(document.getElementById('panel')).opacity === '1'));
+await page.locator('#past').tap(); check('the history opens', await page.locator('#story').isVisible()); await page.locator('#menu').tap(); check('and the menu button puts it away', !(await page.locator('#story').isVisible()));
 await page.locator('[data-view=altar]').tap(); await page.waitForTimeout(600); check('choosing a view goes there and shuts the menu', (await where()).y > 30 && (await page.evaluate(() => document.body.classList.contains('quiet'))));
 await page.setViewportSize({ width: 780, height: 360 }); await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/sideways.png` });
 await page.touchscreen.tap(...(await middle('#menu'))); await page.waitForTimeout(500); await page.screenshot({ path: `${out}/sideways-menu.png` });

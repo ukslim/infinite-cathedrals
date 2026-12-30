@@ -29,7 +29,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Rood screen**: likes both kinds. For the empty niches: "Try broken remains". For the cross: "Like it. We should have procedural variation." Both done.
 - **Great windows**: "These are good placeholders until we improve windows later." See 23.
 - **Worn tombs, ledgers, tablets**: likes or loves them. The motto on the hatchments is right now.
-- **History panel**: "Yes but make it hidden - user doesn't find it unless they look for it." It opens by clicking the building's name, and nothing says so.
+- **History panel**: "Yes but make it hidden - user doesn't find it unless they look for it." It opened by clicking the building's name, and nothing said so. Later: "Promote the history button to a visible button in the menu." Done.
 - **Simulated history**: "Yes, before the screen", and it "might mean more arch forms, columns etc."
 
 - **Rose windows** and **varied crosses**: loves them all. **Flames**: "Just right".
@@ -71,7 +71,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 21 | **Faster loading**: 4 to 5 s for a new building, and longer since the stalls, altar and organ | Medium | With a film rendering beside it, York took 10.0 s with them and 8.7 s before; not yet measured on a quiet machine. Most of it is making meshes and their plainer copies, which could be done in workers. The chapter house added about 0.6 to 0.8 s |
-| 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (940 since the chapter house), but only an imitation phone has confirmed it. Unknown: how long phones load, how fast they draw |
+| 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (940 since the chapter house), but only an imitation phone had confirmed it. It runs there now, but twice the stations were black squares; they are now painted again when a worker is lost, which only an imitation phone has confirmed. Unknown: how long phones load, how fast they draw |
 | 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung, and when the chapter house was built. Measure the aisles and the chapter house too. Compare with `e9a14c0` |
 | 23 | **Better windows** | Large | John sees the great windows as placeholders. Includes 22. The rose windows fit glass to every opening of the stonework (`cellsOf` in `rose.ts`), which would work for the others too |
 | 22 | **Faces in the glass** | Small | A few strokes each, all alike. They hold up from the floor, less well through the binoculars |
@@ -92,4 +92,5 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | The page keeps to a phone's graphics limits | `8e3ea55` |
 | 26: Stations of the Cross by eleven artists, a set in every building, and a page of their own | `bf96287` |
 | Ageing of the older stations and their frames | `718ba49` |
-| 10, in part: the chapter house, with its own light, tiled floor and passage | `HASH` |
+| 10, in part: the chapter house, with its own light, tiled floor and passage | `e24b8e2` |
+| Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `HASH` |

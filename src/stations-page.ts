@@ -5,7 +5,7 @@
 import { historyOf } from './nave/history';
 import { stream } from './rng';
 import { ageOf } from './stations/age';
-import { lit } from './stations/artists';
+import { lit } from './stations/finish';
 import { ARTISTS, commission, type Artist, type Commission } from './stations/commission';
 import { studio } from './stations/studio';
 import { TITLES } from './stations/story';

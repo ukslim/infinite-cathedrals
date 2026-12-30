@@ -53,7 +53,10 @@ export function placed(v: View, list: Piece[]): Piece[] {
   return list.map((q) => { const go = (l: P2[]) => l.map((p) => place(v, p)); if (!q.text || v.dir > 0) return { ...q, shape: q.shape.map(go), folds: q.folds.map(go), lines: q.lines.map(go) }; const xs = q.shape.flat().map((p) => p[0]), mid = Math.min(...xs) + Math.max(...xs); return { ...q, shape: q.shape.map(go), folds: q.folds.map(go), lines: q.lines.map((l) => l.map(([x, y]) => place(v, [mid - x, y]))) }; });
 }
 export const trail = (x: Pen, l: P2[], closed = false) => { l.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); if (closed) x.closePath(); };
-export const canvas = (w: number, h: number) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))), x = c.getContext('2d', { willReadFrequently: true })!; x.lineJoin = x.lineCap = 'round'; return x; };
+/** Every canvas handed out since the last `tidy`. Phones allow only so much memory for them, and may be slow to take back what nobody uses. */
+const used: Canvas[] = [];
+export const tidy = () => { for (const c of used.splice(0)) c.width = c.height = 1; };
+export const canvas = (w: number, h: number) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); used.push(c); const x = c.getContext('2d', { willReadFrequently: true })!; x.lineJoin = x.lineCap = 'round'; return x; };
 
 export interface Sheet { w: number; h: number; /** The piece on top, or -1. */ id: Int16Array; /** How far inside that piece, in pixels, as if nothing lay over it. */ deep: Float32Array; /** Height, 0 to about 1. */ high: Float32Array; /** Folds, soft, 0 to 1. */ fold: Float32Array; /** Faces, fingers and writing, 0 to 1. */ line: Float32Array; pieces: Piece[] }
 export interface Carve { /** Over how many pixels an edge rounds off. */ round: number; /** How much of the height is in the rounding, against the steps between pieces. */ swell: number; fold: number; line: number; /** How flat the top is: 1 a dome, larger flatter. */ flat?: number; gap?: number }

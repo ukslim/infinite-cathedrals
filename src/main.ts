@@ -6,9 +6,10 @@
  */
 import type { V3 } from './capital';
 import { Baker } from './bake';
-import { NAMES } from './nave/history';
+import { historyOf, NAMES } from './nave/history';
 import { Nave, type Look, type Sun } from './nave/renderer';
 import { keepIn, piers } from './nave/walk';
+import { Patter } from './patter';
 import { stick, strideOf } from './sticks';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -27,7 +28,12 @@ function sunAt(hour: number): Sun {
   return { dir: [x / l, east / l, up / l], colour: [19 * low ** 0.8, 16.6 * low ** 1.1, 13.4 * low ** 1.75], day: Math.min(1, up * 1.9) };
 }
 
+const patter = new Patter((text) => { $('doing').textContent = text; });
+/** The building's name comes from its history, which takes no time to work out, so it can stand there while the rest is built. */
+const christen = (salt: string) => { const name = `The cathedral church of St ${historyOf(salt).saint}`; $('church').textContent = $('name').textContent = name; $('salt').textContent = `#${salt}`; };
+
 async function start() {
+  let salt = fromHash() || random(); christen(salt); patter.start('Sharpening the chisels');
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This page needs WebGPU, which this browser does not offer. Try an up-to-date Chrome, Edge or Safari.');
   { const i = adapter.info, l = adapter.limits; gpu = `(${[i?.vendor, i?.architecture, i?.description].filter(Boolean).join(' ') || 'unknown graphics chip'}, buffers to ${Math.round(l.maxStorageBufferBindingSize / 1e6)} MB)`; }
@@ -38,7 +44,7 @@ async function start() {
   context.configure({ device: d, format, alphaMode: 'opaque' });
   const bare = matchMedia('(hover: none) and (pointer: coarse)'), lean = bare.matches || q.has('lean'); // a phone or a tablet
   const layouts = Nave.layouts(d), [baker, pipes] = await Promise.all([Baker.create(d, lean ? 256 : undefined), Nave.pipes(d, layouts, format)]), still = q.has('still');
-  let salt = fromHash() || random(), nave: Nave, hour = num('hour', 10.4), passing = false, last = 0, zoomTo = 1, slow = 16, building = false, round: V3[] = [], drawn = 0;
+  let nave: Nave, hour = num('hour', 10.4), passing = false, last = 0, zoomTo = 1, slow = 16, building = false, round: V3[] = [], drawn = 0;
   const look: Look = { eye: [0, 0, EYE], yaw: 0, pitch: 0, fov: WIDE };
   let wide = WIDE; // the angle of view without the binoculars: see `resize`
 
@@ -69,9 +75,9 @@ async function start() {
     $('story').replaceChildren(make('h2', `The cathedral church of St ${h.saint}`), make('p', `Today: ${NAMES[arms.nave.style]} nave, ${NAMES[arms.crossing.style]} crossing, ${NAMES[arms.quire.style]} quire.`), list);
     for (const b of $('views').querySelectorAll('button')) { const name = b.dataset.view!; b.hidden = ['new window', 'south rose', 'north rose', 'hatchment', 'sculpture', 'candles'].includes(name) && !nave.furniture.spots[name]; }
   };
-  const open = (yes: boolean) => { $('story').hidden = !yes; $('name').setAttribute('aria-expanded', String(yes)); };
-  $('name').onclick = () => open(!!$('story').hidden);
-  /** Clicking the building's name tells its story. Nothing on the page says so: the user wants it left to be found. With ?history in the address it opens by itself, even where the panels start hidden. */
+  const open = (yes: boolean) => { $('story').hidden = !yes; $('past').setAttribute('aria-expanded', String(yes)); };
+  $('past').onclick = () => open(!!$('story').hidden);
+  /** With ?history in the address the building's story opens by itself, even where the panels start hidden. */
   const asked = () => { open(q.has('history')); if (q.has('history')) document.body.classList.remove('quiet'); };
 
   /** Stand where the address says. */
@@ -82,14 +88,14 @@ async function start() {
   };
   async function build() {
     building = true;
-    document.body.classList.remove('ready');
-    await new Promise((r) => setTimeout(r, 30)); // let the message show
+    christen(salt); document.body.classList.remove('ready'); patter.stop();
+    await patter.say('Marking out the ground');
     const t = performance.now(); (nave as Nave | undefined)?.destroy(); // first, or there would have to be room for two
-    nave = new Nave(d, layouts, pipes, baker, salt, lean); round = piers(nave.plan); nave.showAll = q.has('nocull'); nave.time = num('time', 0); nave.share = q.has('share') || still ? num('share', 1) : SHARES[step];
-    arrive();
+    const next = new Nave(d, layouts, pipes, baker, salt, lean); await next.raise(patter.say); nave = next; round = piers(nave.plan); nave.showAll = q.has('nocull'); nave.time = num('time', 0); nave.share = q.has('share') || still ? num('share', 1) : SHARES[step];
+    arrive(); patter.start('Letting in the light');
     await nave.settle(look, sunAt(hour), canvas.width, canvas.height);
-    building = false;
-    $('name').textContent = salt; ($('fourteen') as unknown as HTMLAnchorElement).href = `stations.html#${encodeURIComponent(salt)}`; tell();
+    building = false; patter.stop();
+    ($('fourteen') as unknown as HTMLAnchorElement).href = `stations.html#${encodeURIComponent(salt)}`; tell();
     (window as unknown as { made: unknown }).made = { ms: Math.round(performance.now() - t), ...Object.fromEntries(Object.entries(nave.ms).map(([k, v]) => [k, Math.round(v)])), triangles: nave.bay.stone.index.length / 3 };
     (window as unknown as { nave: Nave }).nave = nave; // for the tools
     document.body.classList.add('ready');

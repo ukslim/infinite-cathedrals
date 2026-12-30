@@ -1,7 +1,7 @@
 /** Hangs the stations of the cross: seven under the windows of each aisle, in their frames, with the small cross each must have and a plate for the writing. */
 import { box, circle, cut, join, trace, type Profile } from '../geometry/profile';
 import { M, type Material } from '../geometry/mesh';
-import { gilded, RELIEF } from '../stations/artists';
+import { gilded, RELIEF } from '../stations/finish';
 import { ageOf } from '../stations/age';
 import { commission, type Commission } from '../stations/commission';
 import type { Plan } from './plan';
