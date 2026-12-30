@@ -22,6 +22,7 @@ import { MAP } from './rose';
 import { furnish, type Furniture } from './furnish';
 import { studio } from '../stations/studio';
 import { NAMES } from './history';
+import { overridesOf } from '../overrides';
 import { orderOf } from './hang';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { cellOf, eastEnd, farFromCrossing, layout, PLACES, type MeshName, type Part, type Room } from './layout';
@@ -102,12 +103,14 @@ export class Nave {
   }
   /** Shaders are the same for every salt, so they are made once. */
   static async pipes(d: GPUDevice, l: ReturnType<typeof Nave.layouts>, screen: GPUTextureFormat) {
-    const module = (label: string, ...code: string[]) => d.createShaderModule({ label, code: code.join('\n') }), light = module('nave', stoneCode, lightCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
+    const sources = new Map<GPUShaderModule, string>(), module = (label: string, ...code: string[]) => { const m = d.createShaderModule({ label, code: code.join('\n') }); sources.set(m, code.join('\n')); return m; }, light = module('nave', stoneCode, lightCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
+    /** Only the switches that an entry point uses: see `overridesOf`. */
+    const switches = (m: GPUShaderModule, entryPoint: string, all: Record<string, number>) => { const used = overridesOf(sources.get(m)!, entryPoint); return { module: m, entryPoint, constants: Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k))) }; };
     const lay = (...g: GPUBindGroupLayout[]) => d.createPipelineLayout({ bindGroupLayouts: g }), depth = (): GPUDepthStencilState => ({ format: DEPTH, depthCompare: 'greater-equal', depthWriteEnabled: true });
     // Depth alone, drawn first, so that the costly shading is done only once for each pixel.
     const first = (entryPoint: string) => d.createRenderPipelineAsync({ label: `first ${entryPoint}`, layout: lay(l.frame), vertex: { module: light, entryPoint, buffers: [VERTEX] }, fragment: { module: light, entryPoint: 'fsNothing', targets: [{ format: HDR, writeMask: 0 }] }, primitive: { cullMode: 'back' }, depthStencil: depth() });
     const solid = (m: GPUShaderModule, vs: string, fs: string, g: GPUBindGroupLayout, buffers: GPUVertexBufferLayout[], mirrored: boolean, where: '' | 'Far' | 'East' | 'Aside' = '') => d.createRenderPipelineAsync({
-      label: vs + fs, layout: lay(l.frame, g), vertex: { module: m, entryPoint: vs, buffers }, fragment: { module: m, entryPoint: fs, targets: [{ format: HDR }], constants: { CROSSING: where ? 0 : 1, EAST: where === '' || where === 'East' ? 1 : 0, ASIDE: where === 'Aside' ? 1 : 0 } },
+      label: vs + fs, layout: lay(l.frame, g), vertex: { module: m, entryPoint: vs, buffers }, fragment: { ...switches(m, fs, { CROSSING: where ? 0 : 1, EAST: where === '' || where === 'East' ? 1 : 0, ASIDE: where === 'Aside' ? 1 : 0 }), targets: [{ format: HDR }] },
       primitive: { cullMode: mirrored ? 'front' : 'back' }, depthStencil: depth(),
     });
     const flat = (m: GPUShaderModule, entryPoint: string, layout: GPUPipelineLayout, ...formats: GPUTextureFormat[]) => d.createRenderPipelineAsync({ label: entryPoint, layout, vertex: { module: m, entryPoint: 'vs' }, fragment: { module: m, entryPoint, targets: formats.map((format) => ({ format })) } }), aside = { CROSSING: 0, EAST: 0, ASIDE: 1 };
@@ -122,15 +125,15 @@ export class Nave {
       stoneREast: solid(light, 'vs', 'fs', l.room, [VERTEX], true, 'East'), onceREast: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], true, 'East'), carvedREast: solid(carved, 'vs', 'fs', l.carved, [small], true, 'East'),
       stoneAside: solid(light, 'vs', 'fs', l.room, [VERTEX], false, 'Aside'), glassAside: solid(light, 'vsOnce', 'fsGlass', l.room, [VERTEX], false, 'Aside'), carvedAside: solid(carved, 'vs', 'fs', l.carved, [small], false, 'Aside'),
       stoneRAside: solid(light, 'vs', 'fs', l.room, [VERTEX], true, 'Aside'), glassRAside: solid(light, 'vsOnce', 'fsGlass', l.room, [VERTEX], true, 'Aside'), carvedRAside: solid(carved, 'vs', 'fs', l.carved, [small], true, 'Aside'),
-      wideAside: d.createRenderPipelineAsync({ label: 'shadow in the chapter house', layout: lay(l.only), vertex: { module: light, entryPoint: 'vsWide', buffers: [VERTEX], constants: aside }, depthStencil: depth() }),
-      hazeAside: d.createRenderPipelineAsync({ label: 'haze in the chapter house', layout: p, vertex: { module: film, entryPoint: 'vs' }, fragment: { module: film, entryPoint: 'haze', targets: [{ format: HDR }], constants: aside } }),
+      wideAside: d.createRenderPipelineAsync({ label: 'shadow in the chapter house', layout: lay(l.only), vertex: { ...switches(light, 'vsWide', aside), buffers: [VERTEX] }, depthStencil: depth() }),
+      hazeAside: d.createRenderPipelineAsync({ label: 'haze in the chapter house', layout: p, vertex: { module: film, entryPoint: 'vs' }, fragment: { ...switches(film, 'haze', aside), targets: [{ format: HDR }] } }),
       shadow: d.createRenderPipelineAsync({ label: 'shadow', layout: lay(l.only), vertex: { module: light, entryPoint: 'vsShadow', buffers: [VERTEX] }, depthStencil: depth() }),
       wide: d.createRenderPipelineAsync({ label: 'wide shadow', layout: lay(l.only), vertex: { module: light, entryPoint: 'vsWide', buffers: [VERTEX] }, depthStencil: depth() }),
       haze: flat(film, 'haze', p, HDR), resolve: flat(film, 'resolve', p, HDR, 'r32float'), settle: flat(film, 'settle', p, HDR), gatherUp: flat(film, 'gatherUp', p, HDR), half: flat(film, 'half', p, HDR), widen: flat(film, 'widen', p, HDR), show: flat(film, 'show', p, screen),
       paint: flat(paint, 'fs', lay(l.paint), 'rgba8unorm-srgb'), shrink: flat(paint, 'shrink', lay(l.shrink), 'rgba8unorm-srgb'), shrinkLetters: flat(paint, 'shrink', lay(l.shrink), 'r8unorm'),
     };
-    const compute = (m: GPUShaderModule, entryPoint: string, layout: GPUPipelineLayout, constants?: Record<string, number>) => d.createComputePipelineAsync({ label: entryPoint, layout, compute: { module: m, entryPoint, constants } });
-    const names = Object.keys(jobs) as Pipes[], made = await Promise.all(names.map((n) => jobs[n])), [start, spread, finish, gather, gatherAside] = await Promise.all([compute(flood, 'start', lay(l.flood)), compute(flood, 'spread', lay(l.flood)), compute(flood, 'finish', lay(l.flood)), compute(probes, 'gather', lay(l.frame, l.probes)), compute(probes, 'gather', lay(l.frame, l.probes), aside)]);
+    const compute = (m: GPUShaderModule, entryPoint: string, layout: GPUPipelineLayout, all: Record<string, number> = {}) => d.createComputePipelineAsync({ label: entryPoint, layout, compute: switches(m, entryPoint, all) });
+    const names = Object.keys(jobs) as Pipes[], made = await Promise.all(names.map((n) => jobs[n].catch((e: Error) => { throw new Error(`${e.message} (shader: ${n})`); }))), [start, spread, finish, gather, gatherAside] = await Promise.all([compute(flood, 'start', lay(l.flood)), compute(flood, 'spread', lay(l.flood)), compute(flood, 'finish', lay(l.flood)), compute(probes, 'gather', lay(l.frame, l.probes)), compute(probes, 'gather', lay(l.frame, l.probes), aside)]);
     return { draw: Object.fromEntries(names.map((n, i) => [n, made[i]])) as Record<Pipes, GPURenderPipeline>, start, spread, finish, gather, gatherAside };
   }
 

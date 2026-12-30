@@ -269,5 +269,27 @@
     "answer": "Like it",
     "seen": "?x=-9.85&y=0.02&yaw=-90.7&pitch=-8.8&zoom=1.15&hour=10.40#3",
     "at": "2026-12-30T16:12:06.830Z"
+  },
+  "chapter-1": {
+    "answer": "Love it",
+    "note": "Love it, but are all chapter houses octagonal?",
+    "seen": "?x=27.53&y=28.07&yaw=75.7&pitch=16.8&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-30T19:10:09.597Z"
+  },
+  "chapter-seats-1": {
+    "answer": "Love it",
+    "seen": "?x=29.00&y=31.40&yaw=35.0&pitch=8.0&zoom=2.00&hour=10.40#wells",
+    "at": "2026-12-30T19:10:43.589Z"
+  },
+  "chapter-tiles-1": {
+    "answer": "Love it",
+    "note": "Vary this for different seeds.",
+    "seen": "?x=27.53&y=28.07&yaw=75.7&pitch=-30.0&zoom=1.50&hour=10.40#wells",
+    "at": "2026-12-30T19:11:07.984Z"
+  },
+  "chapter-door-1": {
+    "answer": "Love it",
+    "seen": "?x=8.00&y=31.40&yaw=80.0&pitch=6.0&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-30T19:11:22.064Z"
   }
 }

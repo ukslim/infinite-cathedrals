@@ -62,6 +62,7 @@ Every push to `main` is tested, built and published to https://john.hartnup.uk/i
 - `Film` in `post.wgsl` must match what `draw` writes to `filmSettings`.
 - The eye adapts to brightness and, in part, to tint (`meter` and `balance` in `renderer.ts`).
 - Candle flames move with `nave.time`, so while one is in view the page goes on drawing about 20 frames a second (`flickers`). `?time=` holds them still.
+- Every browser on an iPad or iPhone is WebKit, which no tool here tests. Before version 625 it refuses a pipeline, without a reason, if `constants` sets an `override` that its entry point never uses. `switches` in `Nave.pipes` leaves those out (`src/overrides.ts`), so always pass switches through it.
 - `writeFrame` in `renderer.ts` and the `Frame` and `Things` structs in `light.wgsl` must match, field for field.
 
 ## How the furnishings work
