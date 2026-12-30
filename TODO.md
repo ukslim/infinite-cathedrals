@@ -93,4 +93,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 26: Stations of the Cross by eleven artists, a set in every building, and a page of their own | `bf96287` |
 | Ageing of the older stations and their frames | `718ba49` |
 | 10, in part: the chapter house, with its own light, tiled floor and passage | `e24b8e2` |
-| Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `HASH` |
+| Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `473edca` |
