@@ -84,4 +84,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 7 and 9: simulated history, four styles, star, net and fan vaults, traceried great windows, wear | `a05574f` |
 | 1 and 2: niches and canopies, rood screen; flames that keep moving; hidden history | `62e7c3c` |
 | 8: rose windows; broken saints; varied crosses; calmer flames | `996eeff` |
-| 3, 4 and 5: choir stalls, high altar, organ; bare saints; settled questions hidden | not committed yet |
+| 3, 4 and 5: choir stalls, high altar, organ; bare saints; settled questions hidden | `8cb6c5b` |
