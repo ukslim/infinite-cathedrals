@@ -140,10 +140,10 @@ export function traceryOf(arch: Arch, sill: number, { kind, lights: n, transoms 
   for (const y of mullions) rise(y, sill, spring);
   const r = w * 0.92; for (let i = 0; i < n; i++) { add(pointed(mid(i), w / 2, r * 0.75, spring - 0.02)); fine(trefoil(mid(i), w * 0.44, spring - w * 0.02)); }
   const rim: P2[][] = [pointed(0, arch.a, arch.r, spring, 60)];
-  const fit = (y: number) => { let best = 0, z = 0; for (let q = spring; q < crown; q += 0.02) { let d = Infinity; for (const l of [...bars, ...rim]) for (const [a, b] of l) d = Math.min(d, Math.hypot(a - y, b - q)); if (d > best && q < heightAt(arch, y)) { best = d; z = q; } } return { c: [y, z] as P2, r: best }; };
+  const circles: { c: P2; r: number }[] = [], fit = (y: number) => { let best = 0, z = 0; for (let q = spring; q < crown; q += 0.02) { if (circles.some(({ c, r }) => Math.hypot(c[0] - y, c[1] - q) < r)) continue; let d = Infinity; for (const l of [...bars, ...rim]) for (const [a, b] of l) d = Math.min(d, Math.hypot(a - y, b - q)); if (d > best && q < heightAt(arch, y)) { best = d; z = q; } } return { c: [y, z] as P2, r: best }; };
   // Those in the middle first when there is room for one great circle, otherwise from the sides inwards.
   const from = n > 3 ? [0, ...[1, 1.5].flatMap((k) => [-k * w, k * w])] : [-w / 2, w / 2, 0];
-  for (const y of from) { const { c, r } = fit(y); if (r < 0.14) continue; bars.push(arc(c, r - 0.035, 0, 2 * Math.PI, 36)); fine(foiled(c, r - 0.05, r > w * 0.6 ? 8 : r > w * 0.36 ? 6 : 4)); }
+  for (const y of from) { const { c, r } = fit(y); if (r < 0.14) continue; circles.push({ c, r }); bars.push(arc(c, r - 0.035, 0, 2 * Math.PI, 36)); fine(foiled(c, r - 0.05, r > w * 0.6 ? 8 : r > w * 0.36 ? 6 : 4)); }
   return { bars, cusps };
 }
 /** Sweep tracery along its lines, in a wall that faces -x, with the middle of the glass at `x`, `y0`. */

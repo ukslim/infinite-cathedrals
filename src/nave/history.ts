@@ -20,6 +20,7 @@ export interface History {
   /** The oak stalls of the choir, and when the wall behind them was painted with stars, if it was. */ stalls: { style: 'decorated' | 'perp'; year: number; painted?: number };
   /** The carved wall behind the high altar, and when it was put right, if it was: its niches are painted again then, and it has more candles. */ altar: { style: 'decorated' | 'perp'; year: number; restored?: number };
   /** The organ, and where it stands: on the screen, unless a cross has that place. */ organ: { style: 'classical' | 'gothic'; year: number; place: 'screen' | 'north' };
+  /** The eight-sided house where the canons met, beyond the south transept. */ chapter: { style: 'early' | 'decorated' | 'perp'; year: number; /** Whether its vault stands on a pier in the middle. */ pier: boolean };
   /** The stations of the cross: who made them, and when they went up. */ stations: { artist: Artist; year: number };
   /** Round windows in the transepts. */ roses: Partial<Record<Side, Rose>>;
   /** Whether the Victorians scraped the walls and relaid the floor. */ scraped: boolean; tiled: boolean;
@@ -41,7 +42,7 @@ const styleAt = (year: number, lag: number): Style => (year < 1175 + lag ? 'norm
 
 /** Two periods should always be in view of each other, so a history that leaves only one is told again. */
 export function historyOf(salt: string): History {
-  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')); }
+  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')); }
 }
 /** Then the screen went in, and lost its saints. */
 function screened(h: History, g: Rng): History {
@@ -105,6 +106,21 @@ function walked(h: History, g: Rng): History {
   h.events.push({ year, see: 'stations', text: text[it.id] }); h.events.sort((a, b) => a.year - b.year);
   return h;
 }
+/** Seats round the walls of the chapter house: six to a side, and two beside the door. */
+export const SEATED = 44;
+/** The canons built themselves somewhere to meet. Most such houses are of the years about 1300, when eight sides were the fashion. */
+function housed(h: History, g: Rng): History {
+  const style = g.pick(['early', 'early', 'decorated', 'decorated', 'decorated', 'perp'] as const), year = style === 'early' ? g.int(1246, 1271) : style === 'decorated' ? g.int(1286, 1346) : g.int(1372, 1466), pier = g.chance(0.7);
+  h.chapter = { style, year, pier };
+  h.events.push({ year, see: 'chapter house', text: g.pick([
+    'The canons build themselves a house with eight sides to meet in, so that nobody can be said to sit at the bottom of the table.',
+    `A chapter house is finished beyond the south transept. It has ${SEATED} seats and an echo, and no one can now claim not to have heard.`,
+    `The chapter, tired of meeting in the damp, moves into a new house of its own. ${pier ? 'One pier holds up the whole roof. Several canons decline to sit near it.' : 'Its vault has no pier under it. Several canons decline to sit near the middle.'}`,
+  ]) });
+  if (g.chance(0.45)) h.events.push({ year: g.int(1651, 1658), see: 'chapter house', text: g.pick(['The chapter house is let to a man who keeps hay in it.', 'There being no chapter, the chapter house is used for drilling the militia, and the tiles suffer.', 'The chapter house is a school for three winters. Names are cut in the seats.']) });
+  h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
 /** Round windows. A transept may have been given one when it was built, or later, and the Victorians liked them too. */
 function rounded(h: History, g: Rng): History {
   const { style, year: built } = h.arms.crossing, both = g.chance(0.45), first: Side = g.chance(0.6) ? 'south' : 'north', other: Side = first === 'south' ? 'north' : 'south', works = h.events.find((e) => e.text.startsWith('The architect'))?.year;
@@ -161,5 +177,5 @@ function tell(g: Rng): History {
   const work = { kind: g.chance(0.5) ? ('water' as const) : ('birds' as const), year: g.int(2003, 2024) };
   say(work.year, work.kind === 'water' ? 'A long table of still water is placed in the nave. Some visitors leave coins, until asked not to.' : 'A flock of metal birds is hung under the tower.', 'sculpture');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 } }; // these come last: see `screened`, `seated`, `served`, `piped` and `walked`
+  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true } }; // these come last: see `screened`, `seated`, `served`, `piped`, `walked` and `housed`
 }

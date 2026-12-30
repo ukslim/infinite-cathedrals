@@ -259,5 +259,15 @@
     "answer": "Love it",
     "seen": "?x=-9.85&y=-15.45&yaw=-90.7&pitch=-10.9&zoom=1.15&hour=10.40#ripon",
     "at": "2026-12-30T15:46:05.118Z"
+  },
+  "stations-old-2": {
+    "answer": "Love it",
+    "seen": "?x=-9.85&y=-9.49&yaw=-90.7&pitch=-8.9&zoom=1.15&hour=10.40#exeter",
+    "at": "2026-12-30T16:11:40.011Z"
+  },
+  "stations-wood-2": {
+    "answer": "Like it",
+    "seen": "?x=-9.85&y=0.02&yaw=-90.7&pitch=-8.8&zoom=1.15&hour=10.40#3",
+    "at": "2026-12-30T16:12:06.830Z"
   }
 }

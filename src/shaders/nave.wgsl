@@ -71,6 +71,28 @@ fn scarred(p: vec3f, n: vec3f, px: f32, wear: f32) -> vec3f {
   return normalize(n - (g - n * dot(g, n)) / e * wear);
 }
 fn pock(p: vec3f, px: f32) -> f32 { return (noise(p * 11.0) - 0.5) * 0.007 - pow(smoothstep(0.58, 1.0, noise(p * 31.0 + 3.0 + 1.5 * noise(p * 23.0))), 1.5) * 0.0026 * seen(0.03, px) + (noise(p * 130.0) - 0.5) * 0.0006 * seen(0.008, px); }
+/** Clay tiles inlaid with white clay under a yellow glaze, set cornerwise in panels, with borders of plain dark ones. Feet have taken off the glaze, and then the pattern. */
+fn tiles(p: vec3f, n0: vec3f, px: f32) -> Surface {
+  let r = p.xy - F.house.xy; let g = vec2f(r.x + r.y, r.x - r.y) * 0.70711 / 0.152 + 0.5; let id = floor(g); let f = fract(g) - 0.5; let blur = px / 0.152 + 0.012;
+  let own = i32(abs(fract(dot(F.house, vec4f(13.71, 57.31, 91.17, 3.33)))) * 9973.0) * 31; let block = floor((id + 0.5) / 9.0); let q = id - block * 9.0; let h = hash3(vec3i(vec2i(id), 7 + own)); let kind = i32(floor(hash3(vec3i(vec2i(block), 11 + own)) * 4.99));
+  let border = q.x < 0.5 || q.y < 0.5; let joint_ = (0.5 - max(abs(f.x), abs(f.y))) * 0.152;
+  // Panels are eight tiles across, and four tiles together make one figure.
+  let c = (q - 1.0) - 2.0 * floor((q - 1.0) * 0.5) + f + 0.5 - 1.0; let l = length(c); let a = atan2(c.y, c.x); var d = 1.0; let fl = length(f); let fa = atan2(f.y, f.x);
+  switch (kind) {
+    case 0: { d = min(abs(l - 0.82) - 0.055, max(l - 0.62 * abs(cos(a * 2.0)), 0.12 - l)); d = min(d, length(abs(c) - 0.86) - 0.09); }        // a flower in a ring
+    case 1: { d = min(abs(abs(c.x) + abs(c.y) - 0.86) - 0.05, max(l - 0.3 - 0.24 * cos(a * 8.0), 0.1 - l)); d = min(d, abs(length(abs(c) - 1.0) - 0.36) - 0.045); } // a star in a lozenge
+    case 2: { let u = length(abs(c) - vec2f(0.4)); d = min(abs(u - 0.4) - 0.05, l - 0.13); d = max(d, 0.32 - max(abs(c.x), abs(c.y)) - 0.24); }                              // four foils
+    case 3: { d = min(max(fl - 0.36 * pow(abs(cos(fa * 2.0 + 0.785)), 0.6), 0.06 - fl), abs(max(abs(f.x), abs(f.y)) - 0.42) - 0.022); }                         // a leaf cross on every tile
+    default: { d = min(abs(l - 0.9) - 0.05, abs(l - 0.68) - 0.03); let fleur = max(abs(c.x) - 0.075 - 0.2 * smoothstep(-0.1, 0.35, c.y) * smoothstep(0.62, 0.3, c.y), abs(c.y) - 0.52); d = min(d, max(fleur, l - 0.58)); d = min(d, max(abs(c.y + 0.12) - 0.05, abs(c.x) - 0.24)); } // a lily
+  }
+  let paths = smoothstep(0.95, 0.35, abs(length(r) - 0.62 * F.house.w) / 1.6); let worn = clamp(0.36 + 0.5 * paths + 0.5 * (noise(vec3f(r * 1.3, 3.0)) - 0.5) + 0.3 * (h - 0.5), 0.0, 1.0); let rubbed = smoothstep(0.98 - 0.62 * worn, 1.12 - 0.62 * worn, noise(vec3f(r * 17.0, 1.0)) * 0.62 + noise(vec3f(r * 61.0, 2.0)) * 0.38 + 0.12);
+  let clay = mix(vec3f(0.2, 0.062, 0.034), vec3f(0.3, 0.115, 0.055), h) * (0.8 + 0.35 * noise(vec3f(r * 23.0, 5.0))); let slip = mix(vec3f(0.58, 0.4, 0.17), vec3f(0.62, 0.52, 0.36), worn);
+  var colour = mix(clay, slip, smoothstep(blur, -blur, d) * (1.0 - 0.9 * rubbed) * min(0.09 / px, 1.0)); if (px > 0.09) { colour = mix(clay, slip, 0.3); }
+  if (border) { colour = select(vec3f(0.032, 0.036, 0.03), vec3f(0.34, 0.24, 0.1), q.x < 0.5 && q.y < 0.5) * (0.8 + 0.5 * h); colour = mix(colour, clay, rubbed * 0.8); }
+  let gap = joint(joint_, px); let tilt = vec3f(hash3(vec3i(vec2i(id), 23)) - 0.5, hash3(vec3i(vec2i(id), 29)) - 0.5, 0.0) * 0.022;
+  let dip = (vec3f(noise(vec3f(r * 9.0, 1.0)), noise(vec3f(r * 9.0, 2.0)), 0.5) - 0.5) * 0.02;
+  return Surface(mix(colour, vec3f(0.12, 0.1, 0.08), gap * 0.85), mix(0.2 + 0.3 * worn + 0.12 * rubbed, 0.9, gap), normalize(n0 + tilt + dip));
+}
 fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   let p = in.p; let warmth = F.planes.w;
   let shift = 13.7; // so that noise cells do not line up with the axes
@@ -273,6 +295,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       // The stored light is too even to show carving. In an aisle most of it comes from above, over one's shoulder.
       return Surface(t.rgb * clamp(1.0 + 1.1 * dot(m, up * 0.85 - right * 0.4), 0.35, 1.8), array<f32, 4>(0.8, 0.2, 0.36, 0.46)[(in.layer >> 4) & 3], m);
     }
+    case 25u: { return tiles(p, n, px); }
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
     default: {}
   }
@@ -330,7 +353,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
     }
   }
   let f = 0.04 + 0.96 * pow(1.0 - max(dot(s.n, v), 0.0), 5.0);
-  if (in.material == 3u && F.extra.x < 0.5) {
+  if ((in.material == 3u || in.material == 25u) && F.extra.x < 0.5) {
     // The floor is polished by feet, not by machines: reflections stretch and soften.
     let uv = in.clip.xy / F.extra.zw + (s.n.xy) * vec2f(0.9, 1.6) * vec2f(dot(F.right.xy, vec2f(1.0)), 1.0) * 0.5;
     let lod = clamp(1.6 + s.rough * 9.0, 0.0, 6.0);
@@ -344,7 +367,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
       c = c * 0.5 + textureSampleLevel(pool, filtered, in.clip.xy / F.extra.zw + ripple, 0.0).rgb * f;
     }
   } else if ((s.rough < 0.5 || in.material == 21u) && !metal) { let r = reflect(-v, s.n); c += along(bounceAt(in.p + n0 * 0.25), r, 1.0) * min(f, select(0.35, 0.14, in.material == 21u)) * in.open * select(1.0, 1.1 - 1.2 * s.rough, in.material == 21u); } // oak shines a little, less where the grain is open
-  return vec4f(hold(c).rgb, select(1.0, 0.0, in.material == 3u || in.material == 14u));
+  return vec4f(hold(c).rgb, select(1.0, 0.0, in.material == 3u || in.material == 25u || in.material == 14u));
 }
 
 // Glass: the sky behind it, coloured. Lead and paint are in the picture; the surface has a faint shine of its own.

@@ -12,16 +12,23 @@ export function piers(p: Plan): V3[] {
     for (let k = 0; k <= c.quire; k++) out.push([s * p.pier.x, c.y + c.half + k * p.bay, room(p.arms.quire)]);
     for (const t of [-1, 1]) out.push([s * p.pier.x, c.y + t * p.pier.x, c.rim + 0.35], [s * c.ends[1], c.y + t * p.pier.x, room(p.arms.crossing)]);
   }
+  if (p.chapter.pier) out.push([p.chapter.x, p.chapter.y, 1.12]);
   return out;
+}
+/** The nearest place on the floor of the chapter house, which keeps clear of the bench round its walls. */
+function inChapter({ x, y, wall }: Plan['chapter'], e: V3): [number, number] {
+  let u = e[0] - x, v = e[1] - y; const most = wall - 0.85;
+  for (let again = 0; again < 3; again++) for (let k = 0; k < 8; k++) { const c = Math.cos((k * Math.PI) / 4), s = Math.sin((k * Math.PI) / 4), over = u * c + v * s - most; if (over > 0) { u -= over * c; v -= over * s; } }
+  return [x + u, y + v];
 }
 /** Move a point to the nearest place where a visitor can stand. */
 export function keepIn(p: Plan, round: V3[], solid: Block[], e: V3) {
-  const c = p.cross, side = p.aisle.outer - 0.75, m = 0.35;
-  // The nave with its aisles runs the whole length, and the transepts cross it.
-  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75]];
+  const c = p.cross, h = p.chapter, side = p.aisle.outer - 0.75, m = 0.35;
+  // The nave with its aisles runs the whole length, and the transepts cross it. The last is the passage to the chapter house.
+  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75], [c.gable - 0.6, h.x - h.wall + 1, c.y - h.door.a + 0.36, c.y + h.door.a - 0.36]];
   // More than once, since what pushes you off a pier may push you into a tomb.
   for (let again = 0; again < 4; again++) {
-    const near = floors.map(([x0, x1, y0, y1]) => [Math.min(x1, Math.max(x0, e[0])), Math.min(y1, Math.max(y0, e[1]))]), far = near.map(([x, y]) => Math.hypot(x - e[0], y - e[1])), at = near[far[0] <= far[1] ? 0 : 1];
+    const near = floors.map(([x0, x1, y0, y1]) => [Math.min(x1, Math.max(x0, e[0])), Math.min(y1, Math.max(y0, e[1]))]).concat([inChapter(h, e)]), far = near.map(([x, y]) => Math.hypot(x - e[0], y - e[1])), at = near[far.indexOf(Math.min(...far))];
     e[0] = at[0]; e[1] = at[1];
     for (const [x, y, r] of round) { const dx = e[0] - x, dy = e[1] - y, d = Math.hypot(dx, dy) || 1e-3; if (d < r) { e[0] = x + (dx / d) * r; e[1] = y + (dy / d) * r; } }
     for (const { lo, hi } of solid) if (e[0] > lo[0] - m && e[0] < hi[0] + m && e[1] > lo[1] - m && e[1] < hi[1] + m) {

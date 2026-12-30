@@ -4,7 +4,7 @@ Numbers are permanent names: never reuse or renumber them. New items take the ne
 
 ## Order of work
 
-26, the Stations of the Cross, came first, and John loves or likes them. The older sets were to be aged; that is done and waits for John's opinion.
+26, the Stations of the Cross, came first, and John loves or likes them. The older sets were aged, and John likes or loves those too.
 
 After it, John's earlier choice stands: 10, 15, 13, 19, which are the side spaces, more modern works, bosses and misericords, then the font.
 
@@ -12,7 +12,7 @@ After it, John's earlier choice stands: 10, 15, 13, 19, which are the side space
 
 Answer these at `/review` while `npm run dev` is running. Answers are kept in `review/answers.json`.
 
-- **Stations of the Cross, aged** (26): the older artists, and the oak and woodcuts.
+- **The chapter house**: the room, its seats, its tiles and the way in.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -34,7 +34,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 - **Rose windows** and **varied crosses**: loves them all. **Flames**: "Just right".
 - **Broken saints**: could be better. "The paint remnants aren't anything I've seen in a real cathedral. Generally the statue would be bare, the backing either restored or bare." Done, and John likes them now.
-- **Stations of the Cross**: likes how they hang; loves the page, the artists since the war, and that each scene can be told. Of the older ones: "Great pictures, could do with some ageing." Of oak and woodcuts, could be better: "Looks good but age it." Both done.
+- **Stations of the Cross**: likes how they hang; loves the page, the artists since the war, and that each scene can be told. Of the older ones: "Great pictures, could do with some ageing." Of oak and woodcuts, could be better: "Looks good but age it." Both done: John loves the older ones aged, and likes the oak and woodcuts.
 - **Choir stalls** and **organs**, both kinds of each, and the **high altar**: loves them all.
 
 ## To choose from
@@ -43,13 +43,13 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 6 | **Patterned floor**: inlaid tiles or Cosmati | Small | Would suit the quire |
+| 6 | **Patterned floor**: inlaid tiles or Cosmati | Small | Would suit the quire. The chapter house has tiles (`tiles` in `nave.wgsl`), which could be used there |
 
 ### The building
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 10 | **Side spaces**: Lady chapel, chapter house, cloister | Large | Each needs its own lighting |
+| 10 | **Side spaces**: Lady chapel, cloister | Large | The chapter house is built (`chapter.ts`). Each needs its own lighting. A phone now needs about 940 MB, of the 1,000 that `npm run touch` allows, so what comes next must save some first |
 | 20 | **More traces of history**: scorched stone, blocked arches, a change of plan halfway down a wall, mason's marks | Medium | The events exist, but only styles, glass, wear, walls and floors show them |
 
 ### Figures and art
@@ -70,9 +70,9 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 16 | **The second of stutter** after loading, while about 500 carvings are cut | Small | |
 | 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
-| 21 | **Faster loading**: 4 to 5 s for a new building, and longer since the stalls, altar and organ | Medium | With a film rendering beside it, York took 10.0 s with them and 8.7 s before; not yet measured on a quiet machine. Most of it is making meshes and their plainer copies, which could be done in workers |
-| 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB, but only an imitation phone has confirmed it. Unknown: how long phones load, how fast they draw |
-| 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung. Measure the aisles too. Compare with `e9a14c0` |
+| 21 | **Faster loading**: 4 to 5 s for a new building, and longer since the stalls, altar and organ | Medium | With a film rendering beside it, York took 10.0 s with them and 8.7 s before; not yet measured on a quiet machine. Most of it is making meshes and their plainer copies, which could be done in workers. The chapter house added about 0.6 to 0.8 s |
+| 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (940 since the chapter house), but only an imitation phone has confirmed it. Unknown: how long phones load, how fast they draw |
+| 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung, and when the chapter house was built. Measure the aisles and the chapter house too. Compare with `e9a14c0` |
 | 23 | **Better windows** | Large | John sees the great windows as placeholders. Includes 22. The rose windows fit glass to every opening of the stonework (`cellsOf` in `rose.ts`), which would work for the others too |
 | 22 | **Faces in the glass** | Small | A few strokes each, all alike. They hold up from the floor, less well through the binoculars |
 
@@ -91,4 +91,5 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | Thumb sticks and a menu for touch screens | `5c7b472` |
 | The page keeps to a phone's graphics limits | `8e3ea55` |
 | 26: Stations of the Cross by eleven artists, a set in every building, and a page of their own | `bf96287` |
-| Ageing of the older stations and their frames | with this list |
+| Ageing of the older stations and their frames | `718ba49` |
+| 10, in part: the chapter house, with its own light, tiled floor and passage | `HASH` |

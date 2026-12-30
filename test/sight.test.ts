@@ -8,6 +8,17 @@ import { stream } from '../src/rng';
 
 const salts = ['wells', ...Array.from({ length: 11 }, (_, i) => `salt ${i}`)], plans = salts.map((s) => ({ s, p: planOf(s) }));
 
+describe('the chapter house', () => {
+  it('is seen through its doorway from the transept, and from nowhere that faces away; and from inside, the rest only through the same doorway', () => {
+    for (const { s, p } of plans) {
+      const h = p.chapter, look = (x: number, y: number, yaw: number): Sight => { const a = (yaw * Math.PI) / 180, sy = Math.sin(a), cy = Math.cos(a); return new Sight({ at: [x, y, 1.65], right: [cy, -sy, 0], up: [0, 0, 1], back: [-sy, -cy, 0], tanX: 0.6, tanY: 0.45 }, p); };
+      const a = look(p.cross.gable - 6, h.y, 90); expect([a.rooms.chapter.length, a.inside], s).toEqual([1, false]); expect(a.rooms.chapter[0][2] - a.rooms.chapter[0][0], s).toBeLessThan(1);
+      expect(look(p.cross.gable - 6, h.y, -90).rooms.chapter.length, s).toBe(0); expect(look(0, 0, 0).rooms.chapter.length, s).toBe(0);
+      const b = look(h.x, h.y - 2, 90); expect([b.inside, b.rooms.crossing.length, b.rooms.nave.length], s).toEqual([true, 0, 0]);
+      const c = look(h.x, h.y - 2, -80); expect([c.inside, c.rooms.crossing.length], s).toEqual([true, 1]);
+    }
+  });
+});
 describe('sight', () => {
   it.each(['plain view', 'the reflections in the floor'])('never hides anything in %s', (how) => {
     const mirrored = how !== 'plain view';

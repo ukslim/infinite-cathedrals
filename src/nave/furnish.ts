@@ -160,6 +160,7 @@ export function furnish(p: Plan): Furniture {
   spots.screen = { from: [-0.9, cy - 2.6], at: [0, cy + SCREEN.front, 2.95], zoom: 1 };
   // The round windows, from across the crossing.
   for (const [name, s] of [['north', -1], ['south', 1]] as const) if (p.history.roses[name]) spots[`${name} rose`] = { from: [-s * 3.2, cy - 0.9], at: [s * p.cross.gable, cy, 11.2], zoom: 1.5 };
+  { const h = p.chapter; spots['chapter house'] = { from: [h.x - h.wall + 1.75, h.y - 3.5], at: [h.x + 3.6, h.y - 1.0, 4.7], zoom: 1 }; }
   return { mesh: b, stations, bays, letterings, boards, families, pictures, pool, solid, spots };
 }
 

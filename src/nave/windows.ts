@@ -1,5 +1,5 @@
 /** Which pictures the windows hold, and the panes that show them. Each arm needs its own, because the shape of its windows goes with its style. */
-import { Builder, M } from '../geometry/mesh';
+import { Builder, crownOf, M } from '../geometry/mesh';
 import { stream } from '../rng';
 import { END_DEPTH, endOf, eyeOf, gableOf, panesOf, type End } from './build';
 import { ARMS, type Arm } from './history';
@@ -7,13 +7,15 @@ import type { Part } from './layout';
 import type { Plan } from './plan';
 import { cellsOf } from './rose';
 
+/** Half-width, bottom and top of the glass in each side of the chapter house. */
+export const chapterPane = ({ window: w, sill }: Plan['chapter']): [number, number, number] => [w.a, sill + 0.1, crownOf(w)];
 /** What glass.wgsl can draw. The first six know the lancets and paired lights of the 13th century, and paint their stonework black; the rest leave that to the stone in front. */
 const DRAW = { mosaic: 0, lancets: 1, lights: 2, weather: 3, medallions: 4, grisaille: 5, bands: 6, canopies: 7, mosaicAll: 8, weatherAll: 9, roundels: 10, quarries: 11, rose: 12 } as const;
 /** Layers of the glass texture. */
 export interface Pictures {
   /** The sixteen numbers of `Design` in glass.wgsl, by layer. */ designs: number[][]; /** For a round window, a map of its openings: see `cellsOf`. */ maps: Record<number, Float32Array<ArrayBuffer>>;
   /** For the lower windows of an arm: two kinds of old glass, the commonest first, and one of broken pieces. */ lower: Record<Arm, { whole: [number, number]; broken: number }>;
-  upper: Record<Arm, number>; west: number; east: number; gable: number; sisters: number; /** Only if the building has a new window. */ weather?: number; /** The arm it is in. */ newIn: Arm;
+  upper: Record<Arm, number>; west: number; east: number; gable: number; sisters: number; chapter: number; /** Only if the building has a new window. */ weather?: number; /** The arm it is in. */ newIn: Arm;
 }
 export function picturesOf(p: Plan): Pictures {
   const g = stream(p.salt, 'nave', 'glass'), rich = g.range(0.3, 1), designs: number[][] = [], add = (d: number[]) => designs.push(d) - 1, seed = () => g.range(1, 40), maps: Pictures['maps'] = {}, made = new Map<Plan, { lower: Pictures['lower'][Arm]; upper: number }>();
@@ -37,11 +39,13 @@ export function picturesOf(p: Plan): Pictures {
     if (q.style === 'early') return add([...e.picture, blank ? DRAW.lancets : DRAW.lights, e.half, e.rows[0].holes[0].arch.r, spring, sill + 0.15, e.lights, e.pitch, e.middle, ruby ? 1 : 0, 0, 0, seed(), 1]);
     return add([...e.picture, q.style === 'norman' ? DRAW.roundels : q.style === 'perp' ? DRAW.canopies : DRAW.bands, e.picture[0], e.half, q.style === 'norman' ? 99 : spring, sill + 0.15, e.lights, e.pitch, e.bars.transoms?.[0] ?? 0, ruby ? 1 : 0, e.bars.transoms?.[1] ?? 0, 0, seed(), 1]);
   };
+  // Pale glass for a room where people had to read, or stories in bands.
+  const meeting = () => { const c = p.chapter, h = stream(p.salt, 'chapter', 'glass'), pitch = (2 * c.window.a) / c.bars.lights, kind = c.style === 'perp' ? DRAW.canopies : c.style === 'early' ? h.pick([DRAW.quarries, DRAW.roundels]) : h.pick([DRAW.quarries, DRAW.bands, DRAW.bands]); return add([...chapterPane(c), kind, c.window.a, pitch / 2, c.window.spring, c.sill + 0.1, c.bars.lights, pitch, c.bars.transoms?.[0] ?? 0, h.chance(0.4) ? 1 : 0, 0, 0, h.range(1, 40), h.range(0.3, 0.9)]); };
   for (const a of ARMS) { const q = p.arms[a]; if (!made.has(q)) made.set(q, { lower: { whole: [lower(q, 'first'), lower(q, 'second')], broken: lower(q, 'mosaic') }, upper: upper(q) }); }
   const by = <T>(f: (a: Arm) => T) => Object.fromEntries(ARMS.map((a) => [a, f(a)])) as Record<Arm, T>, { nave, quire, crossing } = p.arms, newIn: Arm = nave.style === 'norman' && quire.style !== 'norman' ? 'quire' : 'nave';
   return {
     designs, maps, newIn, lower: by((a) => made.get(p.arms[a])!.lower), upper: by((a) => made.get(p.arms[a])!.upper), west: end(nave, endOf(nave), p.ruby), east: end(quire, endOf(quire), p.ruby),
-    gable: end(crossing, gableOf(crossing, 'south'), !p.ruby), sisters: end(crossing, gableOf(crossing, 'north'), false, true), weather: p.history.window ? lower(p.arms[newIn], 'weather') : undefined,
+    gable: end(crossing, gableOf(crossing, 'south'), !p.ruby), sisters: end(crossing, gableOf(crossing, 'north'), false, true), weather: p.history.window ? lower(p.arms[newIn], 'weather') : undefined, chapter: meeting(),
   };
 }
 
@@ -68,6 +72,7 @@ export function glazing(p: Plan, parts: Part[], windows: [number, number][], pic
       pane(i, [x - n[0] * t.glass + l[0] * t.apart, y - n[1] * t.glass + l[1] * t.apart], l, n, t.apart, clerestory.z0 + t.up, clerestory.z1 + t.up, upper);
     }
     if (q.kind === 'end') { const s = q.quarters ? -1 : 1; pane(i, [x, y - s * END_DEPTH], [1, 0], [0, s], ...endOf(p.arms[arm]).picture, s > 0 ? pictures.west : pictures.east); }
+    if (q.kind === 'chapter' && q.mesh !== 'chapterMiddle') for (const k of q.mesh === 'chapterDoor' ? [1] : [0, 1]) { const a = (q.quarters * 2 + k) * (Math.PI / 4), n: [number, number] = [Math.cos(a), Math.sin(a)], g = p.chapter.glass - back; pane(i, [x + n[0] * g, y + n[1] * g], [-n[1], n[0]], [-n[0], -n[1]], ...chapterPane(p.chapter), pictures.chapter); }
     if (q.mesh === 'gable') pane(i, [x + END_DEPTH, y], [0, 1], [-1, 0], ...gableOf(p.arms.crossing, 'south').picture, pictures.gable);
     if (q.mesh === 'sisters') pane(i, [x - END_DEPTH, y], [0, 1], [1, 0], ...gableOf(p.arms.crossing, 'north').picture, pictures.sisters);
   });

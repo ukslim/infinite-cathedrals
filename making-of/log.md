@@ -218,3 +218,14 @@ The user loved the newest stations. Of the older ones: "Great pictures, could do
 1. **Camouflage.** The gold frame wore away in patches as big as a hand, and the bare wood still shone like metal, so it went blue. Real gilding goes in specks, and what is under it is dull. `36-ageing-3-camouflage-frame`
 2. **Weather in the mosaic.** White salts from the damp wall looked like clouds in the sky. Now they creep out of the joints. `36-ageing-4-salt-like-clouds`
 3. **Number 4 disappeared.** The gilding of the oak's numerals wore off with the rest. No picture kept.
+
+### The chapter house
+The user said "Keep going", and the next thing on the list was a place beyond the church itself: an eight-sided room where the clergy met, with seats round the wall, a floor of patterned tiles, and in most buildings one great pier spreading into the vault. It is reached by a passage from the south transept.
+- `37-chapter-1-first`, `37-chapter-8-wells`, `37-chapter-9-six-buildings`
+
+1. **Circles in a circle.** The windows' great circle filled up with smaller ones, because the code went on looking for the next gap inside it. The same fault had been in the big windows of the church all along. `37-chapter-2-circles-in-a-circle`
+2. **Soot on the vault.** Dark smudges where ribs crowd together: the points that gather light stood in the clefts between them, and saw only stone. They now climb out before they look round. No picture kept.
+3. **The black doorway.** The light of the church and the light of the chapter house are worked out separately, and meet in the doorway. The arch belonged to the church, where the doorway is walled up so that its mirror image does not appear on the north side, so half of it was in the dark. Now each side lights the half that faces it. `37-chapter-3-black-doorway`, `37-chapter-7-doorway-lit`
+4. **A draught in the roof.** That wall had no floor under it. Air got below it, up behind the gable and into the roof, and darkened walls far away. Nothing looked wrong by itself: a test found it.
+5. **Square-headed seats.** The gables over the seats were cut straight across at the bottom, and hid the points of the arches. `37-chapter-4-gables-hide-arches`, `37-chapter-5-gables-open`
+6. **A crack.** A white sliver no wider than a finger, seen while filming a walk through the door: a moulding stopped short of the wall, and a window forty feet away showed through behind it. `37-chapter-6-crack-of-window`

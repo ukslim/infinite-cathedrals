@@ -1,5 +1,5 @@
 // Films the nave while the camera moves, one exact frame at a time, as a visitor would see it. Still pictures say nothing about shimmer or blur.
-//   npm run motion -- <outDir> name=path#salt[@share] ...      paths: walk, turn, zoom, glass, crossing. share: how much of the full size is drawn, 0..1
+//   npm run motion -- <outDir> name=path#salt[@share] ...      paths: walk, turn, zoom, glass, crossing, door. share: how much of the full size is drawn, 0..1
 // Writes name.mp4, with pictures of its middle and last frames. Then compares five pairs of frames with finished pictures of the same views:
 // `error` is how far off a moving frame is, `shimmer` how much that changes from one frame to the next. Both are out of 255; smaller is better. Set ROOT to film another copy of the project.
 import { spawn } from 'node:child_process';
@@ -27,6 +27,7 @@ for (const job of jobs) {
       zoom: (t) => at([8.5, -12, 1.65], 0.05, 0.12, 6 ** t), // along a dusty shaft in the south aisle
       glass: (t) => at([-3, c.y - 1.6, 1.65], 1.42, 0.3, 6 ** t),
       crossing: (t) => at([-1.4, c.y - 9.5 + 1.7 * t, 1.65], 0.16 + 0.1 * t, 0.46),
+      door: (t) => at([c.gable - 1.2 + 1.7 * t, nave.plan.chapter.y - 0.2, 1.65], 1.5 + 0.1 * t, 0.1), // through the doorway of the chapter house, from one store of light to the next
     };
     const sun = { dir: [0.614, 0.4, 0.68], colour: [16.6, 14, 10.6], day: 1 };
     // The old way drew a smaller picture and let the browser stretch it; the new way always gives the full size.

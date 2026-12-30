@@ -13,6 +13,16 @@ export interface Cross {
   tower: { base: number; string: number; up: number; apart: number; glass: number; spring: number; ridge: number };
   /** Bays east of the crossing. */ quire: number;
 }
+/** The chapter house: eight sides about its middle, one of them facing the transept, with a passage between. */
+export interface Chapter {
+  style: 'early' | 'decorated' | 'perp'; /** Its middle. */ x: number; y: number;
+  /** From the middle to the face of a wall, to a corner, to the glass, and half the length of a side. */ wall: number; corner: number; glass: number; half: number;
+  /** The doorway, the same at both ends of the passage, how far its mouldings reach, and half the thickness of the walls it pierces. */ door: Arch; reach: number; thick: number;
+  /** Ends of the passage, from the middle, and half its width. */ passage: [number, number]; narrow: number;
+  /** Whether a pier stands in the middle, and how far from its middle, or from a corner, the ribs begin. */ pier: boolean; root: number;
+  spring: number; ridge: number; /** How much higher the vault is in the middle, where no pier holds it. */ crown: number;
+  sill: number; window: Arch; bars: Bars; ribs: number; /** Round the pier. */ shafts: number; seats: number; marble: boolean;
+}
 /** Stonework that fills a window: how it is set out, how many lights, and the heights of any bars across them. */
 export interface Bars { kind: 'none' | 'plate' | 'geometric' | 'intersecting' | 'reticulated' | 'panel'; lights: number; transoms?: number[] }
 /**
@@ -20,7 +30,7 @@ export interface Bars { kind: 'none' | 'plate' | 'geometric' | 'intersecting' | 
  * and the glass, the heights of the strings, and where the high vault springs.
  */
 export interface Plan {
-  cross: Cross;
+  cross: Cross; chapter: Chapter;
   salt: string; history: History; style: Style; arms: Record<Arm, Plan>;
   /** Ridge of the tallest high vault in the building. */ tall: number;
   /** Length of a bay, and how many there are each way from the middle one. */
@@ -99,6 +109,15 @@ const STYLES: Record<Style, (salt: string, bay: number) => (low: number) => Choi
   },
 };
 
+function chapterOf(salt: string, { style, pier }: History['chapter'], c: Cross): Chapter {
+  const g = stream(salt, 'chapter', 'plan'), wall = g.range(7.7, 8.3), half = wall * Math.tan(Math.PI / 8), root = 0.34, thick = 0.3, long = g.range(2.8, 3.6), spring = g.range(7.3, 7.9), rise = Math.max(g.range(4.9, 5.4), wall * 0.62), across = half - root;
+  // The window follows the arch that the vault makes on the wall, a little way inside it.
+  const outer = (across * across + rise * rise) / (2 * across), a = across - 0.62, lights = style === 'perp' ? 5 : style === 'early' ? 4 : g.pick([4, 5]), kind = style === 'perp' ? 'panel' : style === 'early' ? 'geometric' : g.pick(['reticulated', 'geometric', 'intersecting', 'reticulated'] as const);
+  return {
+    style, x: c.gable + 4 * thick + long + wall, y: c.y, wall, corner: wall / Math.cos(Math.PI / 8), glass: wall + 0.6, half, door: { a: 0.92, r: 1.5, spring: 2.15 }, reach: 0.334, thick, passage: [-(wall + 2 * thick + long), -(wall + 2 * thick)], narrow: 1.32,
+    pier, root, spring, ridge: spring + rise, crown: pier ? 0 : g.range(1.1, 1.7), sill: 4.5, window: { a, r: a + outer - across, spring }, bars: { kind, lights, ...(style === 'perp' && { transoms: [6.2] }) }, ribs: g.pick([1, 1, 2]), shafts: g.pick([8, 10, 12]), seats: 6, marble: style !== 'perp' && g.chance(0.8),
+  };
+}
 /** The nave, from which the crossing and the quire can be reached by `arms`. Arms of one style are built alike, and share one plan. */
 export function planOf(salt: string, history = historyOf(salt)): Plan {
   const look = stream(salt, 'nave', 'look'), bay = stream(salt, 'nave', 'plan').range(4.7, 5.25), reach = 5, styles = [...new Set(ARMS.map((a) => history.arms[a].style))], made = styles.map((s) => STYLES[s](salt, bay)), first = made.map((m) => m(0));
@@ -111,7 +130,7 @@ export function planOf(salt: string, history = historyOf(salt)): Plan {
     tower: { base, string: base + 2.5, up: base + 2.9 - own.clerestory.sill, apart: 2.1, glass: PIER_X + 0.15, spring: base + 5.6, ridge: base + c.range(11, 12) }, quire: c.pick([3, 4, 4, 5]),
   };
   const g = stream(salt, 'nave', 'surface'), white = history.events.some((e) => e.year === 1548) && !history.scraped, stone = look.pick([0, 0, 1, 1, 2, 2, 3, 4, 5].map((i) => STONES[i])), floor = history.tiled ? look.pick([2, 3] as const) : look.pick([0, 1, 1] as const);
-  const shared = { cross, salt, history, bay, reach, tall, warmth: g.next(), limewash: white ? g.range(0.5, 0.9) : g.range(0, 0.25), stone, floor, ruby: look.chance(0.3), painted: look.chance(0.5) ? look.range(0.55, 0.95) : 0, wall: { nave: PIER_X - 0.62, aisle: PIER_X + 0.62 }, strings: [low, low + 3.55] as [number, number], arms: {} as Plan['arms'] };
+  const shared = { cross, chapter: chapterOf(salt, history.chapter, cross), salt, history, bay, reach, tall, warmth: g.next(), limewash: white ? g.range(0.5, 0.9) : g.range(0, 0.25), stone, floor, ruby: look.chance(0.3), painted: look.chance(0.5) ? look.range(0.55, 0.95) : 0, wall: { nave: PIER_X - 0.62, aisle: PIER_X + 0.62 }, strings: [low, low + 3.55] as [number, number], arms: {} as Plan['arms'] };
   const plans = choices.map((q, i): Plan => ({ ...shared, ...q, style: styles[i], aisle: { ...q.aisle, inner: PIER_X + 0.66, outer: 11.6, glass: 12.12 } }));
   for (const a of ARMS) shared.arms[a] = plans[styles.indexOf(history.arms[a].style)];
   return shared.arms.nave;

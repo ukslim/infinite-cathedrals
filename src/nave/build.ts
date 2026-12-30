@@ -1,6 +1,6 @@
 /** Builds the stone of one bay, and lists the places where carving goes. */
 import type { V3 } from '../capital';
-import { box, circle, join, trace } from '../geometry/profile';
+import { box, circle, join, trace, type Profile } from '../geometry/profile';
 import { Builder, crownOf, fourCentred, lerp, M, unit, type Arch, type Material } from '../geometry/mesh';
 import { buds, chevron, clustered, cushion, drawTracery, drum, nookShaft, plainCapital, round, traceryOf } from './parts';
 import type { Bars, Plan } from './plan';
@@ -230,7 +230,7 @@ export function gableOf(p: Plan, side: Side): End {
 const ROSE_SPLAY = 0.26;
 export const END_DEPTH = 0.62;
 /** The wall that closes an arm of the building, at y = 0 and facing +y: tall windows over a blind arcade. `inner` is half the width of the main vessel, `wide` of the whole wall. */
-export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13, n = 9): Builder {
+export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13, n = 9, /** A doorway through the foot of it, and the mouldings round that. */ door?: { arch: Arch; reach: number; thick: number; sides: Profile }): Builder {
   // Built facing -x like the side walls, then turned a quarter.
   const b = new Builder(), top = p.tall + 0.4, deep = END_DEPTH, sill = l.rows[0].holes[0].sill, out = l.splay + 0.12;
   for (const [x0, x1] of [[-wide, -inner], [inner, wide]]) b.wall(0, -1, x0, x1, 0, top, []);
@@ -246,11 +246,12 @@ export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13
   if (l.rose) { drawRose(b, l.rose.lines, l.rose.made.kind, l.rose.z, deep, splay(deep, ROSE_SPLAY), ROSE_SPLAY + 0.12, inner, p.strings[0], top); b.run(string, [0, -inner, p.strings[0]], [0, inner, p.strings[0]], [-1, 0, 0], [0, 0, 1]); }
   b.run(string, [0, -wide, sill - 0.3], [0, wide, sill - 0.3], [-1, 0, 0], [0, 0, 1]);
   // Blind arcade: shallow arches on the wall below.
-  const step = (2 * inner) / n, a = step / 2 - 0.09, shape: Arch = p.style === 'norman' ? { a, r: a, spring: 3.0 } : p.style === 'perp' ? { a, r: a * 1.2, spring: 3.3 } : { a, r: a * 1.9, spring: 3.1 }, niches = Array.from({ length: n }, (_, i) => ({ y: (i + 0.5) * step - inner, arch: shape, out: 0.09, sill: 0.8 }));
-  b.wall(0, -1, -inner, inner, 0, sill - 0.3, niches);
+  const step = (2 * inner) / n, a = step / 2 - 0.09, shape: Arch = p.style === 'norman' ? { a, r: a, spring: 3.0 } : p.style === 'perp' ? { a, r: a * 1.2, spring: 3.3 } : { a, r: a * 1.9, spring: 3.1 }, niches = Array.from({ length: n }, (_, i) => ({ y: (i + 0.5) * step - inner, arch: shape, out: 0.09, sill: 0.8 })).filter((q) => !door || Math.abs(q.y) - step / 2 > door.arch.a + door.reach);
+  b.wall(0, -1, -inner, inner, 0, sill - 0.3, door ? [...niches.filter((q) => q.y < 0), { y: 0, arch: door.arch, out: door.reach, sill: 0 }, ...niches.filter((q) => q.y > 0)] : niches);
+  if (door) b.arch(door.sides, door.arch, door.thick, 1, 0, M.dressed, 0);
   for (const q of niches) { b.arch(EDGE, q.arch, 0, 1, q.y, M.dressed, 0.8); if (p.style === 'perp') fill(b, q.arch, 0.8, { kind: 'panel', lights: 2, transoms: [2.0] }, 0.14, q.y); if (p.style === 'decorated') fill(b, q.arch, 0.8, { kind: 'intersecting', lights: 1 }, 0.13, q.y); }
-  b.rect([0.16, -inner, 0.7], [0, 2 * inner, 0], [0, 0, sill - 1.1], [-1, 0, 0], M.ashlar);
-  b.rect([0, -inner, 0.8], [0.2, 0, 0], [0, 2 * inner, 0], [0, 0, 1], M.dressed);
+  const gap = door ? door.arch.a + door.reach + 0.05 : 0; // behind the niches, but not across a doorway
+  for (const [y0, y1] of door ? [[-inner, -gap], [gap, inner]] : [[-inner, inner]]) { b.rect([0.16, y0, 0.7], [0, y1 - y0, 0], [0, 0, sill - 1.1], [-1, 0, 0], M.ashlar); b.rect([0, y0, 0.8], [0.2, 0, 0], [0, y1 - y0, 0], [0, 0, 1], M.dressed); }
   const turned = new Builder(); turned.place(b, 3);
   return turned;
 }

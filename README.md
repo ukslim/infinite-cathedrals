@@ -6,7 +6,7 @@ English medieval cathedrals that never existed, made by code while you wait, for
 
 [![The words Infinite Cathedrals over the nave of a medieval cathedral, with stained glass reflected in its stone floor](public/share.jpg)](https://john.hartnup.uk/infinite-cathedrals/)
 
-> **Work in progress.** You can walk through the nave, crossing, transepts and choir. There is no outside, no cloister and no sound yet, and things change from week to week. [`TODO.md`](TODO.md) says what may come next.
+> **Work in progress.** You can walk through the nave, crossing, transepts, choir and chapter house. There is no outside, no cloister and no sound yet, and things change from week to week. [`TODO.md`](TODO.md) says what may come next.
 
 ## What you will find
 

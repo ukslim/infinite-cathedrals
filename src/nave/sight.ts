@@ -3,7 +3,7 @@
  * screen in which it can show, and anything that falls outside them need not be drawn. Errs on the side of drawing too much.
  */
 import type { V3 } from '../capital';
-import { heightAt } from '../geometry/mesh';
+import { crownOf, heightAt } from '../geometry/mesh';
 import type { Room } from './layout';
 import { VERGE } from './layout';
 import type { Plan } from './plan';
@@ -32,12 +32,19 @@ export function onLevel(e: Eye, [x0, y0]: [number, number], [x1, y1]: [number, n
 }
 
 export class Sight {
-  readonly rooms: Record<Room, Rect[]> = { nave: [], crossing: [], quire: [] };
+  /** Whether the visitor is in the chapter house. */ readonly inside: boolean;
+  readonly rooms: Record<Room, Rect[]> = { nave: [], crossing: [], quire: [], chapter: [] };
   /** `mirror`: height of a level mirror in which the building is seen upside down. */
   constructor(private e: Eye, p: Plan, private mirror?: number, /** Draw whatever is on the screen, hidden or not. */ all = false, /** The part of the screen that matters. */ within: Rect = SCREEN) {
     const c = p.cross, q = e.at[1] - c.y, order: Room[] = ['nave', 'crossing', 'quire'], at = q < -VERGE ? 0 : q > VERGE ? 2 : 1;
-    if (all) { for (const r of order) this.rooms[r] = [within]; return; }
-    this.rooms[order[at]] = [within];
+    // The doorway of the chapter house, where it is narrowest: in the middle of the wall.
+    const { door, thick } = p.chapter, x = c.gable + thick, beyond = e.at[0] - x, inside = (this.inside = beyond > 0 && Math.abs(q) < p.chapter.corner + 1);
+    if (all) { for (const r of [...order, 'chapter' as const]) this.rooms[r] = [within]; return; }
+    const hole = this.opening([[x, c.y - door.a - 0.02], [x, c.y + door.a + 0.02]], crownOf(door) + 0.02);
+    const through = (a: Room, b: Room) => { if (hole && !this.rooms[b].includes(within)) for (const w of this.rooms[a]) { const m = meet(w, hole); if (m) this.rooms[b].push(m); } };
+    this.rooms[inside ? 'chapter' : order[at]] = [within];
+    if (Math.abs(beyond) < 0.6 && Math.abs(q) < 1.6) this.rooms.crossing = this.rooms.chapter = [within];
+    if (inside) through('chapter', 'crossing');
     // Standing in an opening, or nearly, both sides of it count as here.
     const gate = Math.abs(Math.abs(q) - VERGE) < 0.6;
     if (gate) for (const r of ['crossing', q < 0 ? 'nave' : 'quire'] as const) this.rooms[r] = [within];
@@ -46,14 +53,16 @@ export class Sight {
     const pass = (from: number, to: number) => {
       const y = c.y + (from + to < 2 ? -VERGE : VERGE);
       for (const [x0, x1, z] of holes) {
-        // In a mirror, a line of sight may pass through the opening before it is reflected or after, so both the opening and its image count.
-        const z0 = this.mirror === undefined ? 0 : 2 * this.mirror - z, r = bounds(e, [[x0, y, z0], [x1, y, z0], [x1, y, z], [x0, y, z]], RING);
+        const r = this.opening([[x0, y], [x1, y]], z);
         if (r && !this.rooms[order[to]].includes(within)) for (const w of this.rooms[order[from]]) { const m = meet(w, r); if (m) this.rooms[order[to]].push(m); }
       }
     };
     for (let i = at; i > 0; i--) pass(i, i - 1);
     for (let i = at; i < 2; i++) pass(i, i + 1);
+    if (!inside) through('crossing', 'chapter');
   }
+  /** The part of the screen an upright opening takes up, from the floor to z. In a mirror, a line of sight may pass through it before it is reflected or after, so both the opening and its image count. */
+  private opening([a, b]: [[number, number], [number, number]], z: number): Rect | undefined { const z0 = this.mirror === undefined ? 0 : 2 * this.mirror - z; return bounds(this.e, [[...a, z0], [...b, z0], [...b, z], [...a, z]], RING); }
   private flip(v: V3): V3 { return this.mirror === undefined ? v : [v[0], v[1], 2 * this.mirror - v[2]]; }
   sees(rooms: Room[], [lo, hi]: [V3, V3]): boolean {
     if (rooms.every((r) => !this.rooms[r].length)) return false;

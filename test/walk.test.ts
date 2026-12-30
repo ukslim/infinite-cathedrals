@@ -17,7 +17,7 @@ describe('walking', () => {
         for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as [number, number][]) {
           const e: V3 = [a * step, b * step, 1.65]; keepIn(p, round, f.solid, e);
           for (const [x, y, r] of round) if (Math.hypot(e[0] - x, e[1] - y) < r - 0.35) throw new Error(`${s}: in a pier at ${e}`);
-          if (Math.abs(e[1] - p.cross.y) < p.cross.half && Math.abs(e[0]) > p.cross.ends[1] && Math.abs(e[1] - p.cross.y) > p.wall.nave - 0.3) throw new Error(`${s}: in a transept wall at ${e}`);
+          if (Math.abs(e[1] - p.cross.y) < p.cross.half && Math.abs(e[0]) > p.cross.ends[1] && e[0] < p.cross.gable && Math.abs(e[1] - p.cross.y) > p.wall.nave - 0.3) throw new Error(`${s}: in a transept wall at ${e}`);
           if (Math.hypot(e[0] - a * step, e[1] - b * step) < 0.02 && !seen.has(`${a},${b}`)) { seen.add(`${a},${b}`); todo.push([a, b]); }
         }
       }

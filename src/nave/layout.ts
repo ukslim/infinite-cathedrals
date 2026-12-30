@@ -5,11 +5,11 @@ import type { Arm } from './history';
 import type { Plan } from './plan';
 
 /** `quire` is a bay of the eastern arm, when its style is not the nave's. */
-export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'altar' | 'organ';
-/** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. */
-export type Room = 'nave' | 'crossing' | 'quire';
+export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle';
+/** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. The chapter house, with its passage, is seen only through its doorway in the south transept. */
+export type Room = 'nave' | 'crossing' | 'quire' | 'chapter';
 export interface Part {
-  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'altar' | 'organ'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
+  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'altar' | 'organ' | 'chapter'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
   /** Quarter turns from x to y, then the move. */ quarters: number; at: [number, number];
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
@@ -71,5 +71,13 @@ export function layout(p: Plan): Part[] {
     const x = s * c.gable;
     add({ mesh: s > 0 ? 'gable' : 'sisters', kind: 'gable', arm: 'crossing', address: `${side} gable`, rooms: ['crossing'], quarters: s > 0 ? 1 : 3, at: [x, c.y], cell: MIDDLE + s * (c.ends.length - 1), box: [[x - 0.8, c.y - 5.7, 0], [x + 0.8, c.y + 5.7, high]] });
   }
+  // The chapter house: four pieces of two sides each, then its middle and the passage. It keeps its light in a store of its own.
+  const h = p.chapter, out = h.glass + 0.2, up = h.ridge + h.crown + 0.4;
+  for (let k = 0; k < 4; k++) {
+    // From a little before the first side to a little past the second, from the middle outwards.
+    const lo: V3 = [-0.8, -h.half - 0.4, 0], hi: V3 = [out, out, up], turn = ([x, y, z]: V3): V3 => [[x, -y, -x, y][k] + h.x, [y, x, -y, -x][k] + h.y, z], a = turn(lo), b = turn(hi);
+    add({ mesh: k === 2 ? 'chapterDoor' : 'chapter', kind: 'chapter', arm: 'crossing', address: `chapter house ${k}`, rooms: ['chapter'], quarters: k, at: [h.x, h.y], cell: CELLS - 1, box: [[Math.min(a[0], b[0]), Math.min(a[1], b[1]), 0], [Math.max(a[0], b[0]), Math.max(a[1], b[1]), up]] });
+  }
+  add({ mesh: 'chapterMiddle', kind: 'chapter', arm: 'crossing', address: 'chapter house middle', rooms: ['chapter'], quarters: 0, at: [h.x, h.y], cell: CELLS - 1, box: [[h.x + h.passage[0] - 2 * h.thick, h.y - out, 0], [h.x + out, h.y + out, up]] });
   return parts;
 }

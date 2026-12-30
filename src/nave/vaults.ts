@@ -5,12 +5,36 @@ import { Builder, cross, dot, lerp, M, mix, sub, unit } from '../geometry/mesh';
 import { rib } from './profiles';
 import type { Plan } from './plan';
 
-interface Curve { at: (t: number) => V3; up: (t: number) => V3; length: number }
+export interface Curve { at: (t: number) => V3; up: (t: number) => V3; length: number }
 /** An arc in the upright plane over the line from s to e, level with its centre at the springing (the "chord" method, see research/03). */
-function arcOf(s: V3, e: V3): Curve {
+export function arcOf(s: V3, e: V3): Curve {
   const dx = e[0] - s[0], dy = e[1] - s[1], a = Math.hypot(dx, dy), b = e[2] - s[2], r = (a * a + b * b) / (2 * a), end = Math.atan2(b, r - a), d: V3 = [dx / a, dy / a, 0];
   const at = (t: number): V3 => { const g = t * end, q = r - r * Math.cos(g); return [s[0] + d[0] * q, s[1] + d[1] * q, s[2] + r * Math.sin(g)]; };
   return { at, up: (t) => { const g = t * end; return [-d[0] * Math.cos(g), -d[1] * Math.cos(g), Math.sin(g)]; }, length: r * end };
+}
+/** The same for a line that may be longer than the rise: then an arc would lean outwards at its foot, so half an oval takes its place. */
+export function risen(s: V3, e: V3): Curve {
+  const dx = e[0] - s[0], dy = e[1] - s[1], a = Math.hypot(dx, dy), b = e[2] - s[2], d: V3 = [dx / a, dy / a, 0]; if (b >= a) return arcOf(s, e);
+  return { at: (t) => { const g = (t * Math.PI) / 2, q = a * (1 - Math.cos(g)); return [s[0] + d[0] * q, s[1] + d[1] * q, s[2] + b * Math.sin(g)]; }, up: (t) => { const g = (t * Math.PI) / 2; return unit([(-d[0] * Math.cos(g)) / a, (-d[1] * Math.cos(g)) / a, Math.sin(g) / b]); }, length: ((a + b) / 2) * 1.6 };
+}
+/** Sweep a rib along a curve. */
+export function carry(b: Builder, c: Curve, p: Profile) {
+  const N = Math.ceil(c.length * 4), side = unit(cross(c.up(0), [0, 0, 1]));
+  b.sweep(p, N, M.dressed, (i, q) => { const t = i / N, o = c.at(t), u = c.up(t); return { p: [0, 1, 2].map((k) => o[k] + side[k] * q.p[0] + u[k] * q.p[1]) as V3, n: unit([0, 1, 2].map((k) => side[k] * q.n[0] + u[k] * q.n[1]) as V3), u: t * c.length }; });
+}
+/** The thin stone between two ribs, bulging a little away from `middle`, a point in the air below. Returns where its surface is, along the ribs and then across. */
+export function webOf(b: Builder, A: Curve, B: Curve, middle: V3, share: number, K: number) {
+  const N = 36;
+  // Straight up at the ridge, so that the two sides still meet there.
+  const bulge = 0.035 * (B.length + A.length) * 0.5 * share;
+  const f = (t: number, s: number): V3 => { const p = mix(A.at(t), B.at(t), s), g = Math.max(0, t * 2 - 1), u = unit(mix(unit(mix(A.up(t), B.up(t), s)), [0, 0, 1], g * g * (3 - 2 * g))), k = bulge * 4 * s * (1 - s) * Math.sin(Math.PI * 0.5 * Math.min(1, t * 2)); return [p[0] + u[0] * k, p[1] + u[1] * k, p[2] + u[2] * k]; };
+  b.grid(N + 1, K + 1, M.web, (i, j) => {
+    const t = i / N, s = j / K, e = 1e-3, p = f(t, s), t0 = Math.max(0.02, Math.min(1 - e, t));
+    let n = unit(cross(sub(f(t0 + e, s), f(t0 - e, s)), sub(f(t0, s + e), f(t0, s - e))));
+    if (dot(n, sub(middle, p)) < 0) n = [-n[0], -n[1], -n[2]];
+    return { p, n, u: (s - 0.5) * Math.hypot(...sub(A.at(t), B.at(t))), v: t * (A.length + B.length) * 0.5, open: 1 };
+  });
+  return f;
 }
 interface Sides { x0: boolean; x1: boolean; /** Both cross ribs, for a vault that stands alone. */ alone?: boolean }
 /**
@@ -19,25 +43,10 @@ interface Sides { x0: boolean; x1: boolean; /** Both cross ribs, for a vault tha
  */
 export function vault(b: Builder, x0: number, x1: number, bay: number, spring: number, ridge: number, across: number, along: number, big: Profile, small: Profile, sides: Sides, ridgeRib = false, more: 'none' | 'star' | 'net' = 'none'): V3[] {
   const y0 = -bay / 2, y1 = bay / 2, cx = (x0 + x1) / 2, top: V3 = [cx, 0, ridge], joints: V3[] = [top], extra = more !== 'none';
-  const ribAlong = (c: Curve, p: Profile) => {
-    const N = Math.ceil(c.length * 4), side = unit(cross(c.up(0), [0, 0, 1]));
-    b.sweep(p, N, M.dressed, (i, q) => { const t = i / N, o = c.at(t), u = c.up(t); return { p: [0, 1, 2].map((k) => o[k] + side[k] * q.p[0] + u[k] * q.p[1]) as V3, n: unit([0, 1, 2].map((k) => side[k] * q.n[0] + u[k] * q.n[1]) as V3), u: t * c.length }; });
-  };
+  const ribAlong = (c: Curve, p: Profile) => carry(b, c, p);
   /** A short rib over the surface, through some points. */
   const over = (pts: V3[], p: Profile) => bent(b, pts, p);
-  const web = (A: Curve, B: Curve, share = 1) => {
-    const N = 36, K = extra ? 6 : 10, middle: V3 = [cx, 0, spring + (ridge - spring) * 0.3];
-    // Straight up at the ridge, so that the two sides still meet there.
-    const bulge = 0.035 * (B.length + A.length) * 0.5 * share;
-    const f = (t: number, s: number): V3 => { const p = mix(A.at(t), B.at(t), s), g = Math.max(0, t * 2 - 1), u = unit(mix(unit(mix(A.up(t), B.up(t), s)), [0, 0, 1], g * g * (3 - 2 * g))), k = bulge * 4 * s * (1 - s) * Math.sin(Math.PI * 0.5 * Math.min(1, t * 2)); return [p[0] + u[0] * k, p[1] + u[1] * k, p[2] + u[2] * k]; };
-    b.grid(N + 1, K + 1, M.web, (i, j) => {
-      const t = i / N, s = j / K, e = 1e-3, p = f(t, s), t0 = Math.max(0.02, Math.min(1 - e, t));
-      let n = unit(cross(sub(f(t0 + e, s), f(t0 - e, s)), sub(f(t0, s + e), f(t0, s - e))));
-      if (dot(n, sub(middle, p)) < 0) n = [-n[0], -n[1], -n[2]];
-      return { p, n, u: (s - 0.5) * Math.hypot(...sub(A.at(t), B.at(t))), v: t * (A.length + B.length) * 0.5, open: 1 };
-    });
-    return f;
-  };
+  const web = (A: Curve, B: Curve, share = 1) => webOf(b, A, B, [cx, 0, spring + (ridge - spring) * 0.3], share, extra ? 6 : 10);
   // Along the crown, following the edge where two webs meet.
   if (ridgeRib && !extra) for (const s of [-1, 1]) {
     const N = 10, deep = 0.035 * (arcOf([x0, y1, spring], top).length + arcOf([x0, y1, spring], [cx, y1, across]).length) * 0.5;

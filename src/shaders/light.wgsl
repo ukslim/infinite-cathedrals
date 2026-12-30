@@ -1,6 +1,7 @@
 // Everything that reaches a point in the nave: sun through the glass, its shadows, and light that has bounced.
 // The nave repeats every bay, so all of this is stored for one bay and wraps along y. The eastern arm does the same. If its style is
-// another, its bay is stored after the nave's in the same textures (`stack`). The crossing and transepts have a volume and a shadow map of their own.
+// another, its bay is stored after the nave's in the same textures (`stack`). The crossing and transepts have a volume and a shadow map of their own,
+// and so has the chapter house, bound in the place of the crossing's for whatever stands there (`ASIDE`).
 /** What one bay holds that others do not. */
 struct Things {
   lo0: vec4f, hi0: vec4f, lo1: vec4f, hi1: vec4f, // two solid boxes, in world space, for shade; far below the floor if there are none
@@ -30,6 +31,10 @@ struct Frame {
   crossStone: vec4f,               // size of its volume of distances, which holds the south half, both ways from the middle; w: how many arms have a store of their own
   wide: array<vec4f, 3>,           // rows of the matrix that takes a point to the crossing's shadow map: across, down, towards the sun
   wideScale: vec4f,                // metres to a whole map, across, down and in depth
+  asideLo: vec4f, asideSize: vec4f, // box of the chapter house's light and distances
+  asideWide: array<vec4f, 3>, asideScale: vec4f, // as `wide`, for its own shadow map
+  house: vec4f,                    // middle of the chapter house, and from there to its glass and to the faces of its walls
+  housePane: vec4f,                // its windows: half-width, bottom, top and picture
   places: array<vec4f, 64>,        // where each piece stands: cos and sin of its turn, then the move
   bays: array<Things, 23>,         // eleven of the nave, five of the eastern arm, seven across the transepts from north to south
 }
@@ -54,6 +59,8 @@ struct Frame {
 override CROSSING: bool = true;
 /** False in the shaders for the nave alone. The eastern arm is furnished, so its sunlight is checked against the crossing's shadow map, which has everything that stands there. */
 override EAST: bool = true;
+/** True in the shaders for the chapter house, which has a store of light to itself. It is bound where the crossing's would be. */
+override ASIDE: bool = false;
 /** Distance along y from the middle of the crossing. */
 fn past(y: f32) -> f32 { return y - F.cross.x; }
 /** Bays east of the crossing carry on where the nave's stopped. */
@@ -73,13 +80,16 @@ fn armOf(y: f32) -> i32 { return select(0, 1, y > F.cross.x); }
 fn stack(z: f32, y: f32, edge: f32) -> f32 { if (F.crossStone.w < 1.5) { return z; } return 0.5 * (clamp(z, edge, 1.0 - edge) + f32(armOf(y))); }
 fn inVolume(p: vec3f, edge: f32) -> vec3f { let v = (vec3f(p.x, along_(p.y), p.z) - F.lo.xyz) / F.size.xyz; return vec3f(v.xy, stack(v.z, p.y, edge)); }
 fn stoneNear(p: vec3f) -> vec4f {
+  if (ASIDE) { return textureSampleLevel(half_, filtered, (p - F.asideLo.xyz) / F.asideSize.xyz, 0.0); }
   let q = past(p.y);
-  if (CROSSING && abs(q) < F.cross.y + 1.6) { return textureSampleLevel(half_, filtered, vec3f(abs(p.x), q + 0.5 * F.crossStone.y, p.z - F.lo.z) / F.crossStone.xyz, 0.0); }
+  // The north wall has no doorway, so nothing there looks into the south wall's (END_DEPTH before the glass).
+  if (CROSSING && abs(q) < F.cross.y + 1.6) { return textureSampleLevel(half_, filtered, vec3f(select(abs(p.x), min(-p.x, F.cross.w - 0.67), p.x < 0.0 && p.z < 4.4), q + 0.5 * F.crossStone.y, p.z - F.lo.z) / F.crossStone.xyz, 0.0); }
   return textureSampleLevel(volume, wrapY, inVolume(p, 0.002), 0.0);
 }
 
 struct Bounce { r: vec4f, g: vec4f, b: vec4f }
 fn bounceAt(p: vec3f) -> Bounce {
+  if (ASIDE) { let v = (p - F.asideLo.xyz) / F.asideSize.xyz; return Bounce(textureSampleLevel(crossR, filtered, v, 0.0), textureSampleLevel(crossG, filtered, v, 0.0), textureSampleLevel(crossB, filtered, v, 0.0)); }
   // The two stores of light overlap for a couple of metres, and one fades into the other.
   let q = past(p.y); let w = smoothstep(F.cross.y + 0.4, F.cross.y + 2.6, abs(q));
   var b = Bounce(vec4f(0.0), vec4f(0.0), vec4f(0.0));
@@ -121,6 +131,20 @@ fn crossGlass(p: vec3f, blur: f32) -> vec3f {
   let held = F.bays[bayOf(vec3f(p.x, F.cross.x, 0.0))].windows;
   return pane(w, p.z, F.aisle[2].xyz, i32(select(held.x, held.y, q < 0.0)), blur);
 }
+/** Which of the eight sides of the chapter house a place faces: the way out through it, and how far from the middle the place is in that direction. */
+fn facet(r: vec2f) -> vec3f {
+  let a = abs(r); let s = select(vec2f(-1.0), vec2f(1.0), r >= vec2f(0.0)); let d = (a.x + a.y) * 0.70711;
+  if (d > max(a.x, a.y)) { return vec3f(s * 0.70711, d); }
+  return select(vec3f(0.0, s.y, a.y), vec3f(s.x, 0.0, a.x), a.x > a.y);
+}
+/** Colour of the glass in its walls. p lies on the glass, or nearly. */
+fn houseGlass(p: vec3f, blur: f32) -> vec3f { let r = p.xy - F.house.xy; let n = facet(r); return pane(dot(vec2f(-n.y, n.x), r), p.z, F.housePane.xyz, i32(F.housePane.w), blur); }
+fn houseRay(p: vec3f) -> Ray {
+  let r = p.xy - F.house.xy; let s = F.sun.xy; let g = select(vec2f(-1.0), vec2f(1.0), s >= vec2f(0.0)); let a = max(abs(s), vec2f(1e-5));
+  var t = min((F.house.z - g.x * r.x) / a.x, (F.house.z - g.y * r.y) / a.y); t = min(t, (F.house.z - dot(g, r) * 0.70711) / ((a.x + a.y) * 0.70711));
+  let k = (a.x - a.y) * 0.70711; if (abs(k) > 1e-4) { t = min(t, (F.house.z - sign(k) * (g.x * r.x - g.y * r.y) * 0.70711) / abs(k)); }
+  return Ray(houseGlass(p + F.sun * t, max(t, 0.0) / 107.0), true);
+}
 /** What the sun shines through on its way to a point, and which shadow map tells whether anything is in the way. */
 struct Ray { colour: vec3f, wide: bool }
 /** Set where an arm is taken to go on for ever: when light is gathered for its store, which stands for all its bays. */
@@ -128,6 +152,7 @@ var<private> endless: bool = false;
 fn dark(wide: bool) -> Ray { return Ray(vec3f(0.0), wide); }
 /** The sun is a disc, so the picture blurs by 1/107 of the distance. */
 fn sunRay(p: vec3f) -> Ray {
+  if (ASIDE) { return houseRay(p); }
   let c = (F.planes.y - p.x) / F.sun.x; let a = (F.planes.x - p.x) / F.sun.x;
   // Where the ray would leave a building that was all nave.
   let upper = c > 0.0 && p.z + F.sun.z * c > F.planes.z; let t = select(a, c, upper); let out = p + F.sun * t; let q = past(p.y); let far = past(out.y);
@@ -150,14 +175,15 @@ fn sunRay(p: vec3f) -> Ray {
   return Ray(nave.colour, true);
 }
 fn onShadow(p: vec3f) -> vec3f { return vec3f((p.y - p.x * F.shear.x) / F.bay, (p.z - p.x * F.shear.y - F.shear.z) / (F.shear.w - F.shear.z), (p.x + 13.0) / 26.0); }
-fn onWide(p: vec3f) -> vec3f { let v = vec4f(p, 1.0); return vec3f(dot(F.wide[0], v), dot(F.wide[1], v), dot(F.wide[2], v)); }
+fn onWide(p: vec3f) -> vec3f { let v = vec4f(p, 1.0); if (ASIDE) { return vec3f(dot(F.asideWide[0], v), dot(F.asideWide[1], v), dot(F.asideWide[2], v)); } return vec3f(dot(F.wide[0], v), dot(F.wide[1], v), dot(F.wide[2], v)); }
+fn wideSize() -> vec3f { if (ASIDE) { return F.asideScale.xyz; } return F.wideScale.xyz; }
 fn unshadowed(p0: vec3f, wide: bool) -> f32 {
-  if ((CROSSING || EAST) && wide) { let q = onWide(p0); return textureSampleCompareLevel(wideMap, compare, q.xy, q.z + 0.03 / F.wideScale.z); }
+  if (ASIDE || ((CROSSING || EAST) && wide)) { let q = onWide(p0); return textureSampleCompareLevel(wideMap, compare, q.xy, q.z + 0.03 / wideSize().z); }
   let q = onShadow(vec3f(p0.x, along_(p0.y), p0.z)); return textureSampleCompareLevel(shadowMap, compare, vec2f(q.x, stack(q.y, p0.y, 0.0003)), q.z + 0.0008);
 }
 /** Shadow whose edge widens with the distance to whatever casts it. */
 fn sunShadow(p0: vec3f, wide: bool, jitter: f32) -> f32 {
-  if ((CROSSING || EAST) && wide) { return wideShadow(p0, jitter); }
+  if (ASIDE || ((CROSSING || EAST) && wide)) { return wideShadow(p0, jitter); }
   let p = vec3f(p0.x, along_(p0.y), p0.z); let q = onShadow(p);
   let size = vec2i(textureDimensions(shadowMap));
   let metre = vec2f(1.0 / F.bay, 1.0 / (F.shear.w - F.shear.z)) / max(F.sun.x, 0.3);
@@ -180,7 +206,7 @@ fn sunShadow(p0: vec3f, wide: bool, jitter: f32) -> f32 {
 }
 /** The same in the crossing's map, which looks straight along the sun and does not wrap. */
 fn wideShadow(p: vec3f, jitter: f32) -> f32 {
-  let q = onWide(p); let size = vec2f(textureDimensions(wideMap)); let metre = 1.0 / F.wideScale.xy; let slack = 0.03 / F.wideScale.z;
+  let q = onWide(p); let size = vec2f(textureDimensions(wideMap)); let whole = wideSize(); let metre = 1.0 / whole.xy; let slack = 0.03 / whole.z;
   var sum = 0.0; var n = 0.0;
   for (var i = 0; i < 9; i++) {
     let a = 2.4 * f32(i) + jitter * 6.283; let r = sqrt((f32(i) + 0.5) / 9.0) * 0.08;
@@ -188,11 +214,11 @@ fn wideShadow(p: vec3f, jitter: f32) -> f32 {
     if (d > q.z + slack) { sum += d; n += 1.0; }
   }
   if (n < 0.5) { return unshadowed(p, true); }
-  let soft = clamp((sum / n - q.z) * F.wideScale.z * 0.0047, 0.012, 0.16);
+  let soft = clamp((sum / n - q.z) * whole.z * 0.0047, 0.012, 0.16);
   var lit = 0.0;
   for (var i = 0; i < 14; i++) {
     let a = 2.4 * f32(i) + jitter * 6.283; let r = sqrt((f32(i) + 0.5) / 14.0) * soft;
-    lit += textureSampleCompareLevel(wideMap, compare, q.xy + vec2f(cos(a), sin(a)) * r * metre, q.z + slack + r * 0.5 / F.wideScale.z);
+    lit += textureSampleCompareLevel(wideMap, compare, q.xy + vec2f(cos(a), sin(a)) * r * metre, q.z + slack + r * 0.5 / whole.z);
   }
   return lit / 14.0;
 }
@@ -204,7 +230,7 @@ fn boxSun(p: vec3f, lo: vec3f, hi: vec3f) -> f32 {
   return 1.0 - smoothstep(-0.02, 0.02, far - max(near, 0.002)) * step(0.002, far);
 }
 fn tombSun(p: vec3f) -> f32 {
-  if (p.z > 1.3) { return 1.0; }
+  if (ASIDE || p.z > 1.3) { return 1.0; }
   let k = bayOf(p); let t = F.bays[k];
   return boxSun(p, t.lo0.xyz, t.hi0.xyz) * boxSun(p, t.lo1.xyz, t.hi1.xyz);
 }
@@ -213,6 +239,7 @@ fn tombGap(p: vec3f, k: i32) -> f32 { return min(boxGap(p, F.bays[k].lo0.xyz, F.
 
 /** Light of the candle stands, which reaches a few metres. */
 fn candleLight(p: vec3f, n: vec3f) -> vec3f {
+  if (ASIDE) { return vec3f(0.0); }
   var e = 0.0; let k = bayOf(p);
   for (var i = max(k - 1, 0); i <= min(k + 1, 22); i++) {
     let c = F.bays[i].candles;
@@ -227,6 +254,7 @@ fn candleLight(p: vec3f, n: vec3f) -> vec3f {
 /** Small lamps hidden on the ledges below the clerestory, two to a bay, aimed at the vault. Four more stand at the foot of the tower. */
 fn lamp(v: vec3f, n: vec3f) -> f32 { let d2 = dot(v, v) + 0.4; return max(dot(n, v) / sqrt(d2), 0.0) * smoothstep(0.0, 1.5, -v.z) / d2; }
 fn lamps(p: vec3f, n: vec3f) -> vec3f {
+  if (ASIDE) { return vec3f(0.0); }
   var e = 0.0; let q = past(p.y); let ledge = F.planes.y - 1.05;
   if (!CROSSING || abs(q) >= F.cross.y) {
     let y = along_(p.y); let v = y - F.bay * floor(y / F.bay + 0.5);
@@ -261,7 +289,7 @@ fn ambient(p: vec3f, n: vec3f, albedo: vec3f, shut_in: f32, jitter: f32) -> vec3
     var r = 0.09;
     for (var k = 0; k < 4; k++) { clear = min(clear, (stoneNear(start + d * r).a + 0.03) / (r * 0.62)); r *= 1.9; }
     clear = clamp(clear, 0.0, 1.0);
-    if (p.z < 1.7 || (EAST && p.z < 4.5 && past(p.y) > F.cross.y)) { clear *= clamp((tombGap(p + d * 0.35, k_) + 0.05) / 0.25, 0.25, 1.0); }
+    if (!ASIDE && (p.z < 1.7 || (EAST && p.z < 4.5 && past(p.y) > F.cross.y))) { clear *= clamp((tombGap(p + d * 0.35, k_) + 0.05) / 0.25, 0.25, 1.0); }
     sum += w * along(b, d, 1.0) * clear; total += w * clear;
   }
   // Light also bounces about inside grooves and corners, so they are not as dark as they are shut in.

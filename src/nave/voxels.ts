@@ -20,8 +20,16 @@ export const crossField = (p: Plan, rough = 0.125): Field => {
     beyond: (x, y0, z) => { const y = Math.abs(y0); return z > t.base ? Math.max(x, y) > t.glass + 0.03 : y > c.half ? nave(x, y, z) : x > c.gable + END_DEPTH + 0.03 || (x > c.half && ((z > p.strings[1] + 0.1 && y > p.clerestory.glass + 0.03) || (x > c.ends[1] && z < p.strings[0] && y > c.glass + 0.03))); },
   };
 };
+/** The chapter house and its passage, about the middle of the room. */
+export const chapterField = ({ glass, passage, thick, narrow, ridge, crown }: Plan['chapter'], rough = 0.15): Field => {
+  const west = passage[0] - 2 * thick, slant = Math.SQRT1_2;
+  return {
+    lo: [west, -glass - 0.5, -0.35], size: [glass + 0.5 - west, 2 * glass + 1, ridge + crown + 0.9], rough, wraps: false, from: [2.5, 1.5, 1.6],
+    beyond: (x, y0, z) => { const y = Math.abs(y0), ax = Math.abs(x); return x < -glass ? y > narrow + 0.3 || z > 4.6 : Math.max(ax, y, (ax + y) * slant) > glass + 0.03; },
+  };
+};
 /** The materials that `COLOUR` in flood.wgsl knows: the first seven as they are, then oak. The rest pass for one of these. */
-const OAK = 7, kindOf = (m: number) => (m === M.incised ? M.ashlar : m === M.timber ? M.floor : m === M.limned ? M.dressed : m === M.oak || m === M.starred ? OAK : Math.min(m, M.alabaster));
+const OAK = 7, kindOf = (m: number) => (m === M.incised ? M.ashlar : m === M.timber || m === M.tile ? M.floor : m === M.limned ? M.dressed : m === M.oak || m === M.starred ? OAK : Math.min(m, M.alabaster));
 /** Part of the building, with the triangles to use and where it is moved to. */
 export interface Piece { b: Builder; index?: ArrayLike<number>; move?: (v: P3) => P3 }
 
