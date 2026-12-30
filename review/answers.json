@@ -188,13 +188,42 @@
   },
   "next-4": {
     "answer": [
-      3,
-      4,
-      5,
       10,
-      13
+      15,
+      13,
+      19
     ],
     "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
-    "at": "2026-12-30T08:05:58.855Z"
+    "at": "2026-12-30T08:58:38.737Z"
+  },
+  "organ-gothic": {
+    "answer": "Love it",
+    "seen": "?x=1.10&y=47.95&yaw=-107.5&pitch=42.7&zoom=1.00&hour=10.40#ely",
+    "at": "2026-12-30T08:57:13.322Z"
+  },
+  "saints-bare": {
+    "answer": "Like it",
+    "seen": "?x=-0.90&y=31.71&yaw=22.0&pitch=-2.0&zoom=2.40&hour=10.40#york",
+    "at": "2026-12-30T08:57:27.442Z"
+  },
+  "stalls-gables": {
+    "answer": "Love it",
+    "seen": "?x=-0.50&y=38.59&yaw=43.6&pitch=2.2&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-30T08:57:42.748Z"
+  },
+  "stalls-spires": {
+    "answer": "Love it",
+    "seen": "?x=-0.50&y=41.33&yaw=43.6&pitch=2.2&zoom=1.00&hour=10.40#york",
+    "at": "2026-12-30T08:57:53.721Z"
+  },
+  "altar": {
+    "answer": "Love it",
+    "seen": "?x=-0.70&y=44.53&yaw=6.1&pitch=7.3&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-30T08:58:09.658Z"
+  },
+  "organ-old": {
+    "answer": "Love it",
+    "seen": "?x=-1.50&y=30.84&yaw=10.0&pitch=31.2&zoom=1.25&hour=10.40#york",
+    "at": "2026-12-30T08:58:21.441Z"
   }
 }

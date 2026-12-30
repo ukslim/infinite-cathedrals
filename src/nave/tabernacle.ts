@@ -14,6 +14,11 @@ const plus = (a: V3, ...more: [V3, number][]): V3 => { const r: V3 = [...a]; for
 export const scaled = (p: Profile, k: number): Profile => p.map((run) => run.map((q) => ({ ...q, p: [q.p[0] * k, q.p[1] * k] as P2, along: q.along * k })));
 /** A profile of straight pieces, listed upwards, with the stone on the left. */
 export const flat = (pts: P2[], open = 1): Profile => pts.slice(1).map((q, i) => { const p = pts[i], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, n: P2 = [dy / l, -dx / l]; return [{ p, n, open, along: p[1] }, { p: q, n, open, along: q[1] }]; });
+/** The same for something turned smooth: a curve through the points, without edges. */
+export const rounded = (pts: P2[], fine = 4, open = 1): Profile => {
+  const at = (i: number) => pts[Math.min(pts.length - 1, Math.max(0, i))], line: P2[] = []; for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < fine; k++) { const t = k / fine, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; line.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3)) as P2); } line.push(pts[pts.length - 1]);
+  return [line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return { p: [Math.max(0.0005, p[0]), p[1]] as P2, n: [dy / l, -dx / l] as P2, open, along: p[1] }; })];
+};
 /** Points of a line drawn on the wall, `out` metres in front of it. */
 export const onWall = (line: P2[], out = 0): V3[] => line.map(([y, z]) => [-out, y, z]);
 
@@ -112,9 +117,9 @@ function canopySide(plain: boolean): Builder {
 export const CANOPY = 5.1;
 /** Height of its little vault at a distance from its middle. The wall behind has to end where the vault does. */
 export const vaultOver = (q: number) => 0.02 + 0.42 * Math.sqrt(Math.max(0, 1 - q * q));
-/** A canopy in two storeys and a spire. Its middle is on the wall, so half of it shows. Built once at a size of one metre. */
-export function canopy(): Builder {
-  real = 0.27; const all = new Builder(), storey = (plain: boolean) => {
+/** A canopy in two storeys and a spire. Its middle is on the wall, so half of it shows. Built once at a size of one metre; `size` is what it will be shrunk to. Without its spire it is only the lower storey, for where something stands above. */
+export function canopy(size = 0.27, spired = true): Builder {
+  real = size; const all = new Builder(), storey = (plain: boolean) => {
     const s = new Builder(), side = canopySide(plain), post = new Builder();
     for (let k = -2; k <= 2; k++) { const a = (k * Math.PI) / 4; s.place(side, k / 2, [-Math.cos(a), -Math.sin(a)]); }
     post.turn(flat([[0.001, -0.42], [0.06, -0.34], [0.085, -0.24], [0.06, -0.16], [0.075, -0.1], [0.075, 0]]), [0, 0, 0], M.dressed, 8); pinnacle(post, [0, 0, 0], 0.072, 1.55, 0.95, M.dressed, plain ? 0 : 2);
@@ -128,6 +133,7 @@ export function canopy(): Builder {
   all.grid(8, 33, M.limned, (i, j) => { const q = i / 7, a = (j / 32) * 2 * Math.PI; return { p: at(q, a), n: unit([-Math.cos(a) * q * 0.8, -Math.sin(a) * q * 0.8, -1]), u: 0, v: 0, open: 0.45 + 0.3 * q, layer: 1 }; });
   for (let k = 0; k < 8; k++) { const a = ((k + 0.5) * Math.PI) / 4; tube(all, Array.from({ length: 7 }, (_, i) => { const p = at(i / 6, a); return [p[0], p[1], p[2] - 0.01] as V3; }), () => 0.032, M.dressed, 6); }
   flower(all, [0, 0, 0.43], 0.17, [0, 0, -1], M.limned, 3);
+  if (!spired) { real = 1; return all; }
   const up = 1.86, k = 0.58; real *= k; all.place(storey(true), 0, [0, 0, up], k);
   const z = up + HEAD * k, r = 0.42; all.turn(flat([[r * 1.08, 0], [r * 1.08, 0.12], [r * 0.9, 0.2], [0.05, 1.75]]), [0, 0, z], M.dressed, 0, 8);
   for (let i = 1; i <= 5; i++) { const t = i / 5.8, q = (lerp(r * 0.9, 0.05, t) / Math.cos(Math.PI / 8)) * 0.94; for (let e = 2; e <= 5; e++) { const a = ((e + 0.5) * Math.PI) / 4, d: V3 = [Math.cos(a), Math.sin(a), 0]; crocket(all, [d[0] * q, d[1] * q, z + lerp(0.2, 1.75, t)], d, [0, 0, 1], lerp(0.17, 0.1, t), M.dressed, 6); } }
@@ -155,7 +161,7 @@ export function nodding(b: Builder, a: number, h: number, nod: number, deep: num
   for (const i of [4, 9, 15, 20].map((k) => Math.round((k / 24) * n))) tube(b, Array.from({ length: 6 }, (_, k) => plus(shell(i, k / 5), [[0, 0, -1], 0.004])), () => 0.011, m, 6);
 }
 /** The inner line of an arch with cusps: it follows the arch, and four times comes away from it to a point. */
-const cusped = (line: P2[], reach: number): P2[] => { const mid = (line.length - 1) / 2, at = (u: number): P2 => { const i = Math.min(line.length - 2, Math.floor(u)), f = u - i; return [lerp(line[i][0], line[i + 1][0], f), lerp(line[i][1], line[i + 1][1], f)]; }, N = 60; return Array.from({ length: N + 1 }, (_, k): P2 => { const u = (k / N) * (line.length - 1), t = 1 - Math.abs(u / mid - 1), far = [0.3, 0.62].reduce((m, c, i) => Math.max(m, (i ? 0.72 : 1) * Math.max(0, 1 - Math.abs(t - c) / 0.16) ** 1.7), 0) * reach, p = at(u), a = at(Math.max(0, u - 0.4)), b = at(Math.min(line.length - 1, u + 0.4)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] + ((b[1] - a[1]) / l) * far, p[1] - ((b[0] - a[0]) / l) * far]; }); };
+export const cusped = (line: P2[], reach: number): P2[] => { const mid = (line.length - 1) / 2, at = (u: number): P2 => { const i = Math.min(line.length - 2, Math.floor(u)), f = u - i; return [lerp(line[i][0], line[i + 1][0], f), lerp(line[i][1], line[i + 1][1], f)]; }, N = 60; return Array.from({ length: N + 1 }, (_, k): P2 => { const u = (k / N) * (line.length - 1), t = 1 - Math.abs(u / mid - 1), far = [0.3, 0.62].reduce((m, c, i) => Math.max(m, (i ? 0.72 : 1) * Math.max(0, 1 - Math.abs(t - c) / 0.16) ** 1.7), 0) * reach, p = at(u), a = at(Math.max(0, u - 0.4)), b = at(Math.min(line.length - 1, u + 0.4)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] + ((b[1] - a[1]) / l) * far, p[1] - ((b[0] - a[0]) / l) * far]; }); };
 
 /** A niche's hollow, from its floor at z0 to z1: five upright faces with a rib where they meet, painted. */
 export function hollow(b: Builder, y: number, a: number, deep: number, z0: number, z1: number, layer: number) {

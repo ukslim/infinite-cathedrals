@@ -20,6 +20,8 @@ export const crossField = (p: Plan, rough = 0.125): Field => {
     beyond: (x, y0, z) => { const y = Math.abs(y0); return z > t.base ? Math.max(x, y) > t.glass + 0.03 : y > c.half ? nave(x, y, z) : x > c.gable + END_DEPTH + 0.03 || (x > c.half && ((z > p.strings[1] + 0.1 && y > p.clerestory.glass + 0.03) || (x > c.ends[1] && z < p.strings[0] && y > c.glass + 0.03))); },
   };
 };
+/** The materials that `COLOUR` in flood.wgsl knows: the first seven as they are, then oak. The rest pass for one of these. */
+const OAK = 7, kindOf = (m: number) => (m === M.incised ? M.ashlar : m === M.timber ? M.floor : m === M.limned ? M.dressed : m === M.oak || m === M.starred ? OAK : Math.min(m, M.alabaster));
 /** Part of the building, with the triangles to use and where it is moved to. */
 export interface Piece { b: Builder; index?: ArrayLike<number>; move?: (v: P3) => P3 }
 
@@ -31,7 +33,7 @@ export function voxelise({ lo, size, rough, wraps, from, beyond }: Field, parts:
     let j = Math.floor((y - lo[1]) / voxel[1]);
     if (wraps) j = ((j % ny) + ny) % ny;
     if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return;
-    cells[i + nx * (j + ny * k)] = (m === M.incised ? M.ashlar : m === M.timber ? M.floor : m === M.limned ? M.dressed : m) + 1;
+    cells[i + nx * (j + ny * k)] = kindOf(m) + 1;
   };
   const hi = lo.map((x, i) => x + size[i]);
   for (const { b, index = b.index, move = (v: P3) => v } of parts) for (let t = 0; t < index.length; t += 3) {

@@ -1,5 +1,5 @@
 // Capitals and bosses. Their close shade comes from their own small volume of distances, the rest from the nave.
-struct Piece { a: vec4f, b: vec4f, c: vec4f, lo: vec4f, size: vec4f } // rows of the placing matrix; box of the volume; lo.w offset, size.w scale
+struct Piece { a: vec4f, b: vec4f, c: vec4f, lo: vec4f, size: vec4f, look: vec4f } // look.x: 1 for oak; rows of the placing matrix; box of the volume; lo.w offset, size.w scale
 @group(1) @binding(0) var<uniform> Q: Piece;
 @group(1) @binding(1) var close: texture_3d<f32>;
 struct Out { @builtin(position) clip: vec4f, @location(0) @interpolate(perspective, centroid) p: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f, @location(2) @interpolate(perspective, centroid) l: vec3f }
@@ -21,8 +21,9 @@ fn hold(e: vec3f) -> vec4f { let c = clamp(e, vec3f(0.0), vec3f(4000.0)); return
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;
   let q = in.l * Q.size.w + Q.lo.w;
   var n = normalize(in.n); let n0 = n; let nl0 = unrotate(n0);
-  let st = limestone(q, px, F.planes.w);
-  if (px < 0.004) {
+  let wood = Q.look.x > 0.5;
+  var st = Stone(vec3f(0.0), 0.0); if (wood) { st = oak(in.p, vec3f(0.0, 0.0, 1.0), px, abs(n.z)); } else { st = limestone(q, px, F.planes.w); }
+  if (px < 0.004 && !wood) {
     let e = max(0.0002, px * 0.7); let h = relief(q, px, 1.0);
     let g = rotate(vec3f(relief(q + vec3f(e, 0.0, 0.0), px, 1.0), relief(q + vec3f(0.0, e, 0.0), px, 1.0), relief(q + vec3f(0.0, 0.0, e), px, 1.0)) - h);
     n = normalize(n - (g - n * dot(g, n)) / e);
@@ -30,7 +31,7 @@ fn hold(e: vec3f) -> vec4f { let c = clamp(e, vec3f(0.0), vec3f(4000.0)); return
   let j = fract(hash3(vec3i(vec2i(in.clip.xy), 0)) + F.wander);
   let voxel = Q.size.x / f32(textureDimensions(close).x);
   let sheltered = clamp(1.0 - gapAt(in.l + nl0 * 0.014) / 0.014, 0.0, 1.0);
-  let albedo = calm(st.colour) * F.stone.rgb * mix(vec3f(1.04), vec3f(0.68, 0.62, 0.55), sheltered * 0.75);
+  let albedo = select(calm(st.colour) * F.stone.rgb, st.colour, wood) * mix(vec3f(1.04), vec3f(0.68, 0.62, 0.55), sheltered * 0.75);
   // Light from all round.
   let b = bounceAt(in.p + n0 * 0.2 + vec3f(0.0, 0.0, 0.0));
   let t = normalize(select(cross(n, vec3f(0.0, 0.0, 1.0)), vec3f(1.0, 0.0, 0.0), abs(n.z) > 0.99)); let s = cross(n, t);
@@ -46,6 +47,7 @@ fn hold(e: vec3f) -> vec4f { let c = clamp(e, vec3f(0.0), vec3f(4000.0)); return
     sum += select(0.15, 0.25, i == 5) * (l * open + albedo * l * (1.0 - open) * 0.5);
   }
   var c = albedo * (sum + lamps(in.p, n) / PI);
+  if (wood) { let r = reflect(-v, n); c += along(b, r, 1.0) * min(0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0), 0.1) * (1.0 - sheltered) * 0.4; } // rubbed smooth by hands and robes
   let nl = dot(n, F.sun);
   if (nl > 0.0 && dot(n0, F.sun) > -0.05) {
     let ray = sunRay(in.p); let g = ray.colour * sunShadow(in.p + F.sun * 0.16, ray.wide, j);

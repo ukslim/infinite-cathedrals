@@ -1,19 +1,20 @@
 /** Which piece of the building stands where, and which room it belongs to. */
 import type { V3 } from '../capital';
+import { ALTAR, altarAt, BACK, BACKED, choirOf, ORGAN, organAt, PIECE, REACH, STALL } from './choir';
 import type { Arm } from './history';
 import type { Plan } from './plan';
 
 /** `quire` is a bay of the eastern arm, when its style is not the nave's. */
-export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen';
+export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'altar' | 'organ';
 /** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. */
 export type Room = 'nave' | 'crossing' | 'quire';
 export interface Part {
-  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
+  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'altar' | 'organ'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
   /** Quarter turns from x to y, then the move. */ quarters: number; at: [number, number];
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
 /** Bays are counted along the nave, then the eastern arm, then along the transepts from north to south. The shader does the same in `bayOf`. */
-export const NAVE = 11, QUIRE = 5, ARM = 3, CELLS = NAVE + QUIRE + 2 * ARM + 1, MIDDLE = NAVE + QUIRE + ARM, PLACES = 32;
+export const NAVE = 11, QUIRE = 5, ARM = 3, CELLS = NAVE + QUIRE + 2 * ARM + 1, MIDDLE = NAVE + QUIRE + ARM, PLACES = 64;
 /** How far from the middle of the crossing its last stones reach into the nave. Beyond this, the crossing is seen only through the openings there. */
 export const VERGE = 6.72;
 
@@ -31,10 +32,10 @@ export function cellOf(p: Plan, x: number, y: number): number {
   return MIDDLE + Math.sign(x) * k;
 }
 
-/** Whether neither the crossing nor any sunlight that comes through it can touch what is in a box, so that the plainer shaders will do. */
-export function farFromCrossing(p: Plan, sun: V3, [lo, hi]: [V3, V3]): boolean {
+/** Which of the plainer shaders will do for what is in a box, because neither the crossing nor any sunlight that comes through it can touch it: `Far` in the nave, `East` in the eastern arm. */
+export function farFromCrossing(p: Plan, sun: V3, [lo, hi]: [V3, V3]): '' | 'Far' | 'East' {
   const c = p.cross, from = lo[1] - c.y, to = hi[1] - c.y, drift = ((p.aisle.glass - lo[0]) / sun[0]) * sun[1], clear = c.half + 3.2; // light fades from one store to the other over the first 2.6 m
-  return to + Math.max(0, drift) < -clear || from + Math.min(0, drift) > clear;
+  return to + Math.max(0, drift) < -clear ? 'Far' : from + Math.min(0, drift) > clear ? 'East' : '';
 }
 
 export function layout(p: Plan): Part[] {
@@ -49,6 +50,19 @@ export function layout(p: Plan): Part[] {
   add({ mesh: 'east', kind: 'end', arm: 'quire', address: 'east wall', rooms: ['quire'], quarters: 2, at: [0, last], cell: p.reach * 2 + c.quire, box: [[-wide, last - 1.1, 0], [wide, last + 0.7, high]] });
   add({ mesh: 'crossing', kind: 'crossing', arm: 'crossing', address: 'crossing', rooms: ['crossing'], quarters: 0, at: [0, c.y], cell: MIDDLE, box: [[-VERGE, c.y - VERGE, 0], [VERGE, c.y + VERGE, c.tower.ridge + 0.6]] });
   add({ mesh: 'screen', kind: 'screen', arm: 'crossing', address: 'screen', rooms: ['crossing', 'quire'], quarters: 0, at: [0, c.y], cell: MIDDLE, box: [[-4.8, c.y + 3.9, 0], [4.8, c.y + 6.1, 8.6]] });
+  // The stalls: a row down each side, and a few turned back against the screen.
+  const q = choirOf(p), tall = 4.6, seats = (mesh: MeshName, address: string, quarters: number, at: [number, number], half: number, deep: number, middle = 0) => {
+    const turned = quarters === 3, s = quarters ? -1 : 1, box: [V3, V3] = turned ? [[at[0] - half, at[1] - 0.29, 0], [at[0] + half, at[1] + deep, tall]] : [[s > 0 ? at[0] - deep : at[0] - 0.29, at[1] - half, 0], [s > 0 ? at[0] + 0.29 : at[0] + deep, at[1] + half, tall]];
+    add({ mesh, kind: 'stalls', arm: 'quire', address, rooms: ['quire', ...(at[1] < c.y + c.half + 9 ? ['crossing' as const] : [])], quarters, at, cell: cellOf(p, 0, Math.max(middle || at[1], c.y + c.half + 0.1)), box });
+  };
+  for (const [side, s] of [['north', -1], ['south', 1]] as const) {
+    for (let i = 0; i < q.pieces; i++) seats('stalls', `${side} stalls ${i}`, s > 0 ? 0 : 2, [s * BACK, q.from + (i + 0.5) * PIECE], PIECE / 2 + 0.1, REACH + 0.1);
+    for (const y of [q.from - 0.045, q.to + 0.045]) seats('stallEnd', `${side} stalls end ${y.toFixed(1)}`, s > 0 ? 0 : 2, [s * BACK, y], 0.2, 0.9);
+    const w = (BACKED * STALL) / 2; seats('turned', `${side} turned stalls`, 3, [s * q.beside, q.turned], w + 0.1, 1.6);
+    for (const e of [-1, 1]) seats('stallEnd', `${side} turned stalls end ${e}`, 3, [s * q.beside + e * (w + 0.045), q.turned], 0.2, 0.9);
+  }
+  { const at = organAt(p), { place } = p.history.organ, w = ORGAN.half[place] + 0.2, d = ORGAN.deep / 2 + 0.5, on = place === 'screen'; add({ mesh: 'organ', kind: 'organ', arm: on ? 'crossing' : 'quire', address: 'organ', rooms: on ? ['crossing', 'quire'] : ['quire', 'crossing'], quarters: on ? 1 : 2, at: [at[0], at[1]], cell: cellOf(p, 0, at[1]), box: on ? [[-w, at[1] - d, at[2] - 0.1], [w, at[1] + d, at[2] + ORGAN.high[place] + 1.3]] : [[at[0] - d, at[1] - w, at[2] - 0.6], [at[0] + d, at[1] + w, at[2] + ORGAN.high[place] + 1.3]] }); }
+  { const y = altarAt(p); add({ mesh: 'altar', kind: 'altar', arm: 'quire', address: 'altar', rooms: ['quire'], quarters: 1, at: [0, y], cell: cellOf(p, 0, y - 0.3), box: [[-ALTAR.half - 0.1, y - ALTAR.rail - 0.2, 0], [ALTAR.half + 0.1, y + ALTAR.deep + 0.1, 6.5]] }); }
   for (const [side, s] of [['north', -1], ['south', 1]] as const) {
     for (let k = 1; k < c.ends.length; k++) {
       const x = s * armAt(p, k), m = (c.ends[k] - c.ends[k - 1]) / 2 + 1.05, q = k === 1 ? VERGE : p.wall.aisle + 0.2;

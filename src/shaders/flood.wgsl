@@ -35,16 +35,16 @@ fn gap(c: vec3u, s: u32) -> f32 {
   }
   now[at(c)] = best;
 }
-const COLOUR = array<vec3f, 7>(vec3f(0.55, 0.505, 0.44), vec3f(0.08, 0.078, 0.068), vec3f(0.55, 0.505, 0.44), vec3f(0.38, 0.35, 0.30), vec3f(0.6, 0.565, 0.505), vec3f(0.5, 0.455, 0.39), vec3f(0.7, 0.66, 0.58));
+const COLOUR = array<vec3f, 8>(vec3f(0.55, 0.505, 0.44), vec3f(0.08, 0.078, 0.068), vec3f(0.55, 0.505, 0.44), vec3f(0.38, 0.35, 0.30), vec3f(0.6, 0.565, 0.505), vec3f(0.5, 0.455, 0.39), vec3f(0.7, 0.66, 0.58), vec3f(0.1, 0.057, 0.031));
 @compute @workgroup_size(4, 4, 4) fn finish(@builtin(global_invocation_id) c: vec3u) {
   if (any(c >= J.dims)) { return; }
   let s = was[at(c)];
   var colour = vec3f(0.0); var d = 4.0;
   if (s != NONE) {
     d = gap(c, s);
-    let kind = min((cells[at(vec3u(s & 1023u, (s >> 10u) & 1023u, s >> 20u))] & 255u) - 1u, 6u);
+    let kind = min((cells[at(vec3u(s & 1023u, (s >> 10u) & 1023u, s >> 20u))] & 255u) - 1u, 7u);
     colour = COLOUR[kind];
-    if (kind != 1u && kind != 3u && kind != 6u) { colour *= J.stone.rgb; } // not marble, floor or alabaster
+    if (kind != 1u && kind != 3u && kind < 6u) { colour *= J.stone.rgb; } // not marble, floor, alabaster or oak
   }
   textureStore(result, c + vec3u(0u, 0u, u32(J.stone.w)), vec4f(colour, select(-d, d, (cells[at(c)] & 256u) != 0u)));
 }

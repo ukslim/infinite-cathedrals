@@ -3,7 +3,7 @@
  * all, in some buildings, a gilded cross where the Rood once stood. It is a piece of the building, not a furnishing, so the crossing's light knows about it.
  */
 import type { V3 } from '../capital';
-import { Builder, crownOf, fourCentred, heightAt, lerp, M, onArch, unit, type Arch } from '../geometry/mesh';
+import { BARE, Builder, crownOf, fourCentred, heightAt, lerp, M, onArch, unit, type Arch } from '../geometry/mesh';
 import { box, circle, cut, join, trace } from '../geometry/profile';
 import { stream } from '../rng';
 import type { Bay, Site } from './build';
@@ -144,6 +144,8 @@ export function buildScreen(p: Plan): Bay {
   const f = y0 - 0.225, k = y1 + 0.225; stone.rect([-W, f, loft], [2 * W, 0, 0], [0, k - f, 0], [0, 0, 1], M.floor);
   for (const s of [-1, 1]) stone.rect([s * W, y0, 0], [0, DEEP, 0], [0, 0, loft], [s, 0, 0], M.dressed);
   for (const [a, c] of [[f, f + 0.16], [k - 0.16, k]]) { stone.rect([-W, a + (a === f ? 0.16 : 0), loft], [2 * W, 0, 0], [0, 0, top - 0.1 - loft], [0, a === f ? 1 : -1, 0], M.dressed); stone.rect([-W, a, top - 0.03], [2 * W, 0, 0], [0, c - a, 0], [0, 0, 1], M.dressed); }
+  // Only the Victorians left whole colour behind them. Where they did not come, there is bare stone.
+  stone.verts.forEach((v, i) => { if (stone.mats[i] === M.limned) v.layer = history.screen.painted && !v.alone ? (v.layer! & 3) + 4 : BARE; });
   stone.wear = 0; if (history.rood) gildedCross(stone, stream(p.salt, 'screen', 'cross'), [0, y0 + 0.02, top - 0.14]);
   for (const s of [-1, 1]) blockers.block([Math.min(s * (way + 0.55), s * (W - 0.1)), y0 + 0.4, 0], [Math.max(s * (way + 0.55), s * (W - 0.1)), y1 - 0.1, loft - 0.1], M.blocker);
   return { stone, blockers, sites };

@@ -63,5 +63,17 @@ fn marble(q: vec3f, px: f32) -> Stone {
   return Stone(c, 0.32);
 }
 
+/** Old oak: nearly black in the pores, brown where hands have kept it clean. `along` is the way of the grain, and `end` how nearly the surface cuts across it. */
+fn oak(p: vec3f, along: vec3f, px: f32, end: f32) -> Stone {
+  let a = dot(p, along); let q = p - along * a; let bend = 0.02 * (noise(q * 2.6 + along * a * 0.8) - 0.5);
+  // Yearly rings, cut nearly square, show as fine lines that wander together; each board has a colour of its own.
+  let ring = noise((q + bend) * 62.0 + along * a * 0.5); let broad = noise((q + bend) * 11.0 + along * a * 0.35 + 40.0); let tone = hash3(vec3i(floor(q / 0.19 + 100.3)));
+  var c = mix(vec3f(0.05, 0.025, 0.012), vec3f(0.2, 0.108, 0.052), clamp((ring - 0.5) * 0.9 * seen(0.02, px) + (broad - 0.5) * 1.1 + 0.5, 0.0, 1.0)) * (0.8 + 0.4 * tone); var r = 0.42 + 0.14 * broad;
+  if (px < 0.005) {
+    let pore = smoothstep(0.52, 0.85, noise(q * 380.0 + along * a * 5.0)) * seen(0.005, px); let fleck = smoothstep(0.7, 0.88, noise(q * 120.0 + along * a * 17.0 + 9.0)) * smoothstep(0.45, 0.7, noise(q * 5.0 + 3.0)) * seen(0.01, px);
+    let side = 1.0 - smoothstep(0.15, 0.6, end); c *= 1.0 - (0.12 + 0.36 * side) * pore; c = mix(c, vec3f(0.27, 0.165, 0.085), fleck * 0.4 * side); r += 0.14 * pore;
+  }
+  return Stone(c, r);
+}
 /** In a building where light bounces from stone to stone, a slight tint is multiplied each time. Start paler. */
 fn calm(c: vec3f) -> vec3f { return mix(vec3f(dot(c, vec3f(0.3, 0.59, 0.11))) * vec3f(1.035, 1.0, 0.93), c, 0.42); }

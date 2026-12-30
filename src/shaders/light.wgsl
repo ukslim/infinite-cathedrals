@@ -30,7 +30,7 @@ struct Frame {
   crossStone: vec4f,               // size of its volume of distances, which holds the south half, both ways from the middle; w: how many arms have a store of their own
   wide: array<vec4f, 3>,           // rows of the matrix that takes a point to the crossing's shadow map: across, down, towards the sun
   wideScale: vec4f,                // metres to a whole map, across, down and in depth
-  places: array<vec4f, 32>,        // where each piece stands: cos and sin of its turn, then the move
+  places: array<vec4f, 64>,        // where each piece stands: cos and sin of its turn, then the move
   bays: array<Things, 23>,         // eleven of the nave, five of the eastern arm, seven across the transepts from north to south
 }
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -52,6 +52,8 @@ struct Frame {
 
 /** False in the shaders for things so far from the crossing that neither it nor light through it matters. Asking at every pixel made the nave half as slow again. */
 override CROSSING: bool = true;
+/** False in the shaders for the nave alone. The eastern arm is furnished, so its sunlight is checked against the crossing's shadow map, which has everything that stands there. */
+override EAST: bool = true;
 /** Distance along y from the middle of the crossing. */
 fn past(y: f32) -> f32 { return y - F.cross.x; }
 /** Bays east of the crossing carry on where the nave's stopped. */
@@ -129,7 +131,7 @@ fn sunRay(p: vec3f) -> Ray {
   let c = (F.planes.y - p.x) / F.sun.x; let a = (F.planes.x - p.x) / F.sun.x;
   // Where the ray would leave a building that was all nave.
   let upper = c > 0.0 && p.z + F.sun.z * c > F.planes.z; let t = select(a, c, upper); let out = p + F.sun * t; let q = past(p.y); let far = past(out.y);
-  let nave = Ray(glassAt(out, upper, false, max(t, 0.0) / 107.0), false);
+  let nave = Ray(glassAt(out, upper, false, max(t, 0.0) / 107.0), EAST && !endless && q >= F.cross.y);
   if (!CROSSING || (abs(q) >= F.cross.y && q * far > 0.0 && abs(far) >= F.cross.y)) { if (!endless && (out.y < F.endAt.x || out.y > F.endAt.y)) { return dark(false); } return nave; }
   // Otherwise it passes through the crossing. First, the tower.
   let sy = select(-1.0, 1.0, F.sun.y > 0.0); let dy = sy * max(abs(F.sun.y), 1e-4);
@@ -150,12 +152,12 @@ fn sunRay(p: vec3f) -> Ray {
 fn onShadow(p: vec3f) -> vec3f { return vec3f((p.y - p.x * F.shear.x) / F.bay, (p.z - p.x * F.shear.y - F.shear.z) / (F.shear.w - F.shear.z), (p.x + 13.0) / 26.0); }
 fn onWide(p: vec3f) -> vec3f { let v = vec4f(p, 1.0); return vec3f(dot(F.wide[0], v), dot(F.wide[1], v), dot(F.wide[2], v)); }
 fn unshadowed(p0: vec3f, wide: bool) -> f32 {
-  if (CROSSING && wide) { let q = onWide(p0); return textureSampleCompareLevel(wideMap, compare, q.xy, q.z + 0.03 / F.wideScale.z); }
+  if ((CROSSING || EAST) && wide) { let q = onWide(p0); return textureSampleCompareLevel(wideMap, compare, q.xy, q.z + 0.03 / F.wideScale.z); }
   let q = onShadow(vec3f(p0.x, along_(p0.y), p0.z)); return textureSampleCompareLevel(shadowMap, compare, vec2f(q.x, stack(q.y, p0.y, 0.0003)), q.z + 0.0008);
 }
 /** Shadow whose edge widens with the distance to whatever casts it. */
 fn sunShadow(p0: vec3f, wide: bool, jitter: f32) -> f32 {
-  if (CROSSING && wide) { return wideShadow(p0, jitter); }
+  if ((CROSSING || EAST) && wide) { return wideShadow(p0, jitter); }
   let p = vec3f(p0.x, along_(p0.y), p0.z); let q = onShadow(p);
   let size = vec2i(textureDimensions(shadowMap));
   let metre = vec2f(1.0 / F.bay, 1.0 / (F.shear.w - F.shear.z)) / max(F.sun.x, 0.3);
@@ -259,7 +261,7 @@ fn ambient(p: vec3f, n: vec3f, albedo: vec3f, shut_in: f32, jitter: f32) -> vec3
     var r = 0.09;
     for (var k = 0; k < 4; k++) { clear = min(clear, (stoneNear(start + d * r).a + 0.03) / (r * 0.62)); r *= 1.9; }
     clear = clamp(clear, 0.0, 1.0);
-    if (p.z < 1.7) { clear *= clamp((tombGap(p + d * 0.35, k_) + 0.05) / 0.25, 0.25, 1.0); }
+    if (p.z < 1.7 || (EAST && p.z < 4.5 && past(p.y) > F.cross.y)) { clear *= clamp((tombGap(p + d * 0.35, k_) + 0.05) / 0.25, 0.25, 1.0); }
     sum += w * along(b, d, 1.0) * clear; total += w * clear;
   }
   // Light also bounces about inside grooves and corners, so they are not as dark as they are shut in.

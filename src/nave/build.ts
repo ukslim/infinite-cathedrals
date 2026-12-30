@@ -9,7 +9,7 @@ import { highVault, vault } from './vaults';
 import type { Rose, Side } from './history';
 import { drawRose, linesOf, type RoseLines } from './rose';
 
-export interface Site { address: string; kind: 'capital' | 'boss'; at: V3; yaw: number; scale: number; marble: boolean; /** Centre and radius of the pier behind, in the capital's own frame; radius 0 for none. */ core: [number, number, number]; slab: number }
+export interface Site { address: string; kind: 'capital' | 'boss' | /** A boss that looks along `yaw` instead of down. */ 'relief'; at: V3; yaw: number; scale: number; marble: boolean; oak?: boolean; /** Centre and radius of the pier behind, in the capital's own frame; radius 0 for none. */ core: [number, number, number]; slab: number }
 
 // ---- parts that several places share
 

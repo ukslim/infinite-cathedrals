@@ -165,3 +165,30 @@ Asked about the empty niches, the user said "Try broken remains". No face is mod
 
 ### No two crosses alike
 "We should have procedural variation." The first attempt looked like brown plastic held up with rope. The metal now has a ridge, a beaten surface and paint. `29-cross-1-brown-plastic`, `29-cross-2-varied.jpg`
+
+### Too much colour on the saints
+"The paint remnants aren't anything I've seen in a real cathedral." The user was right: the flecks of red and blue were a guess. The figures are bare now, and the wall behind them is bare or, where the Victorians had money, painted again from top to bottom.
+- `30-saints-1-bare`, `30-saints-2-repainted`
+
+### Choir stalls
+The user's next choice, in two kinds: gables on thin shafts, or a forest of spires. The spires are those of the stone screen, built again in oak.
+- `31-stalls-3-gables`, `31-stalls-4-spires`
+
+1. **Chocolate.** The first oak was smooth, brown and shiny. It needed rings, pores, separate boards and less polish. `31-stalls-1-chocolate`
+2. **A leopard.** Where wood is cut across the grain, the pattern broke into spots. The same picture has a notch in the elbow rail that no joiner would leave. `31-stalls-2-leopard-and-notch`
+3. **Blind windows.** So much dark wood made the page's eye open wide, and the glass burned out to white. The eye now has a limit.
+
+### The high altar
+A wall of niches, a gold panel, a cloth, candles and three steps. It is what the walk from the west door leads to.
+- `32-altar-2-restored`, `32-altar-3-left-broken`
+
+1. **Flat and crowded.** The spires of the lower row hid the saints of the upper, the gold was the yellow of a lemon, and the middle was bare. `32-altar-1-flat-and-crowded`
+
+### The organ
+It stands on the screen, unless a cross has that place: then it hangs over the north stalls, as at Ely. The kind built after 1660 has round towers and a crown; the Victorian kind has gables and painted pipes.
+- `33-organ-3-on-the-screen`, `33-organ-4-painted`, `33-organ-2-close`
+
+1. **Custard.** Pale pipes without shadows, melted into one another, on brackets like mushrooms. The stored light is too smooth to be a reflection, so gold now makes up the dark bars and bright windows it would show, and pipes darken where they meet. `33-organ-1-custard`
+2. **A rainbow.** The first painted pipes had four colours on every one.
+
+A test found what the eye had missed: a gravestone under the altar steps, and a bay with three things to shade it where the page has room for two.

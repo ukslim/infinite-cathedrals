@@ -7,6 +7,7 @@ import { familiesOf, type Family } from './families';
 import { ledgerText, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
 import { chestTomb, copedStone, frame, heater, tube, type Box } from './memorials';
 import type { Arm } from './history';
+import { ALTAR, altarAt, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
 import { SCREEN } from './screen';
@@ -56,6 +57,26 @@ export function furnish(p: Plan): Furniture {
   // The window to look at: the nearest filled with broken pieces, if history says there are some.
   { const near = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5].filter((bay) => Math.abs(bay) <= p.reach), bay = history.broken > 0.45 ? (near.find((n) => at(n).windows[0] === pictures.lower.nave.broken) ?? 0) : 0; spots.window = { from: [6.9, bayAt(p, bay) - 1.1], at: [p.aisle.glass, bayAt(p, bay), 4.7], zoom: 1.05 }; }
 
+  // The stalls: a thin slab for the shade of their backs, in every bay they reach but the altar's, which has room for no more than two, and what a visitor cannot step into.
+  const choir = choirOf(p);
+  for (const s of [-1, 1]) {
+    const at = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]), [x0, x1] = at(BACK - 0.02, BACK + 0.08);
+    for (let k = 1; k <= p.cross.quire; k++) { const y = bayAt(p, p.reach + k); if (y - p.bay / 2 < choir.to && p.reach * 2 + k !== cellOf(p, 0, altarAt(p) - 0.3)) bays[p.reach * 2 + k].boxes.push({ lo: [x0, choir.from, 0], hi: [x1, choir.to, 3] }); }
+    { const [a, b] = at(BACK - 0.62, BACK + 0.12); solid.push({ lo: [a, choir.from - 0.03, 0], hi: [b, choir.to + 0.1, 4] }); }
+    for (let i = 0; i < choir.pieces; i++) { const [a, b] = at(BACK - REACH, BACK - 0.94), y = choir.from + (i + 0.5) * PIECE; solid.push({ lo: [a, y - DESK - 0.03, 0], hi: [b, y + DESK + 0.03, 1.3] }); }
+    const w = (BACKED * STALL) / 2 + 0.09, [a, b] = at(choir.beside - w, choir.beside + w); solid.push({ lo: [a, cy + SCREEN.back + 0.2, 0], hi: [b, choir.turned + 1.38, 4] });
+  }
+  // The high altar. Its wall shades the bays on both sides of it.
+  {
+    const y = altarAt(p), cell = (q: number) => bays[cellOf(p, 0, q)], wall: Box = { lo: [-ALTAR.half, y, 0], hi: [ALTAR.half, y + ALTAR.deep, 4.6] }, table: Box = { lo: [-ALTAR.table.half, y - ALTAR.table.near - ALTAR.table.deep, 0], hi: [ALTAR.table.half, y - ALTAR.table.near, 1.45] };
+    for (const q of new Set([cell(y - 0.3), cell(y + ALTAR.deep + 0.3)])) q.boxes.push(wall); cell(y - 0.3).boxes.push(table);
+    cell(y - 0.3).candles = { at: [0, y - 1.0, 2.5], strength: ALTAR.six(p) ? 5 : 3 };
+    solid.push({ lo: [-ALTAR.half, y - 0.1, 0], hi: [ALTAR.half, y + ALTAR.deep, 5] }, { lo: [-ALTAR.wide, y - ALTAR.reach, 0], hi: [ALTAR.wide, y - 0.1, 5] }); for (const s of [-1, 1]) solid.push({ lo: [s > 0 ? 0.6 : -ALTAR.railed, y - ALTAR.rail - 0.05, 0], hi: [s > 0 ? ALTAR.railed : -0.6, y - ALTAR.rail + 0.05, 0.8] });
+    spots.altar = { from: [-0.7, y - 6.6], at: [0, y, 2.5], zoom: 1 };
+  }
+  { const [x, y, z] = organAt(p), on = p.history.organ.place === 'screen'; spots.organ = on ? { from: [-1.5, y - 8.5], at: [0, y, z + 2.1], zoom: 1.25 } : { from: [1.1, y + 1.6], at: [x, y, z + 1.7], zoom: 1 }; }
+  spots.stalls = { from: [-0.5, choir.from - 0.3], at: [BACK, choir.from + 4.4, 1.9], zoom: 1 };
+
   // Slabs in the main vessel have had the whole procession over them, and those in the aisles less.
   const worn = (r: Rng, busy: boolean) => (busy ? r.range(0.5, 1) : r.range(0.3, 0.7));
 
@@ -74,7 +95,8 @@ export function furnish(p: Plan): Furniture {
     const r = stream(p.salt, 'nave', `bay ${bay}`, 'ledger');
     if (bay !== 0 && !r.chance(0.6)) continue;
     // Clear of the piers, the tombs, and anything standing in the middle.
-    const nave = bay === 0 || r.chance(0.6), x = nave ? (water && bay === newBay ? (r.chance(0.5) ? 1 : -1) * r.range(1.7, 2.6) : r.range(-1.8, 1.8)) : (r.chance(0.5) ? 1 : -1) * r.range(7.9, 9.4), y = bayAt(p, bay) + r.range(-0.6, 0.6);
+    const nave = bay === 0 || r.chance(0.6), x = nave ? (water && bay === newBay ? (r.chance(0.5) ? 1 : -1) * r.range(1.7, 2.6) : bay > p.reach ? r.range(-0.9, 0.9) : r.range(-1.8, 1.8)) : (r.chance(0.5) ? 1 : -1) * r.range(7.9, 9.4), y = bayAt(p, bay) + r.range(-0.6, 0.6);
+    if (nave && y + 1.2 > altarAt(p) - ALTAR.rail && y - 1.2 < altarAt(p) + ALTAR.deep) continue; // under the altar's steps
     at(bay).ledger = { x, y, half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `bay ${bay}`, families)), wear: worn(r, nave) };
   }
   const slab = at(0).ledger!; spots.ledger = { from: [slab.x + 0.1, slab.y - 1.7], at: [slab.x, slab.y, 0], zoom: 1.25 };

@@ -15,7 +15,10 @@ export interface History {
   /** What stands today: its style, and when it was built. */ arms: Record<Arm, { style: Style; year: number }>;
   /** How much was broken at the Reformation and in the Civil War, 0 to 1. */ broken: number;
   /** The year of the new window, if there is one, and of the new work on the floor or in the air. */ window?: number; work: { kind: 'water' | 'birds'; year: number };
-  /** The stone screen before the quire, always later than what stands either side of it, and the year a cross was put back where the Rood had been, if it was. */ screen: { style: 'decorated' | 'perp'; year: number }; rood?: number;
+  /** The stone screen before the quire, always later than what stands either side of it, and the year a cross was put back where the Rood had been, if it was. */ screen: { style: 'decorated' | 'perp'; year: number; /** When its niches were painted afresh, if they were. Otherwise they are bare stone. */ painted?: number }; rood?: number;
+  /** The oak stalls of the choir, and when the wall behind them was painted with stars, if it was. */ stalls: { style: 'decorated' | 'perp'; year: number; painted?: number };
+  /** The carved wall behind the high altar, and when it was put right, if it was: its niches are painted again then, and it has more candles. */ altar: { style: 'decorated' | 'perp'; year: number; restored?: number };
+  /** The organ, and where it stands: on the screen, unless a cross has that place. */ organ: { style: 'classical' | 'gothic'; year: number; place: 'screen' | 'north' };
   /** Round windows in the transepts. */ roses: Partial<Record<Side, Rose>>;
   /** Whether the Victorians scraped the walls and relaid the floor. */ scraped: boolean; tiled: boolean;
 }
@@ -36,7 +39,7 @@ const styleAt = (year: number, lag: number): Style => (year < 1175 + lag ? 'norm
 
 /** Two periods should always be in view of each other, so a history that leaves only one is told again. */
 export function historyOf(salt: string): History {
-  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return rounded(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'rose')); }
+  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')); }
 }
 /** Then the screen went in, and lost its saints. */
 function screened(h: History, g: Rng): History {
@@ -46,6 +49,42 @@ function screened(h: History, g: Rng): History {
   const burned = g.int(1547, 1550);
   if (g.chance(0.6)) { h.rood = g.int(1868, 1911); h.events.push({ year: h.rood, see: 'screen', text: 'A gilded cross goes up where the Rood had been, after eleven meetings.' }); }
   h.events.push({ year: burned, see: 'screen', text: `The Rood is burned in the market place. ${g.pick(['A mason is paid two shillings to take the heads off', 'A man with a ladder and a hammer is sent to see to', 'It takes one afternoon to deal with'])} the ${many} saints on the screen.` });
+  h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
+/** Perhaps the Victorians painted the backs of its niches again. They left the broken saints as they were. */
+function coloured(h: History, g: Rng): History {
+  if (!g.chance(0.5)) return h;
+  h.screen.painted = g.int(1851, 1894); h.events.push({ year: h.screen.painted, see: 'screen', text: g.pick(['The niches of the screen are painted again, after a scrap of colour found behind a hymn board. Nobody likes to touch the saints.', 'The screen gets its colours back, or somebody\'s idea of them. The saints are left bare.', 'A lady of the close pays for red, blue and gold leaf in the niches of the screen.']) });
+  h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
+/** The choir gets seats worth sitting in, once its walls are done with. */
+function seated(h: History, g: Rng): History {
+  const ready = h.arms.quire.year + 3, early = ready < 1335 && g.chance(0.55), year = early ? g.int(Math.max(ready, 1296), 1346) : g.int(Math.max(ready, 1362), Math.max(1490, ready + 9)), carver = g.pick(['a carver from Lincoln', 'William Lyngwode', 'a carver whose name nobody wrote down', 'Hugh Herland\'s nephew', 'two brothers from the fens']);
+  h.stalls = { style: early ? 'decorated' : 'perp', year };
+  h.events.push({ year, see: 'stalls', text: g.pick([`Oak stalls for the choir, by ${carver}. The seats tip up, and what is carved beneath them is not discussed.`, `${carver[0].toUpperCase()}${carver.slice(1)} is paid for stalls of oak, felled in the bishop's own wood. The canopies take ${g.int(5, 11)} years.`, `The choir complain of the cold and are given stalls with high backs, the work of ${carver}.`]) });
+  if (early && g.chance(0.55)) { h.stalls.painted = g.int(1848, 1890); h.events.push({ year: h.stalls.painted, see: 'stalls', text: 'The wall behind the stalls is painted blue, with gold stars. The dean had wanted green.' }); }
+  h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
+/** The wall behind the high altar: carved, broken, hidden, and found again. */
+function served(h: History, g: Rng): History {
+  const ready = h.arms.quire.year + 5, early = ready < 1338 && g.chance(0.4), year = early ? g.int(Math.max(ready, 1310), 1348) : g.int(Math.max(ready, 1390), Math.max(1508, ready + 9));
+  h.altar = { style: early ? 'decorated' : 'perp', year };
+  h.events.push({ year, see: 'altar', text: g.pick(['A wall of saints goes up behind the high altar, in two rows, with the lesser ones below.', `Twelve saints in white stone are set behind the high altar. ${g.pick(['Several donors ask to be told which is theirs', 'The mason is asked to make one of them smile less'])}.`, 'The high altar is given a carved wall behind it, so that it can be seen from the nave, or at least pointed towards.']) });
+  h.events.push({ year: g.int(1548, 1551), see: 'altar', text: 'The high altar is taken out. The saints behind it are broken as far up as the ladder reaches.' });
+  if (g.chance(0.55)) { h.altar.restored = g.int(1852, 1897); h.events.push({ year: h.altar.restored, see: 'altar', text: `${g.pick(['Plaster is picked off the wall behind the altar, and the niches are found', 'The niches behind the altar are cleaned out'])}. They are painted, and the altar gets six candles, over the objections of ${g.pick(['a colonel', 'the organist', 'two canons and a colonel'])}.` }); }
+  else h.events.push({ year: g.int(1903, 1936), see: 'altar', text: 'The high altar is put back in its old place, in front of the empty niches.' });
+  h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
+/** An organ, after the one that was broken up or the one that wheezed. */
+function piped(h: History, g: Rng): History {
+  const old = g.chance(0.6), year = old ? g.int(1662, 1709) : g.int(1846, 1889), place = h.rood ? 'north' : 'screen', where = place === 'screen' ? 'on the screen' : 'over the north stalls';
+  h.organ = { style: old ? 'classical' : 'gothic', year, place };
+  if (old && h.broken > 0.5) h.events.push({ year: g.int(1642, 1646), text: 'The old organ is pulled down. Boys go about the town blowing on its pipes.' });
+  h.events.push({ year, see: 'organ', text: old ? g.pick([`A new organ goes up ${where}, with a crown on it, in case anyone doubts whose side the canons were on.`, `The organ builder asks for three hundred pounds, and is paid most of it. The case stands ${where}.`]) : g.pick([`A new organ in an oak case, its pipes painted like a fairground, is raised ${where}.`, `The organ is rebuilt ${where}. A man is hired to pump it, and found asleep in the first week.`]) });
   h.events.sort((a, b) => a.year - b.year);
   return h;
 }
@@ -105,5 +144,5 @@ function tell(g: Rng): History {
   const work = { kind: g.chance(0.5) ? ('water' as const) : ('birds' as const), year: g.int(2003, 2024) };
   say(work.year, work.kind === 'water' ? 'A long table of still water is placed in the nave. Some visitors leave coins, until asked not to.' : 'A flock of metal birds is hung under the tower.', 'sculpture');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 } }; // the screen comes last: see `screened`
+  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' } }; // these come last: see `screened`, `seated`, `served` and `piped`
 }

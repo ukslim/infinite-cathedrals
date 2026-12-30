@@ -3,7 +3,9 @@ import type { V3 } from '../capital';
 import type { Profile, ProfilePoint, Shape } from './profile';
 
 /** What a surface is made of; the shader draws the joints and grain. */
-export const M = { ashlar: 0, marble: 1, dressed: 2, floor: 3, web: 4, blocker: 5, alabaster: 6, white: 7, lettered: 8, gilded: 9, iron: 10, brass: 11, wax: 12, flame: 13, water: 14, painted: 15, steel: 16, glass: 17, incised: 18, timber: 19, /** Stone with what is left of its paint; `layer` picks the colour: red, blue, green, gold, and from 4 the same again, but whole. */ limned: 20 } as const;
+export const M = { ashlar: 0, marble: 1, dressed: 2, floor: 3, web: 4, blocker: 5, alabaster: 6, white: 7, lettered: 8, gilded: 9, iron: 10, brass: 11, wax: 12, flame: 13, water: 14, painted: 15, steel: 16, glass: 17, incised: 18, timber: 19, /** Stone with what is left of its paint; `layer` picks the colour: red, blue, green, gold, and from 4 the same again, but whole. See `BARE`. */ limned: 20, /** `layer` 1 where the grain runs level, 0 where it runs upright. */ oak: 21, /** Boards painted blue, with gold stars: `u` counts them across from 1, `v` is metres up. */ starred: 22, /** Damask, `layer` 0 to 3: red, green, blue, gold. 4 is white linen. */ cloth: 23 } as const;
+/** The `layer` of limned stone that has no paint left on it. */
+export const BARE = 8;
 export type Material = (typeof M)[keyof typeof M];
 export interface Vert { p: V3; n: V3; u: number; v: number; open: number; /** Which picture it carries: `u` and `v` then run from 0 to 1 across it. */ layer?: number; /** How worn it is, 0 to 1. */ wear?: number; /** Left out of the stored light: for what stands on one side of the crossing only, since the store is mirrored from south to north. */ alone?: boolean }
 /** Position (3 floats), octahedral normal (2 x 16 bits), material, openness, picture and wear (bytes), and distances along and across (2 floats). */

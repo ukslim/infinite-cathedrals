@@ -13,7 +13,10 @@ import postCode from '../shaders/post.wgsl?raw';
 import { buildBay, buildEnd, buildNaveEnd, END_DEPTH, gableOf, panesOf, type Bay } from './build';
 import { Carvings, type Placed } from './carvings';
 import { buildCrossing, buildFree, buildJunction } from './cross';
+import { buildAltar } from './altar';
+import { buildOrgan } from './organ';
 import { buildScreen } from './screen';
+import { buildStallEnd, buildStalls, buildTurned } from './stalls';
 import { MAP } from './rose';
 import { furnish, type Furniture } from './furnish';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
@@ -28,7 +31,7 @@ export interface Sun { dir: V3; colour: V3; day: number }
 
 /** The average colour of plain stone in daylight here, against its brightness. */
 const WARM = [1.25, 0.93, 0.67];
-const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], FRAME = 4608, WIDE = 4096;
+const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], FRAME = 5120, WIDE = 4096;
 const VERTEX: GPUVertexBufferLayout = { arrayStride: VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'unorm16x2' }, { shaderLocation: 2, offset: 16, format: 'uint32' }, { shaderLocation: 3, offset: 20, format: 'float32x2' }] };
 /** Points at which bounced light is gathered: in one bay, and in the crossing with its transepts. */
 const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54] };
@@ -41,7 +44,7 @@ interface Run { levels: { first: number; count: number }[]; rooms: Room[]; box: 
 /** How far, in metres, each coarser version of a bay may stray from the full one. */
 const ERRORS = [0, 0.0025, 0.008, 0.025, 0.06], FINE = [0, 0.0012, 0.004, 0.012, 0.035];
 
-type Pipes = 'first' | 'firstOnce' | 'wide' | 'stone' | 'once' | 'glass' | 'carved' | 'stoneR' | 'onceR' | 'glassR' | 'carvedR' | 'stoneFar' | 'onceFar' | 'carvedFar' | 'stoneRFar' | 'onceRFar' | 'carvedRFar' | 'shadow' | 'haze' | 'resolve' | 'settle' | 'gatherUp' | 'half' | 'widen' | 'show' | 'paint' | 'shrink' | 'shrinkLetters';
+type Pipes = 'first' | 'firstOnce' | 'wide' | 'stone' | 'once' | 'glass' | 'carved' | 'stoneR' | 'onceR' | 'glassR' | 'carvedR' | 'stoneFar' | 'onceFar' | 'carvedFar' | 'stoneRFar' | 'onceRFar' | 'carvedRFar' | 'stoneEast' | 'onceEast' | 'carvedEast' | 'stoneREast' | 'onceREast' | 'carvedREast' | 'shadow' | 'haze' | 'resolve' | 'settle' | 'gatherUp' | 'half' | 'widen' | 'show' | 'paint' | 'shrink' | 'shrinkLetters';
 
 /** The picture at one size, two of each thing that is remembered from frame to frame, and the glow round bright things. */
 interface Film { size: [number, number]; seen: GPUTexture[]; far: GPUTexture[]; air: GPUTexture[]; whole: GPUTexture; bloom: GPUTexture[] }
@@ -99,8 +102,8 @@ export class Nave {
     const lay = (...g: GPUBindGroupLayout[]) => d.createPipelineLayout({ bindGroupLayouts: g }), depth = (): GPUDepthStencilState => ({ format: DEPTH, depthCompare: 'greater-equal', depthWriteEnabled: true });
     // Depth alone, drawn first, so that the costly shading is done only once for each pixel.
     const first = (entryPoint: string) => d.createRenderPipelineAsync({ label: `first ${entryPoint}`, layout: lay(l.frame), vertex: { module: light, entryPoint, buffers: [VERTEX] }, fragment: { module: light, entryPoint: 'fsNothing', targets: [{ format: HDR, writeMask: 0 }] }, primitive: { cullMode: 'back' }, depthStencil: depth() });
-    const solid = (m: GPUShaderModule, vs: string, fs: string, g: GPUBindGroupLayout, buffers: GPUVertexBufferLayout[], mirrored: boolean, crossing = true) => d.createRenderPipelineAsync({
-      label: vs + fs, layout: lay(l.frame, g), vertex: { module: m, entryPoint: vs, buffers }, fragment: { module: m, entryPoint: fs, targets: [{ format: HDR }], constants: { CROSSING: crossing ? 1 : 0 } },
+    const solid = (m: GPUShaderModule, vs: string, fs: string, g: GPUBindGroupLayout, buffers: GPUVertexBufferLayout[], mirrored: boolean, where: '' | 'Far' | 'East' = '') => d.createRenderPipelineAsync({
+      label: vs + fs, layout: lay(l.frame, g), vertex: { module: m, entryPoint: vs, buffers }, fragment: { module: m, entryPoint: fs, targets: [{ format: HDR }], constants: { CROSSING: where ? 0 : 1, EAST: where === 'Far' ? 0 : 1 } },
       primitive: { cullMode: mirrored ? 'front' : 'back' }, depthStencil: depth(),
     });
     const flat = (m: GPUShaderModule, entryPoint: string, layout: GPUPipelineLayout, ...formats: GPUTextureFormat[]) => d.createRenderPipelineAsync({ label: entryPoint, layout, vertex: { module: m, entryPoint: 'vs' }, fragment: { module: m, entryPoint, targets: formats.map((format) => ({ format })) } });
@@ -108,9 +111,11 @@ export class Nave {
     const jobs: Record<Pipes, Promise<GPURenderPipeline>> = {
       first: first('vs'), firstOnce: first('vsOnce'),
       stone: solid(light, 'vs', 'fs', l.room, [VERTEX], false), once: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], false), glass: solid(light, 'vsOnce', 'fsGlass', l.room, [VERTEX], false), carved: solid(carved, 'vs', 'fs', l.carved, [small], false),
-      stoneFar: solid(light, 'vs', 'fs', l.room, [VERTEX], false, false), onceFar: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], false, false), carvedFar: solid(carved, 'vs', 'fs', l.carved, [small], false, false),
+      stoneFar: solid(light, 'vs', 'fs', l.room, [VERTEX], false, 'Far'), onceFar: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], false, 'Far'), carvedFar: solid(carved, 'vs', 'fs', l.carved, [small], false, 'Far'),
+      stoneEast: solid(light, 'vs', 'fs', l.room, [VERTEX], false, 'East'), onceEast: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], false, 'East'), carvedEast: solid(carved, 'vs', 'fs', l.carved, [small], false, 'East'),
       stoneR: solid(light, 'vs', 'fs', l.room, [VERTEX], true), onceR: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], true), glassR: solid(light, 'vsOnce', 'fsGlass', l.room, [VERTEX], true), carvedR: solid(carved, 'vs', 'fs', l.carved, [small], true),
-      stoneRFar: solid(light, 'vs', 'fs', l.room, [VERTEX], true, false), onceRFar: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], true, false), carvedRFar: solid(carved, 'vs', 'fs', l.carved, [small], true, false),
+      stoneRFar: solid(light, 'vs', 'fs', l.room, [VERTEX], true, 'Far'), onceRFar: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], true, 'Far'), carvedRFar: solid(carved, 'vs', 'fs', l.carved, [small], true, 'Far'),
+      stoneREast: solid(light, 'vs', 'fs', l.room, [VERTEX], true, 'East'), onceREast: solid(light, 'vsOnce', 'fs', l.room, [VERTEX], true, 'East'), carvedREast: solid(carved, 'vs', 'fs', l.carved, [small], true, 'East'),
       shadow: d.createRenderPipelineAsync({ label: 'shadow', layout: lay(l.only), vertex: { module: light, entryPoint: 'vsShadow', buffers: [VERTEX] }, depthStencil: depth() }),
       wide: d.createRenderPipelineAsync({ label: 'wide shadow', layout: lay(l.only), vertex: { module: light, entryPoint: 'vsWide', buffers: [VERTEX] }, depthStencil: depth() }),
       haze: flat(film, 'haze', p, HDR), resolve: flat(film, 'resolve', p, HDR, 'r32float'), settle: flat(film, 'settle', p, HDR), gatherUp: flat(film, 'gatherUp', p, HDR), half: flat(film, 'half', p, HDR), widen: flat(film, 'widen', p, HDR), show: flat(film, 'show', p, screen),
@@ -129,7 +134,7 @@ export class Nave {
     this.stores = plan.arms.quire === plan.arms.nave ? 1 : 2;
     this.bay = time('stone', () => buildBay(plan));
     this.gables = { north: gableOf(plan.arms.crossing, 'north'), south: gableOf(plan.arms.crossing, 'south') };
-    const { crossing, quire } = plan.arms, more = time('crossing', () => ({ ...(this.stores > 1 && { quire: buildBay(quire) }), junction: buildJunction(crossing), free: buildFree(crossing), crossing: buildCrossing(crossing), screen: buildScreen(crossing), west: buildNaveEnd(plan), east: buildNaveEnd(quire) })), ends = { sisters: buildEnd(crossing, this.gables.north, plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, this.gables.south, plan.wall.nave, 5.6, 8) };
+    const { crossing, quire } = plan.arms, more = time('crossing', () => ({ ...(this.stores > 1 && { quire: buildBay(quire) }), junction: buildJunction(crossing), free: buildFree(crossing), crossing: buildCrossing(crossing), screen: buildScreen(crossing), stalls: buildStalls(quire), turned: buildTurned(quire), stallEnd: buildStallEnd(quire), altar: buildAltar(quire), organ: buildOrgan(plan), west: buildNaveEnd(plan), east: buildNaveEnd(quire) })), ends = { sisters: buildEnd(crossing, this.gables.north, plan.wall.nave, 5.6, 8), gable: buildEnd(crossing, this.gables.south, plan.wall.nave, 5.6, 8) };
     const bays: Partial<Record<MeshName, Bay>> = { bay: this.bay, ...more }, stone = { ...Object.fromEntries(Object.entries(bays).map(([n, b]) => [n, b.stone])), ...ends } as Record<MeshName, Builder>;
     this.furniture = time('furniture', () => furnish(plan));
     const names = Object.keys(stone) as MeshName[], plain = time('plainer', () => Object.fromEntries(names.map((n) => [n, stone[n].blocks(ERRORS)])) as Record<MeshName, Blocks>);
@@ -152,8 +157,8 @@ export class Nave {
     time('writing', () => this.write());
     const A = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING, pair = <T>(make: (s: Store) => T) => ({ bay: make('bay'), cross: make('cross') });
     this.shadow = d.createTexture({ size: [SHADOW[0], SHADOW[1] * this.stores], format: DEPTH, usage: A }); this.wideMap = d.createTexture({ size: [WIDE, WIDE], format: DEPTH, usage: A });
-    // Whatever might stand between the crossing and the sun.
-    this.wideParts = this.parts.flatMap((q, i) => (q.rooms.includes('crossing') || Math.abs(q.at[1] - c.y) < c.half + 4 * plan.bay ? [i] : []));
+    // Whatever might stand between the sun and the crossing or the eastern arm.
+    this.wideParts = this.parts.flatMap((q, i) => (q.rooms.includes('crossing') || q.at[1] - c.y > -c.half - 4 * plan.bay ? [i] : []));
     this.bounce = pair((s) => [0, 1].map(() => [0, 1, 2].map(() => d.createTexture({ size: this.probes(s), dimension: '3d', format: HDR, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }))));
     const U = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
     this.frames = [0, 1, 2].map(() => d.createBuffer({ size: FRAME, usage: U })); this.probeJobs = pair(() => d.createBuffer({ size: 48, usage: U })); this.filmSettings = d.createBuffer({ size: 128, usage: U });
@@ -343,7 +348,7 @@ export class Nave {
     const turn = (this.count % 1024) + 1, jitter: [number, number] = [halton(turn, 2), halton(turn, 3)];
     for (const which of this.furniture.pool ? [0, 1, 2] : [0, 1]) this.writeFrame(which, k, sun, aspect, film.size, inner, jitter);
     const b = this.basis(k), eye: Eye = { at: k.eye, ...b, tanX: Math.tan(k.fov / 2) * aspect, tanY: Math.tan(k.fov / 2) }, { plan, parts } = this, sight = new Sight(eye, plan, undefined, this.showAll);
-    const enc = d.createCommandEncoder(), crossing = sight.rooms.crossing.length > 0, moved = this.castShadows(enc, sun, crossing);
+    const enc = d.createCommandEncoder(), crossing = sight.rooms.crossing.length > 0, moved = this.castShadows(enc, sun, crossing || sight.rooms.quire.length > 0);
     // Bounced light is gathered only where it shows, one store at a time, and only until it has settled after the sun moved.
     if (sun.dir.join() !== this.litFor) { this.litFor = sun.dir.join(); this.rounds = this.last ? { bay: 0, cross: 0 } : { bay: 100, cross: 100 }; } // `settle` has done most of it for the first frame
     { const aisled = sight.rooms.nave.length + sight.rooms.quire.length > 0, wanted = STORES.filter((s) => (s === 'cross' ? crossing : aisled) && this.rounds[s] < 160).sort((x, y) => this.rounds[x] - this.rounds[y])[0]; this.brightening = !!wanted && this.rounds[wanted] < 90; if (this.brightening) this.accumulated = 0; if (wanted) {
@@ -368,7 +373,7 @@ export class Nave {
       });
       if (mirrored) { const r = level[which]!, { width: a, height: b } = which === 1 ? this.t.mirror : this.t.pool, x = Math.floor(((r[0] + 1) / 2) * a), y = Math.floor(((1 - r[3]) / 2) * b); pass.setScissorRect(x, y, Math.min(a, Math.ceil(((r[2] + 1) / 2) * a)) - x, Math.min(b, Math.ceil(((1 - r[1]) / 2) * b)) - y); }
       // Things far from the crossing are drawn without the part of the shader that deals with it.
-      let set = ''; const use = (name: string, box: [V3, V3]) => { const far = `${name}Far` as Pipes, want = !this.showAll && far in p.draw && farFromCrossing(plan, sun.dir, box) ? far : (name as Pipes); if (want !== set) pass.setPipeline(p.draw[want]); set = want; };
+      let set = ''; const use = (name: string, box: [V3, V3]) => { const plainer = `${name}${this.showAll ? '' : farFromCrossing(plan, sun.dir, box)}` as Pipes, want = plainer in p.draw ? plainer : (name as Pipes); if (want !== set) pass.setPipeline(p.draw[want]); set = want; };
       const stones = (name: Pipes) => { let n = 0; for (const { i, q, pieces } of picked) { use(name, q.box); const m = this.stones[q.mesh]; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const p of pieces) { if (p.count) pass.drawIndexed(p.count, 1, p.first, 0, i); n += p.count / 3; } } return n; };
       const runs = (name: Pipes, m: Loaded, list: Run[]) => { let n = 0; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); for (const r of list) if (eyes.sees(r.rooms, r.box)) { use(name, r.box); const l = r.levels[Math.min(r.levels.length - 1, plain(apart(from, r.box), slack, FINE))]; if (l.count) pass.drawIndexed(l.count, 1, l.first); n += l.count / 3; } return n; };
       const from: V3 = mirrored ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, slack = which === 1 ? 2 : 0.4;
@@ -429,8 +434,9 @@ export class Nave {
     this.d.queue.submit([enc.finish()]);
     buffer.mapAsync(GPUMapMode.READ).then(() => {
       const half = new Uint16Array(buffer.getMappedRange()), read = (x: number) => { const e = (x >> 10) & 31, m = x & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : (2 ** -14 * m) / 1024; };
-      let sum = 0, n = 0; const tint = [0, 0, 0];
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * row) / 2 + i * 4, rgb = [0, 1, 2].map((q) => read(half[k + q])), l = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2], c = 1 - 0.7 * Math.hypot((i / w - 0.5) * 2, (j / h - 0.5) * 2) / 1.41; sum += Math.log(Math.min(l, 0.8) + 1e-4) * c; n += c; rgb.forEach((x, q) => { tint[q] += Math.log(x + 1e-4) * c; }); }
+      // Dark furniture is dark: the eye does not open all the way up for it.
+      const dark = 0.045 / this.exposure; let sum = 0, n = 0; const tint = [0, 0, 0];
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * row) / 2 + i * 4, rgb = [0, 1, 2].map((q) => read(half[k + q])), l = Math.max(0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2], dark), c = 1 - 0.7 * Math.hypot((i / w - 0.5) * 2, (j / h - 0.5) * 2) / 1.41; sum += Math.log(Math.min(l, 0.8) + 1e-4) * c; n += c; rgb.forEach((x, q) => { tint[q] += Math.log(x + 1e-4) * c; }); }
       const want = Math.min(40, Math.max(0.5, 0.15 / Math.exp(sum / n)));
       if (Number.isFinite(want)) {
         // Warm stone and candles are meant to look warm, so only what goes beyond that is taken for a tint, and only part of it is taken out.

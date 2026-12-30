@@ -196,8 +196,18 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     case 10u: { return Surface(vec3f(0.028, 0.027, 0.027) * (0.7 + 0.7 * noise(p * 90.0)), 0.48, n); }
     case 11u: {
       // Gilding over beaten metal: never quite flat, and dull brown where the dust lies or the gold has rubbed thin.
-      let dull = smoothstep(0.42, 0.85, noise(p * 7.0 + 2.0) * 0.5 + noise(p * 29.0) * 0.3 + noise(p * 90.0) * 0.2); let e = max(0.002, px); let q = p * 34.0; let g = vec3f(noise(q + vec3f(e * 34.0, 0.0, 0.0)), noise(q + vec3f(0.0, e * 34.0, 0.0)), noise(q + vec3f(0.0, 0.0, e * 34.0))) - noise(q);
-      return Surface(mix(vec3f(1.0, 0.72, 0.28), vec3f(0.55, 0.36, 0.15), dull * 0.65), 0.3, normalize(n - (g - n * dot(g, n)) / e * 0.0045 * seen(0.03, px)));
+      let turned = mat3x3f(0.8, 0.36, 0.48, -0.6, 0.48, 0.64, 0.0, -0.8, 0.6) * p; let dull = smoothstep(0.42, 0.85, noise(turned * 7.0 + 2.0) * 0.5 + noise(turned * 29.0) * 0.3 + noise(turned * 90.0) * 0.2); let e = max(0.002, px); let q = mat3x3f(0.8, 0.36, 0.48, -0.6, 0.48, 0.64, 0.0, -0.8, 0.6) * p * 34.0; let g = vec3f(noise(q + vec3f(e * 34.0, 0.0, 0.0)), noise(q + vec3f(0.0, e * 34.0, 0.0)), noise(q + vec3f(0.0, 0.0, e * 34.0))) - noise(q);
+      if (in.layer > 0) {
+        // Organ pipes: smooth, streaked with dust, and from 1 to 3 painted with chevrons, lozenges or leaves climbing in turn.
+        let streak = noise(vec3f(p.xy * 60.0, p.z * 2.0)); let gold = mix(vec3f(0.93, 0.6, 0.2), vec3f(0.5, 0.31, 0.11), clamp(0.55 * dull + 0.5 * streak - 0.1, 0.0, 1.0)); var c = gold;
+        if (in.layer < 4) {
+          let g = vec2f(in.uv.x * 8.0, in.uv.y / 0.085); var f = g.y + 1.2 * abs(fract(g.x) - 0.5); if (in.layer == 2) { f = abs(fract(g.x) - 0.5) + abs(fract(g.y * 0.6) - 0.5) + floor(g.y * 0.6) + 1.3 * floor(g.x); } if (in.layer == 3) { f = g.y + 0.35 * sin(g.x * 3.1416) + 0.5 * abs(sin(g.y * 3.1416 + g.x * 6.2832)); }
+          let k = i32(floor(f)) & 3; let edge = min(fract(f), 1.0 - fract(f)); let blur = px / 0.085 + 0.02; let paints = array<vec3f, 4>(vec3f(0.3, 0.035, 0.022), gold, select(vec3f(0.03, 0.07, 0.19), vec3f(0.035, 0.13, 0.075), in.layer == 2), gold);
+          c = mix(gold, paints[k], smoothstep(0.13 - blur, 0.13 + blur, edge) * smoothstep(0.72, 0.6, noise(turned * 9.0) * 0.6 + noise(turned * 41.0) * 0.4));
+        }
+        return Surface(c, 0.26, normalize(n + 0.05 * (vec3f(noise(p * vec3f(9.0, 9.0, 2.5)), noise(p * vec3f(9.0, 9.0, 2.5) + 7.0), 0.5) - 0.5)));
+      }
+      return Surface(mix(vec3f(1.0, 0.72, 0.28), vec3f(0.55, 0.36, 0.15), clamp(dull * (0.65 + 0.6 * in.wear) + 0.45 * in.wear, 0.0, 1.0)) * (1.0 - 0.3 * in.wear * (1.0 - in.open)), 0.3, normalize(n - (g - n * dot(g, n)) / e * 0.0045 * seen(0.03, px)));
     }
     case 12u: { return Surface(vec3f(0.78, 0.72, 0.58), 0.45, n); }
     case 14u: { return Surface(vec3f(0.006, 0.007, 0.007), 0.05, n); }
@@ -210,14 +220,33 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     }
     case 20u: {
       // Paint on stone: gone from wherever a hand or a rag could reach, and still bright in the hollows.
-      let hues = array<vec3f, 4>(vec3f(0.43, 0.075, 0.045), vec3f(0.06, 0.13, 0.3), vec3f(0.09, 0.2, 0.09), vec3f(0.68, 0.45, 0.13)); let fresh = in.layer > 3; var hue = hues[in.layer & 3]; // from 4 on, Victorian paint, which has hardly been touched
+      let hues = array<vec3f, 4>(vec3f(0.43, 0.075, 0.045), vec3f(0.06, 0.13, 0.3), vec3f(0.09, 0.2, 0.09), vec3f(0.68, 0.45, 0.13)); let fresh = in.layer > 3 && in.layer < 8; var hue = hues[in.layer & 3]; // from 4 on, Victorian paint, which has hardly been touched
       let grime = select(in.wear, 0.0, fresh); let bare = calm(s.colour) * F.stone.rgb * (0.88 + 0.2 * noise(p * 3.0)) * mix(vec3f(1.0), vec3f(0.62, 0.56, 0.47), aged(p, grime) * 0.8) * mix(vec3f(1.0), vec3f(0.4, 0.35, 0.29), grime * clamp(1.0 - in.open, 0.0, 1.0)); let reach = select(0.3 + 0.32 * in.open, 0.16, fresh);
       let q = mat3x3f(0.8, 0.36, 0.48, -0.6, 0.48, 0.64, 0.0, -0.8, 0.6) * p + 0.03 * (vec3f(noise(p * 31.0), noise(p * 31.0 + 9.0), noise(p * 31.0 + 23.0)) - 0.5); // off the axes, or flakes come out square
       let kept = smoothstep(reach - 0.04, reach + 0.1, noise(q * 5.0 + 3.0) * 0.4 + noise(q.zxy * 17.0) * 0.34 + noise(q.yzx * 47.0) * 0.26);
       // The backs of niches were sown with gold flowers, five across.
       if (in.uv.x > 0.5) { let g = vec2f(in.uv.x * 5.0, in.uv.y / 0.13 + 0.5 * f32(i32(floor(in.uv.x * 5.0)) & 1)); let f = (fract(g) - 0.5) * vec2f(0.13, 0.13); let r = length(f); hue = mix(hue, hues[3], smoothstep(0.002 + px, 0.0, r - 0.017 - 0.013 * cos(atan2(f.y, f.x) * 4.0)) * min(0.03 / px, 1.0)); }
       let faded = mix(hue, vec3f(dot(hue, vec3f(0.33))), 0.12) * (0.75 + 0.45 * noise(p * 41.0)) + 0.012;
-      return Surface(mix(bare, faded, kept * 0.9), select(0.8, 0.45, (in.layer & 3) == 3), scarred(p, n, px, 0.35));
+      return Surface(mix(bare, faded, select(kept * 0.9, 0.0, in.layer > 7)), select(0.8, 0.45, (in.layer & 3) == 3), scarred(p, n, px, 0.35)); // 8 is bare stone
+    }
+    case 21u, 22u: {
+      let level = normalize(vec3f(-n0.y, n0.x, 0.0) + vec3f(0.0, 1e-3, 0.0)); let grain = select(vec3f(0.0, 0.0, 1.0), select(level, vec3f(0.0, 1.0, 0.0), abs(n0.z) > 0.7), in.layer == 1); let o = oak(p, grain, px, abs(dot(n0, grain)));
+      let dust = in.wear * clamp(1.0 - in.open, 0.0, 1.0); var c = o.colour * mix(1.0, 0.5, dust) * (0.85 + 0.35 * noise(p * 2.3)); var r = o.rough + 0.2 * dust;
+      if (in.material == 22u) {
+        let g = vec2f(in.uv.x * 5.0, in.uv.y / 0.13 + 0.5 * f32(i32(floor(in.uv.x * 5.0)) & 1)); let f = (fract(g) - 0.5) * 0.13; let l = length(f); let star = 0.012 + 0.015 * pow(abs(cos(atan2(f.y, f.x) * 3.0)), 3.0);
+        c = mix(vec3f(0.035, 0.085, 0.27) * (0.8 + 0.4 * noise(p * 17.0)), vec3f(0.72, 0.48, 0.15), smoothstep(0.002 + px, 0.0, l - star) * min(0.03 / px, 1.0)) * (0.7 + 0.3 * in.open); r = 0.55;
+      }
+      return Surface(c, r, scarred(p, n, px, in.wear * 0.5));
+    }
+    case 23u: {
+      let weave = seen(0.0016, px) * (0.5 + 0.5 * sin(in.uv.x * 4200.0) * sin(in.uv.y * 4200.0));
+      if (in.layer == 4) { return Surface(vec3f(0.74, 0.72, 0.67) * (0.9 + 0.12 * noise(p * 60.0)) * (0.9 + 0.1 * weave), 0.9, n); }
+      let hues = array<vec3f, 4>(vec3f(0.3, 0.018, 0.022), vec3f(0.03, 0.12, 0.05), vec3f(0.03, 0.05, 0.19), vec3f(0.5, 0.37, 0.15)); let ground = hues[in.layer & 3]; let thread = select(vec3f(0.62, 0.45, 0.17), vec3f(0.33, 0.12, 0.05), in.layer == 3);
+      // Damask: ogee bands that part and meet, and a flower in every space between.
+      let g = in.uv / vec2f(0.24, 0.36); let edge = 0.012 + 1.6 * px; let fx = abs(fract(g.x + 0.5) - 0.5); let swing = 0.25 + 0.25 * cos(2.0 * PI * g.y); let band = abs(fx - swing) * 0.24;
+      var figure = smoothstep(edge * 0.5 + 0.006, 0.006, band) * (0.55 + 0.45 * step(0.25, fract(g.y * 9.0))); let inside = fx < swing; let c = vec2f(fract(g.x + select(0.0, 0.5, inside)) - 0.5, fract(g.y + select(0.0, 0.5, inside)) - 0.5) * vec2f(0.24, 0.36); let r = length(c); let a = atan2(c.y, c.x);
+      figure = max(figure, smoothstep(edge * 0.5, 0.0, r - 0.05 * (0.62 + 0.38 * abs(cos(a * 4.0)))) * smoothstep(0.004, 0.012, abs(r - 0.022))); figure = max(figure, smoothstep(edge * 0.4, 0.0, abs(c.x) - 0.022 * sin(clamp((abs(c.y) - 0.055) / 0.06, 0.0, 1.0) * PI)) * step(0.055, abs(c.y)) * step(abs(c.y), 0.115));
+      return Surface(mix(ground, thread, figure * 0.8) * (0.82 + 0.3 * noise(p * vec3f(90.0, 90.0, 8.0))) * (0.85 + 0.15 * weave), mix(0.9, 0.55, figure), n);
     }
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
     default: {}
@@ -261,7 +290,9 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
   let metal = in.material == 11u || in.material == 16u;
   if (metal) { // no colour of its own, only what it reflects
     let r = reflect(-v, s.n); let hall = bounceAt(in.p + n0 * 0.2);
-    c = s.colour * (along(hall, r, 0.95) * 1.1 + near * 0.12);
+    // The stored light is too smooth to be a reflection, so the piers and windows it lacks are made up. What is shut in reflects its neighbours.
+    let bars = 0.45 + 1.1 * smoothstep(0.3, 0.7, noise(vec3f(r.xy * 4.5, r.z * 1.6) + 3.0));
+    c = s.colour * (along(hall, r, 0.95) * 1.1 * bars * clamp(in.open, 0.0, 1.0) + near * 0.12);
   }
   if (in.material == 12u) { c += vec3f(1.0, 0.45, 0.13) * 0.55 * exp(-in.uv.y / 0.022); } // wax glows below its flame
   let nl = dot(s.n, F.sun);
@@ -287,7 +318,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
       let ripple = (vec2f(noise(vec3f(in.p.xy * 3.0, 1.0)), noise(vec3f(in.p.xy * 3.0, 7.0))) - 0.5) * 0.0012;
       c = c * 0.5 + textureSampleLevel(pool, filtered, in.clip.xy / F.extra.zw + ripple, 0.0).rgb * f;
     }
-  } else if (s.rough < 0.5 && !metal) { let r = reflect(-v, s.n); c += along(bounceAt(in.p + n0 * 0.25), r, 1.0) * min(f, 0.35) * in.open; }
+  } else if ((s.rough < 0.5 || in.material == 21u) && !metal) { let r = reflect(-v, s.n); c += along(bounceAt(in.p + n0 * 0.25), r, 1.0) * min(f, select(0.35, 0.14, in.material == 21u)) * in.open * select(1.0, 1.1 - 1.2 * s.rough, in.material == 21u); } // oak shines a little, less where the grain is open
   return vec4f(hold(c).rgb, select(1.0, 0.0, in.material == 3u || in.material == 14u));
 }
 
