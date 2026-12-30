@@ -37,7 +37,7 @@ fn courses(u: f32, z: f32, high: f32, wide: f32, px: f32) -> vec3f {
   let d = min(min(fract(z / high), 1.0 - fract(z / high)) * high, min(fract(s), 1.0 - fract(s)) * w);
   return vec3f(id, joint(d, px), split);
 }
-fn lettering(in: Out, foot: vec2f) -> f32 { return textureSampleLevel(inscription, filtered, in.uv, in.layer, log2(max(max(foot.x * 1024.0, foot.y * 2048.0), 1.0))).r; }
+fn lettering(in: Out, foot: vec2f) -> f32 { return textureSampleLevel(inscription, filtered, in.uv, in.layer, log2(max(max(foot.x, foot.y * 2.0) * f32(textureDimensions(inscription).x), 1.0))).r; }
 /** How deep a drum is cut, 0 to 1. u runs round it from 0 to 1. Every other pier is left plain, and the rest take turns. */
 fn incised(u: f32, z: f32, kind: i32) -> f32 {
   let on = smoothstep(0.95, 1.0, z) * smoothstep(4.62, 4.57, z); if (kind == 0 || on <= 0.0) { return 0.0; }

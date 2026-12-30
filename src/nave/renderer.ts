@@ -126,7 +126,7 @@ export class Nave {
     return { draw: Object.fromEntries(names.map((n, i) => [n, made[i]])) as Record<Pipes, GPURenderPipeline>, start, spread, finish, gather };
   }
 
-  constructor(private d: GPUDevice, private l: ReturnType<typeof Nave.layouts>, private p: Awaited<ReturnType<typeof Nave.pipes>>, baker: Baker, salt: string) {
+  constructor(private d: GPUDevice, private l: ReturnType<typeof Nave.layouts>, private p: Awaited<ReturnType<typeof Nave.pipes>>, baker: Baker, salt: string, /** For phones and tablets, which have less memory: pictures of glass and lettering half as wide and high. */ private lean = false) {
     const time = <T>(name: string, f: () => T) => { const t = performance.now(), r = f(); this.ms[name] = performance.now() - t; return r; };
     const plan = (this.plan = planOf(salt)), c = plan.cross;
     this.parts = layout(plan);
@@ -180,9 +180,10 @@ export class Nave {
     const { d } = this, { letterings, boards } = this.furniture, use = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT, page = document.createElement('canvas'), panel = document.createElement('canvas');
     [page.width, page.height] = PAGE; panel.width = panel.height = PANEL;
     for (const c of [page, panel]) c.getContext('2d', { willReadFrequently: false });
-    this.lettering = d.createTexture({ size: [...PAGE, Math.max(2, letterings.length)], mipLevelCount: 9, format: 'r8unorm', usage: use });
+    const small = document.createElement('canvas'), held: [number, number] = this.lean ? [PAGE[0] / 2, PAGE[1] / 2] : PAGE; [small.width, small.height] = held;
+    this.lettering = d.createTexture({ size: [...held, Math.max(2, letterings.length)], mipLevelCount: 9, format: 'r8unorm', usage: use });
     this.painting = d.createTexture({ size: [PANEL, PANEL, Math.max(2, boards.length)], mipLevelCount: 8, format: 'rgba8unorm-srgb', usage: use });
-    letterings.forEach((l, i) => { drawLettering(page, l); d.queue.copyExternalImageToTexture({ source: page }, { texture: this.lettering, origin: [0, 0, i] }, PAGE); this.shrink(this.lettering, i, 9, 'shrinkLetters'); });
+    letterings.forEach((l, i) => { drawLettering(page, l); if (this.lean) small.getContext('2d')!.drawImage(page, 0, 0, ...held); d.queue.copyExternalImageToTexture({ source: this.lean ? small : page }, { texture: this.lettering, origin: [0, 0, i] }, held); this.shrink(this.lettering, i, 9, 'shrinkLetters'); });
     boards.forEach((b, i) => { drawBoard(panel, b); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, i] }, [PANEL, PANEL]); this.shrink(this.painting, i, 8); });
   }
   private load(b: Builder, sorted?: Blocks['index']): Loaded {
@@ -214,7 +215,7 @@ export class Nave {
   }
   private windows() {
     const { d, l, p } = this, { designs, maps } = this.furniture.pictures, levels = 11, temp: GPUTexture[] = [];
-    this.glass = d.createTexture({ size: [...GLASS, designs.length], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    this.glass = d.createTexture({ size: [...GLASS.map((n) => (this.lean ? n / 2 : n)), designs.length], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     const enc = d.createCommandEncoder();
     designs.forEach((data, i) => {
       const buffer = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });

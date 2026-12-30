@@ -21,6 +21,8 @@ const up8 = (n: number) => Math.ceil(n / 8) * 8;
 
 /** Room for the leaves above the block they are cut from. */
 const above = (c: Capital) => (c.boss ? 0.25 : 0.045);
+/** Points in the tallest grid that is this far across. */
+const pointsOf = (across: number) => across * across * up8(across * 0.6);
 export class Baker {
   private layout: GPUBindGroupLayout;
   private shadeLayout: GPUBindGroupLayout;
@@ -28,15 +30,17 @@ export class Baker {
   private work: Record<'lists' | 'dist' | 'cells' | 'verts' | 'index' | 'counts', GPUBuffer>;
   private queue: Promise<unknown> = Promise.resolve();
 
-  private constructor(private device: GPUDevice, layouts: [GPUBindGroupLayout, GPUBindGroupLayout], pipes: Baker['pipes']) {
+  private constructor(private device: GPUDevice, /** The finest grid there is room for. */ readonly top: number, layouts: [GPUBindGroupLayout, GPUBindGroupLayout], pipes: Baker['pipes']) {
     [this.layout, this.shadeLayout] = layouts;
     this.pipes = pipes;
-    const top = LEVELS[LEVELS.length - 1], points = top * top * up8(top * 0.6), S = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+    const points = pointsOf(top), S = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
     const make = (size: number, label: string) => device.createBuffer({ size, usage: S, label });
     this.work = { lists: make((points / 512) * STRIDE * 4, 'lists'), dist: make(points * 4, 'dist'), cells: make(points * 4, 'cells'), verts: make(MAX_VERTS * 16, 'verts'), index: make(MAX_INDEX * 4, 'index'), counts: make(16, 'counts') };
   }
 
-  static async create(device: GPUDevice): Promise<Baker> {
+  /** Grids go up to `most`, or less where the device allows only smaller buffers, as many phones do: 384 across needs 137 MB, and WebGPU promises 134. */
+  static async create(device: GPUDevice, most: number = LEVELS[LEVELS.length - 1]): Promise<Baker> {
+    const top = Math.max(...LEVELS.filter((n) => n === LEVELS[0] || (n <= most && pointsOf(n) * 4 <= device.limits.maxStorageBufferBindingSize)));
     const module = device.createShaderModule({ code: fieldCode + bakeCode, label: 'bake' }), C = GPUShaderStage.COMPUTE;
     const layout = device.createBindGroupLayout({ entries: [
       { binding: 0, visibility: C, buffer: { type: 'uniform' } }, { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
@@ -45,7 +49,7 @@ export class Baker {
     const shadeLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, storageTexture: { access: 'write-only', format: 'rgba16float', viewDimension: '3d' } }] });
     const one = (entryPoint: string, extra: GPUBindGroupLayout[] = []) => device.createComputePipelineAsync({ label: entryPoint, layout: device.createPipelineLayout({ bindGroupLayouts: [layout, ...extra] }), compute: { module, entryPoint } });
     const [classify, measure, vertices, faces, measureShade] = await Promise.all([one('classify'), one('measure'), one('vertices'), one('faces'), one('measureShade', [shadeLayout])]);
-    return new Baker(device, [layout, shadeLayout], { classify, measure, vertices, faces, measureShade });
+    return new Baker(device, top, [layout, shadeLayout], { classify, measure, vertices, faces, measureShade });
   }
 
   private group(c: Capital, dims: number[], voxel: number, lo: number[], whole: boolean, maxVerts = MAX_VERTS, maxIndex = MAX_INDEX) {

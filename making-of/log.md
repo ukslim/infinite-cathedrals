@@ -199,3 +199,5 @@ The user loved the stalls, the altar and the organs, and asked to publish the pr
 ### On a phone
 On a small screen the panel covered half the building, and the only way to walk was with keys a phone does not have. Now there is a stick for each thumb, the panel waits behind a button, and an upright phone gets a wider view.
 - `34-phone-1-panel-in-the-way`, `34-phone-2-thumb-sticks`
+
+On the user's own phone it did not start at all: "[Invalid CommandBuffer] is invalid due to a previous error". One buffer, for cutting the finest carvings, was 137 MB. WebGPU promises 134, and this Mac allows far more, so nobody had noticed. The page also hid the cause, because it showed the last error and not the first. No picture: there was nothing to see.

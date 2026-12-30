@@ -28,7 +28,7 @@ export class Carvings {
       if (!c) this.made.set(key, (c = this.start(s)));
       const { mm, seen, near } = size(c), voxel = (n: number) => (0.68 * s.site.scale) / n;
       let want = LEVELS.findIndex(([n]) => voxel(n) < 1.4 * mm);
-      if (want < 0) want = LEVELS.length - 1;
+      if (want < 0 || LEVELS[want][0] > this.baker.top) want = LEVELS.findLastIndex(([n]) => n <= this.baker.top);
       if (!seen) want = 0;
       // A little slack, so that it does not flicker between two levels.
       if (want === c.level || (want < c.level && c.level - want < 2)) continue;

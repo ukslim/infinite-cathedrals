@@ -19,7 +19,7 @@ A walkable English medieval cathedral, generated procedurally and rendered in re
 - `npm run perf`: times frames while walking, and the cutting of capitals. `SALT=york` picks the building and `ONLY=walk` leaves out the capitals. `npm run passes`: which pass the time goes to. Both suffer when another program uses the GPU; `perf` prints how busy it was, and both stop after 50 s if it is swamped.
 - `npm run hidden`: checks that leaving out hidden parts never changes the picture. Run it after touching `sight.ts` or `layout.ts`.
 - `npm run share`: makes the sharing picture and the icons again (`public/`), from a view of the building and `public/favicon.svg`.
-- `npm run touch -- <outDir>`: checks the thumb sticks with real touches on an imitation phone. Run it after changing the page's controls or layout.
+- `npm run touch -- <outDir>`: an imitation phone with only the limits WebGPU promises: fails on any error, says how much memory the page takes, and tries the thumb sticks with real touches. Run it after changing the controls or layout, or adding a large buffer or texture.
 - `npm run images`: downloads any reference pictures missing from `research/images`, which git ignores.
 
 ## Publishing
@@ -78,7 +78,8 @@ Every push to `main` is tested, built and published to https://john.hartnup.uk/i
 - `src/lathe.ts` makes the shaft, ring and slab as ordinary turned meshes. `turned()` in `field.wgsl` repeats them roughly, for shade only: change both together.
 - `packBlades` and the `Blade` struct must match, and so must the parameters written in `Baker.group` and the `Params` struct.
 - WGSL's `select()` evaluates both sides. Using it to skip work once ran a loop four billion times and hung the GPU.
-- Keep to WebGPU's default limits where possible (256 invocations per workgroup, 8 storage buffers per stage).
+- Keep to WebGPU's default limits (256 invocations per workgroup, 8 storage buffers per stage, 134 MB for a storage buffer): many phones have no more, and this Mac hides it. `Baker.top` is the finest grid that fits.
+- Touch screens get `lean` (`?lean` elsewhere): half-size pictures of glass and lettering, and grids up to 256. That halves the memory.
 
 ## What to do next
 

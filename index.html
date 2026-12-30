@@ -59,6 +59,7 @@
   .stick:not(.held) .knob { transition: transform .12s; } .stick.held .knob { background: #e8c98ad9; }
   body.touch #panel, body.touch #story { z-index: 2; top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: calc(14px + env(safe-area-inset-left)); right: auto; box-sizing: border-box; max-width: min(520px, calc(100vw - 28px)); max-height: calc(100dvh - 78px - env(safe-area-inset-top)); overflow-y: auto; background: #131210eb; }
   body.touch #story { width: min(520px, calc(100vw - 28px)); background: #131210; }
+  #error { white-space: pre-line; overflow-wrap: anywhere; } #error:not(:empty) { z-index: 4; background: #0b0a09d9; pointer-events: auto; -webkit-user-select: text; user-select: text; }
   body.ready #wait, #error:empty { display: none; }
 </style>
 </head>

@@ -67,7 +67,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 21 | **Faster loading**: 4 to 5 s for a new building, and longer since the stalls, altar and organ | Medium | With a film rendering beside it, York took 10.0 s with them and 8.7 s before; not yet measured on a quiet machine. Most of it is making meshes and their plainer copies, which could be done in workers |
-| 25 | **Try it on real phones** | Small | The sticks were tested on an imitation of one, on this Mac. Unknown: whether phones have the memory, how long they load, how fast they draw |
+| 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB, but only an imitation phone has confirmed it. Unknown: how long phones load, how fast they draw |
 | 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU. Compare with `e9a14c0` |
 | 23 | **Better windows** | Large | John sees the great windows as placeholders. Includes 22. The rose windows fit glass to every opening of the stonework (`cellsOf` in `rose.ts`), which would work for the others too |
 | 22 | **Faces in the glass** | Small | A few strokes each, all alike. They hold up from the floor, less well through the binoculars |

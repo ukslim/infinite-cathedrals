@@ -1,7 +1,7 @@
 /**
  * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|stalls|altar|organ|south rose|north rose|tomb|ledger|tablet|candles|hatchment|sculpture|new window, ?hour=8..16,
  * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
- * ?sticks shows the thumb sticks, which otherwise appear only where there is no mouse or keyboard.
+ * ?lean uses less memory, as touch screens do anyway. ?sticks shows the thumb sticks, which otherwise appear only where there is no mouse or keyboard.
  * ?quiet starts with the panel hidden, ?history with the building's story open. ?time=seconds holds the candle flames as they are then. `/review` shows this page in a frame, and moves the visitor with `visit`.
  */
 import type { V3 } from './capital';
@@ -14,8 +14,9 @@ import { stick, strideOf } from './sticks';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let q = new URLSearchParams(location.search);
 const num = (k: string, or: number) => (q.has(k) ? Number(q.get(k)) : or), RAD = Math.PI / 180;
-let failures = 0;
-const fail = (e: unknown) => { const text = (e as Error)?.message ?? String(e); if (failures++ < 5) console.error(text, (e as Error)?.stack ?? ''); $('error').textContent = text; $('wait').style.display = 'none'; };
+let failures = 0, gpu = '';
+/** Shows the first thing that went wrong, since the rest are usually only its echoes, and what it went wrong on. */
+const fail = (e: unknown) => { const text = (e as Error)?.message ?? String(e); if (failures++ < 5) console.error(text, (e as Error)?.stack ?? ''); if (failures === 1) $('error').textContent = [text, gpu].filter(Boolean).join('\n\n'); $('wait').style.display = 'none'; };
 const random = () => Math.random().toString(36).slice(2, 8), fromHash = () => decodeURIComponent(location.hash.slice(1));
 const EYE = 1.65, WIDE = 58 * RAD, FAR_ZOOM = 18;
 
@@ -29,12 +30,14 @@ function sunAt(hour: number): Sun {
 async function start() {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This page needs WebGPU, which this browser does not offer. Try an up-to-date Chrome, Edge or Safari.');
+  { const i = adapter.info, l = adapter.limits; gpu = `(${[i?.vendor, i?.architecture, i?.description].filter(Boolean).join(' ') || 'unknown graphics chip'}, buffers to ${Math.round(l.maxStorageBufferBindingSize / 1e6)} MB)`; }
   const big = Math.min(adapter.limits.maxStorageBufferBindingSize, 256 << 20), d = await adapter.requestDevice({ requiredFeatures: adapter.features.has('timestamp-query') ? ['timestamp-query'] : [], requiredLimits: { maxStorageBufferBindingSize: big, maxBufferSize: big } });
   d.addEventListener('uncapturederror', (e) => fail((e as GPUUncapturedErrorEvent).error));
   d.lost.then((i) => { if (i.reason !== 'destroyed') fail(new Error(`The graphics device was lost: ${i.message}`)); });
   const canvas = $<HTMLCanvasElement>('c'), context = canvas.getContext('webgpu')!, format = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device: d, format, alphaMode: 'opaque' });
-  const layouts = Nave.layouts(d), [baker, pipes] = await Promise.all([Baker.create(d), Nave.pipes(d, layouts, format)]), still = q.has('still');
+  const bare = matchMedia('(hover: none) and (pointer: coarse)'), lean = bare.matches || q.has('lean'); // a phone or a tablet
+  const layouts = Nave.layouts(d), [baker, pipes] = await Promise.all([Baker.create(d, lean ? 256 : undefined), Nave.pipes(d, layouts, format)]), still = q.has('still');
   let salt = fromHash() || random(), nave: Nave, hour = num('hour', 10.4), passing = false, last = 0, zoomTo = 1, slow = 16, building = false, round: V3[] = [], drawn = 0;
   const look: Look = { eye: [0, 0, EYE], yaw: 0, pitch: 0, fov: WIDE };
   let wide = WIDE; // the angle of view without the binoculars: see `resize`
@@ -79,11 +82,10 @@ async function start() {
     building = true;
     document.body.classList.remove('ready');
     await new Promise((r) => setTimeout(r, 30)); // let the message show
-    const t = performance.now(), next = new Nave(d, layouts, pipes, baker, salt), old = nave as Nave | undefined;
-    nave = next; round = piers(nave.plan); nave.showAll = q.has('nocull'); nave.time = num('time', 0); nave.share = q.has('share') || still ? num('share', 1) : SHARES[step];
+    const t = performance.now(); (nave as Nave | undefined)?.destroy(); // first, or there would have to be room for two
+    nave = new Nave(d, layouts, pipes, baker, salt, lean); round = piers(nave.plan); nave.showAll = q.has('nocull'); nave.time = num('time', 0); nave.share = q.has('share') || still ? num('share', 1) : SHARES[step];
     arrive();
     await nave.settle(look, sunAt(hour), canvas.width, canvas.height);
-    old?.destroy();
     building = false;
     $('name').textContent = salt; tell();
     (window as unknown as { made: unknown }).made = { ms: Math.round(performance.now() - t), ...Object.fromEntries(Object.entries(nave.ms).map(([k, v]) => [k, Math.round(v)])), triangles: nave.bay.stone.index.length / 3 };
@@ -141,7 +143,7 @@ async function start() {
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo = Math.min(FAR_ZOOM, Math.max(1, zoomTo * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)))); }, { passive: false });
 
   // Thumb sticks, and a panel that opens from a button, where the screen is touched and there are no keys. A press of a walking key shows that there are some after all.
-  const stroll = stick($('stroll')), gaze = stick($('gaze')), bare = matchMedia('(hover: none) and (pointer: coarse)'); let typed = false;
+  const stroll = stick($('stroll')), gaze = stick($('gaze')); let typed = false;
   const shut = () => { open(false); document.body.classList.add('quiet'); $('menu').setAttribute('aria-expanded', 'false'); };
   const fit = () => { const on = !still && !typed && (bare.matches || q.has('sticks')), was = document.body.classList.contains('touch'); if (on === was) return; document.body.classList.toggle('touch', on); if (!on) document.body.classList.remove('quiet'); else if (!q.has('history')) shut(); };
   bare.addEventListener('change', fit);

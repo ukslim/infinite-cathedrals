@@ -32,9 +32,9 @@ async function start() {
 
   /** The coarsest grid whose cells stay under about three pixels: vertices are moved on to the true surface, so finer adds nothing. */
   const wanted = () => {
-    if (q.has('level')) return num('level', 2);
+    if (q.has('level')) return Math.min(num('level', 2), LEVELS.findIndex((n) => n === baker.top));
     const mm = (2 * Math.tan(cam.fov / 2) * cam.away) / (canvas.height / columns()), k = LEVELS.findIndex((n) => 0.68 / n < 3 * mm);
-    return k < 0 ? LEVELS.length - 1 : k;
+    return Math.min(k < 0 ? LEVELS.length - 1 : k, LEVELS.findIndex((n) => n === baker.top));
   };
   const report = (first?: { grow: number; cut: number; shade: number; total: number }) => {
     const c = pieces[0]?.capital.carver;
