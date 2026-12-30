@@ -81,4 +81,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | Speed while moving | `3d166c2` |
 | 7 and 9: simulated history, four styles, star, net and fan vaults, traceried great windows, wear | `a05574f` |
 | 1 and 2: niches and canopies, rood screen; flames that keep moving; hidden history | `62e7c3c` |
-| 8: rose windows; broken saints; varied crosses; calmer flames | not committed yet |
+| 8: rose windows; broken saints; varied crosses; calmer flames | `996eeff` |
