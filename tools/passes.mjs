@@ -1,6 +1,6 @@
 // Where the time in a frame of the nave goes, pass by pass, from the GPU's own clock. Usage: npm run passes [-- WxH@share]
 // Shows the quickest of 20 frames for each pass, which another program using the GPU disturbs least. The first pass of the picture
-// is named after what it draws first ('first vsOnce'), the reflection 'vsfs' or 'vsOncefs', and the bounced light 'gather'.
+// is named after what it draws first, and the bounced light 'gather'.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
@@ -17,7 +17,7 @@ const rows = await page.evaluate(async (size) => {
   window.requestAnimationFrame = () => 0;
   await new Promise((r) => setTimeout(r, 400));
   const [w, h, share] = size.split(/[x@]/).map(Number), nave = window.nave, d = nave.d, target = d.createTexture({ size: [w, h], format: navigator.gpu.getPreferredCanvasFormat(), usage: GPUTextureUsage.RENDER_ATTACHMENT });
-  const sun = { dir: [0.62, -0.28, 0.73], colour: [16, 13, 10], day: 1 }, N = 64;
+  const sun = { dir: [0.62, -0.28, 0.73], colour: [16, 13, 10], day: 1 }, N = 64; await nave.whole({ eye: [-0.9, -24, 1.65], yaw: 0.03, pitch: 0.1, fov: 1.01 }, sun, w, h);
   const set = d.createQuerySet({ type: 'timestamp', count: N }), raw = d.createBuffer({ size: N * 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
   let names = [], on = false;
   const make = d.createCommandEncoder.bind(d);

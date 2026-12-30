@@ -40,6 +40,7 @@ struct Frame {
   garth: vec4f,                    // middle of the garden, how far it reaches from there, and what is in it: 0 a cross, 1 a well, 2 a labyrinth
   places: array<vec4f, 160>,       // where each piece stands: cos and sin of its turn, then the move
   bays: array<Things, 23>,         // eleven of the nave, five of the eastern arm, seven across the transepts from north to south
+  pages: array<vec4u, 64>,         // a byte for each inscription, then for each painted board: where in its texture it is
 }
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var volume: texture_3d<f32>;      // colour of the nearest surface, and distance to it (negative inside stone)

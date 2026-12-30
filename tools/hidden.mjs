@@ -10,7 +10,7 @@ let failed = false;
 const one = async (job) => {
   const [query, salt] = job.split('#'), page = await browser.newPage({ viewport: { width: 640, height: 480 } });
   page.on('pageerror', (e) => { failed = true; console.log(e.stack); });
-  await page.goto(`${server.resolvedUrls.local[0]}?still&${query}#${salt}`); await page.waitForSelector('body.settled', { timeout: 30000 });
+  await page.goto(`${server.resolvedUrls.local[0]}?still&${query}#${salt}`); await page.waitForSelector('body.settled', { timeout: 30000 }); await page.waitForFunction(() => !nave.building, undefined, { timeout: 30000 });
   const shoot = async (all) => {
     const drawn = await page.evaluate(async (all) => { nave.showAll = all; nave.again(); await new Promise((r) => { const t = setInterval(() => { if (nave.settled) { clearInterval(t); r(); } }, 50); setTimeout(() => { clearInterval(t); r(); }, 12000); }); return { ...nave.drawn, settled: nave.settled }; }, all);
     return { drawn, png: (await page.screenshot()).toString('base64') };

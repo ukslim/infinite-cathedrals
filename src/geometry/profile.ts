@@ -8,10 +8,10 @@ export interface ProfilePoint { p: P2; n: P2; /** 0 shut in, 1 open */ open: num
 /** Runs of points with smooth normals; a new run starts at every arris. */
 export type Profile = ProfilePoint[][];
 
-export const circle = (cx: number, cy: number, r: number): Shape => (x, y) => Math.hypot(x - cx, y - cy) - r;
+export const circle = (cx: number, cy: number, r: number): Shape => (x, y) => Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r;
 export const box = (x0: number, y0: number, x1: number, y1: number): Shape => (x, y) => {
   const dx = Math.max(x0 - x, x - x1), dy = Math.max(y0 - y, y - y1);
-  return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0));
+  return dx > 0 ? (dy > 0 ? Math.sqrt(dx * dx + dy * dy) : dx) : dy > 0 ? dy : Math.max(dx, dy);
 };
 export const join = (...s: Shape[]): Shape => (x, y) => { let d = Infinity; for (const f of s) d = Math.min(d, f(x, y)); return d; };
 export const cut = (a: Shape, ...s: Shape[]): Shape => (x, y) => { let d = a(x, y); for (const f of s) d = Math.max(d, -f(x, y)); return d; };
@@ -19,7 +19,7 @@ export const cut = (a: Shape, ...s: Shape[]): Shape => (x, y) => { let d = a(x, 
 export const both = (f: Shape): Shape => (x, y) => f(Math.abs(x), y);
 
 const slope = (f: Shape, x: number, y: number, e = 2e-4): P2 => {
-  const a = f(x + e, y) - f(x - e, y), b = f(x, y + e) - f(x, y - e), l = Math.hypot(a, b) || 1;
+  const a = f(x + e, y) - f(x - e, y), b = f(x, y + e) - f(x, y - e), l = Math.sqrt(a * a + b * b) || 1;
   return [a / l, b / l];
 };
 
@@ -27,7 +27,8 @@ const slope = (f: Shape, x: number, y: number, e = 2e-4): P2 => {
 export function trace(f: Shape, x0: number, y0: number, x1: number, y1: number, step = 0.006, fine = 0.0005): Profile {
   const w = Math.ceil((x1 - x0) / step), h = Math.ceil((y1 - y0) / step), sx = (x1 - x0) / w, sy = (y1 - y0) / h;
   const v = new Float64Array((w + 1) * (h + 1));
-  for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) v[j * (w + 1) + i] = f(x0 + i * sx, y0 + j * sy) || 1e-12;
+  // A shape gives the distance to its outline, or less, so all points nearer than that are on the same side. Their own distances are never needed.
+  for (let j = 0; j <= h; j++) for (let i = 0, k = j * (w + 1); i <= w; ) { const d = f(x0 + i * sx, y0 + j * sy) || 1e-12, end = Math.min(w + 1, i + Math.max(1, Math.floor((0.7 * Math.abs(d)) / sx))); for (; i < end; i++) v[k++] = d; }
   // Marching squares. A crossing is named by its grid edge, and each segment links two of them.
   const points = new Map<number, P2>(), links = new Map<number, number[]>();
   const edge = (i: number, j: number, up: boolean) => {
@@ -38,9 +39,10 @@ export function trace(f: Shape, x0: number, y0: number, x1: number, y1: number, 
     }
     return id;
   };
-  const link = (a: number, b: number) => { for (const [p, q] of [[a, b], [b, a]]) links.set(p, [...(links.get(p) ?? []), q]); };
+  const tie = (p: number, q: number) => { const l = links.get(p); if (l) l.push(q); else links.set(p, [q]); }, link = (a: number, b: number) => { tie(a, b); tie(b, a); };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const k = j * (w + 1) + i, s = [v[k], v[k + 1], v[k + w + 2], v[k + w + 1]].map((d) => d < 0), hits: number[] = [];
+    const k = j * (w + 1) + i, a = v[k] < 0, b = v[k + 1] < 0, c = v[k + w + 2] < 0, d = v[k + w + 1] < 0; if (a === b && b === c && c === d) continue;
+    const s = [a, b, c, d], hits: number[] = [];
     if (s[0] !== s[1]) hits.push(edge(i, j, false));
     if (s[1] !== s[2]) hits.push(edge(i + 1, j, true));
     if (s[2] !== s[3]) hits.push(edge(i, j + 1, false));
@@ -101,3 +103,6 @@ function openness(f: Shape, p: P2, n: P2, reach = 0.3): number {
   }
   return sum / N;
 }
+
+/** Works something out the first time it is asked for, and remembers it: for mouldings that are always the same, which take longer to trace than to sweep. */
+export function once<T>(make: () => T): () => T { let made: T | undefined; return () => (made ??= make()); }

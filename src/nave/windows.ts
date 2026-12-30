@@ -13,7 +13,7 @@ export const chapterPane = ({ window: w, sill }: Plan['chapter']): [number, numb
 const DRAW = { mosaic: 0, lancets: 1, lights: 2, weather: 3, medallions: 4, grisaille: 5, bands: 6, canopies: 7, mosaicAll: 8, weatherAll: 9, roundels: 10, quarries: 11, rose: 12 } as const;
 /** Layers of the glass texture. */
 export interface Pictures {
-  /** The sixteen numbers of `Design` in glass.wgsl, by layer. */ designs: number[][]; /** For a round window, a map of its openings: see `cellsOf`. */ maps: Record<number, Float32Array<ArrayBuffer>>;
+  /** The sixteen numbers of `Design` in glass.wgsl, by layer. */ designs: number[][]; /** For a round window, how to make the map of its openings: see `cellsOf`. It takes a while, so a worker does it. */ maps: Record<number, () => Float32Array<ArrayBuffer>>;
   /** For the lower windows of an arm: two kinds of old glass, the commonest first, and one of broken pieces. */ lower: Record<Arm, { whole: [number, number]; broken: number }>;
   upper: Record<Arm, number>; west: number; east: number; gable: number; sisters: number; chapter: number; /** Only if the building has a new window. */ weather?: number; /** The arm it is in. */ newIn: Arm;
 }
@@ -34,7 +34,7 @@ export function picturesOf(p: Plan): Pictures {
     const { spring } = e.rows[0].holes[0].arch, { sill } = e.rows[0].holes[0];
     if (e.rose) {
       // What the lights below hold: scenes, pale glass, or pieces.
-      const { glass } = e.rose.made, layer = add([...e.picture, DRAW.rose, e.half, e.rows[0].holes[0].arch.r, spring, sill + 0.12, e.lights, e.pitch, (glass === 'broken' ? 4 : 0) + (blank ? 1 : 0), ruby ? 1 : 0, e.rose.z, e.rose.lines.r, seed(), 1]); maps[layer] = cellsOf(e.rose.lines).map; return layer;
+      const { glass } = e.rose.made, layer = add([...e.picture, DRAW.rose, e.half, e.rows[0].holes[0].arch.r, spring, sill + 0.12, e.lights, e.pitch, (glass === 'broken' ? 4 : 0) + (blank ? 1 : 0), ruby ? 1 : 0, e.rose.z, e.rose.lines.r, seed(), 1]); const { lines } = e.rose; maps[layer] = () => cellsOf(lines).map; return layer;
     }
     if (q.style === 'early') return add([...e.picture, blank ? DRAW.lancets : DRAW.lights, e.half, e.rows[0].holes[0].arch.r, spring, sill + 0.15, e.lights, e.pitch, e.middle, ruby ? 1 : 0, 0, 0, seed(), 1]);
     return add([...e.picture, q.style === 'norman' ? DRAW.roundels : q.style === 'perp' ? DRAW.canopies : DRAW.bands, e.picture[0], e.half, q.style === 'norman' ? 99 : spring, sill + 0.15, e.lights, e.pitch, e.bars.transoms?.[0] ?? 0, ruby ? 1 : 0, e.bars.transoms?.[1] ?? 0, 0, seed(), 1]);

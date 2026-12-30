@@ -13,6 +13,8 @@ export class Rng {
     this.c = ((this.c << 21) | (this.c >>> 11)) + t | 0;
     return (t >>> 0) / 4294967296;
   }
+  /** Remembers how far it has got. Call what this returns to go back there. */
+  mark(): () => void { const { a, b, c, d } = this; return () => { Object.assign(this, { a, b, c, d }); }; }
   range(lo: number, hi: number) { return lo + (hi - lo) * this.next(); }
   int(lo: number, hi: number) { return Math.floor(this.range(lo, hi + 1)); }
   chance(p: number) { return this.next() < p; }

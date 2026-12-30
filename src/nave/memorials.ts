@@ -1,6 +1,6 @@
 /** Tombs that stand under the arcades. */
 import type { V3 } from '../capital';
-import { box, circle, cut, join, trace, type Profile } from '../geometry/profile';
+import { box, circle, cut, join, once, trace, type Profile } from '../geometry/profile';
 import { Builder, cross, lerp, M, riseOf, sub, unit, type Material } from '../geometry/mesh';
 import { noise } from '../noise';
 import type { Rng } from '../rng';
@@ -27,19 +27,19 @@ function batter(b: Builder, g: Rng, from: number, at: V3, hx: number, hy: number
 export const heater = (v: number) => { const high = 2.53, from = 0.3, drop = (1 - from) * high, r = (drop * drop + 1) / 2; return v <= from ? 1 : Math.max(0, Math.sqrt(Math.max(0, r * r - ((v - from) * high) ** 2)) - (r - 1)); };
 export interface Box { lo: V3; hi: V3 }
 
+const PLINTH = once(() => trace(join(box(-1, -1, 0.16, 0.12), cut(box(-1, -1, 0.1, 0.24), circle(0.115, 0.235, 0.05)), circle(0.045, 0.225, 0.022), box(-1, -1, 0.0, 0.3)), -0.02, 0, 0.3, 0.29, 0.004, 0.0004)), LID = once(() => trace(join(cut(box(-9, 0.0, 0.1, 0.13), circle(0.105, 0.004, 0.055)), circle(0.032, 0.006, 0.014)), -0.05, -0.02, 0.2, 0.15, 0.003, 0.0003)),
+  RIM = once(() => trace(join(cut(box(0.0, 0.0, 0.035, 0.2), circle(0.0, 0.0, 0.02)), circle(0.006, 0.03, 0.012)), -0.03, -0.01, 0.034, 0.05, 0.002, 0.0003)), STEP = once(() => trace(join(box(-1, -1, 0.07, 0.15), circle(0.07, 0.115, 0.03)), -0.06, 0, 0.12, 0.17, 0.004, 0.0004));
+
 /** Height of the bottom of a chest's panels. */
 export const SILL = 0.33;
 /** A chest with sunk panels, each holding a painted shield. `coats` are the pictures of the arms. */
 export function chestTomb(b: Builder, g: Rng, at: V3, coats: number[], wear = 0): Box {
   const from = b.verts.length, was = b.wear; b.wear = wear;
   const hx = g.range(0.36, 0.46), hy = g.range(0.92, 1.06), high = g.range(0.78, 0.98), body: Material = g.pick([M.dressed, M.dressed, M.alabaster]), top: Material = g.pick([M.marble, M.marble, M.alabaster]), along = g.int(3, 6);
-  const plinth = trace(join(box(-1, -1, 0.16, 0.12), cut(box(-1, -1, 0.1, 0.24), circle(0.115, 0.235, 0.05)), circle(0.045, 0.225, 0.022), box(-1, -1, 0.0, 0.3)), -0.02, 0, 0.3, 0.29, 0.004, 0.0004);
-  frame(b, plinth, at, hx, hy, body, 0.05);
-  const lid = trace(join(cut(box(-9, 0.0, 0.1, 0.13), circle(0.105, 0.004, 0.055)), circle(0.032, 0.006, 0.014)), -0.05, -0.02, 0.2, 0.15, 0.003, 0.0003);
-  frame(b, lid, [at[0], at[1], high], hx, hy, top, 0.035);
+  frame(b, PLINTH(), at, hx, hy, body, 0.05);
+  frame(b, LID(), [at[0], at[1], high], hx, hy, top, 0.035);
   b.grid(20, 46, top, (i, j) => ({ p: [at[0] + ((2 * i) / 19 - 1) * (hx + 0.1), at[1] + ((2 * j) / 45 - 1) * (hy + 0.1), high + 0.1295], n: [0, 0, 1], u: 0, v: 0, open: 1 }));
   // Sides: sunk panels with pointed heads, each with a shield.
-  const rim = trace(join(cut(box(0.0, 0.0, 0.035, 0.2), circle(0.0, 0.0, 0.02)), circle(0.006, 0.03, 0.012)), -0.03, -0.01, 0.034, 0.05, 0.002, 0.0003);
   const side = (across: number, least: number, axis: 'x' | 'y', face: number, dir: number) => {
     // As many panels as it takes for an arch to spring above the sill and still end under the lid.
     const z0 = SILL, room = high - 0.03, wide = (n: number) => across / n - 0.045, rise = (n: number) => riseOf(wide(n) + 0.05, wide(n) * 1.75 + 0.05);
@@ -47,7 +47,7 @@ export function chestTomb(b: Builder, g: Rng, at: V3, coats: number[], wear = 0)
     const step = (2 * across) / n, a = wide(n), r = a * 1.75, arch = { a, r, spring: Math.min(0.3 + (high - 0.36) * 0.5, room - rise(n)) };
     for (let i = 0; i < n; i++) {
       const mid = (axis === 'y' ? at[1] : at[0]) - across + (i + 0.5) * step, put = (depth: number, s: number, z: number): V3 => (axis === 'y' ? [face - dir * depth, mid + s, z] : [mid + s, face - dir * depth, z]), nn: V3 = axis === 'y' ? [dir, 0, 0] : [0, dir, 0];
-      b.arch(rim, arch, face, -dir, mid, body, z0, axis);
+      b.arch(RIM(), arch, face, -dir, mid, body, z0, axis);
       // Face of the chest round the panel, and the back of the panel.
       // It laps a little way over the moulding, so that no crack is left.
       const lap = 0.045, inside = (s: number) => arch.spring + riseTo(arch.a + lap, arch.r + lap, s), N = 32;
@@ -84,7 +84,7 @@ export function copedStone(b: Builder, g: Rng, at: V3, wear = 0): Box {
   }
   for (const t of [0, 1]) { const n: V3 = [0, t ? 1 : -1, 0]; b.grid(3, 2, m, (i, j) => ({ p: [at[0] + (i - 1) * half(t), y(t), j ? (i === 1 ? ridge : eave) : z0], n, u: 0, v: 0, open: 1 })); }
   const roll: V3[] = [[at[0], y(0) + 0.01, ridge + 0.004], [at[0], y(1) - 0.01, ridge + 0.004]]; tube(b, roll, () => 0.024, m, 12);
-  frame(b, trace(join(box(-1, -1, 0.07, 0.15), circle(0.07, 0.115, 0.03)), -0.06, 0, 0.12, 0.17, 0.004, 0.0004), at, head + 0.02, L + 0.02, M.dressed);
+  frame(b, STEP(), at, head + 0.02, L + 0.02, M.dressed);
   b.rect([at[0] - head - 0.05, at[1] - L - 0.05, 0.151], [2 * head + 0.1, 0, 0], [0, 2 * L + 0.1, 0], [0, 0, 1], M.dressed);
   b.wear = was;
   return { lo: [at[0] - head - 0.1, at[1] - L - 0.1, 0], hi: [at[0] + head + 0.1, at[1] + L + 0.1, ridge] };

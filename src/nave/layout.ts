@@ -16,7 +16,7 @@ export interface Part {
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
 /** Bays are counted along the nave, then the eastern arm, then along the transepts from north to south. The shader does the same in `bayOf`. */
-export const NAVE = 11, QUIRE = 5, ARM = 3, CELLS = NAVE + QUIRE + 2 * ARM + 1, MIDDLE = NAVE + QUIRE + ARM, PLACES = 160;
+export const NAVE = 11, QUIRE = 5, ARM = 3, CELLS = NAVE + QUIRE + 2 * ARM + 1, MIDDLE = NAVE + QUIRE + ARM, ARM_END = CELLS - 1, PLACES = 160;
 /** How far from the middle of the crossing its last stones reach into the nave. Beyond this, the crossing is seen only through the openings there. */
 export const VERGE = 6.72;
 

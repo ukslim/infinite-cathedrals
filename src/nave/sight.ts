@@ -67,14 +67,28 @@ export class Sight {
     if (!inWalk) through('chapter', 'walk', gap);
     if (beyond > 0) this.rooms.outside = this.rooms.walk;
   }
+  /** Nothing can be shown of these rooms yet. */
+  shut(rooms: Room[]) { for (const r of rooms) this.rooms[r] = []; }
   /** The part of the screen an upright opening takes up, from the floor to z. In a mirror, a line of sight may pass through it before it is reflected or after, so both the opening and its image count. */
   private opening([a, b]: [[number, number], [number, number]], z: number): Rect | undefined { const z0 = this.mirror === undefined ? 0 : 2 * this.mirror - z; return bounds(this.e, [[...a, z0], [...b, z0], [...b, z], [...a, z]], RING); }
-  private flip(v: V3): V3 { return this.mirror === undefined ? v : [v[0], v[1], 2 * this.mirror - v[2]]; }
+  /** Whether any of a box may show. Asked some thousand times a frame, so it makes nothing new. */
   sees(rooms: Room[], [lo, hi]: [V3, V3]): boolean {
-    if (rooms.every((r) => !this.rooms[r].length)) return false;
-    const points = Array.from({ length: 8 }, (_, i): V3 => this.flip([i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]])), r = bounds(this.e, points, BOX);
-    return !!r && rooms.some((n) => this.rooms[n].some((w) => meet(w, r)));
+    let open = false; for (const r of rooms) if (this.rooms[r].length) { open = true; break; }
+    if (!open) return false;
+    const { at, right: r, up: u, back: b, tanX, tanY } = this.e, m = this.mirror; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, behind = 0;
+    const take = (x: number, y: number, z: number) => { const a = x / z, c = y / z; if (a < x0) x0 = a; if (a > x1) x1 = a; if (c < y0) y0 = c; if (c > y1) y1 = c; };
+    for (let i = 0; i < 8; i++) {
+      const x = (i & 1 ? hi[0] : lo[0]) - at[0], y = (i & 2 ? hi[1] : lo[1]) - at[1], z0 = i & 4 ? hi[2] : lo[2], z = (m === undefined ? z0 : 2 * m - z0) - at[2], k = i * 3;
+      CORNERS[k] = (x * r[0] + y * r[1] + z * r[2]) / tanX; CORNERS[k + 1] = (x * u[0] + y * u[1] + z * u[2]) / tanY; const far = (CORNERS[k + 2] = -(x * b[0] + y * b[1] + z * b[2]));
+      if (far >= NEAR) take(CORNERS[k], CORNERS[k + 1], far); else behind++;
+    }
+    if (behind === 8) return false;
+    // Parts behind the eye are cut away: see `bounds`.
+    if (behind) for (const [i, j] of BOX) { const p = i * 3, q = j * 3, za = CORNERS[p + 2], zb = CORNERS[q + 2]; if (za >= NEAR === zb >= NEAR) continue; const t = (NEAR - za) / (zb - za); take(CORNERS[p] + (CORNERS[q] - CORNERS[p]) * t, CORNERS[p + 1] + (CORNERS[q + 1] - CORNERS[p + 1]) * t, NEAR); }
+    for (const n of rooms) for (const w of this.rooms[n]) if (Math.max(w[0], x0) < Math.min(w[2], x1) && Math.max(w[1], y0) < Math.min(w[3], y1)) return true;
+    return false;
   }
 }
+const CORNERS = new Float64Array(24);
 /** Shortest distance from a point to a box. */
-export const apart = (p: V3, [lo, hi]: [V3, V3]) => Math.hypot(...p.map((x, i) => Math.max(0, lo[i] - x, x - hi[i])));
+export const apart = (p: V3, [lo, hi]: [V3, V3]) => { const x = Math.max(0, lo[0] - p[0], p[0] - hi[0]), y = Math.max(0, lo[1] - p[1], p[1] - hi[1]), z = Math.max(0, lo[2] - p[2], p[2] - hi[2]); return Math.sqrt(x * x + y * y + z * z); };

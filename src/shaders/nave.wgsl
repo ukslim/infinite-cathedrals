@@ -14,17 +14,19 @@ fn unpack(e: vec2f) -> vec3f {
   return normalize(n);
 }
 fn emit(v: In, p0: vec3f) -> Out {
-  var p = p0; let m = v.kind & 255u;
+  var p = p0; let m = v.kind & 63u;
   if (m == 13u) { let t = F.mirror.w; let s = v.uv.y * v.uv.y; let a = p.x * 11.0 + p.y * 7.0; let gust = 0.6 + 0.4 * sin(t * 0.43 + p.x * 0.8 + p.y * 0.5); p += s * vec3f(gust * (0.0042 * sin(t * 1.5 + a) + 0.0011 * sin(t * 4.3 + 2.0 * a)), gust * 0.0036 * sin(t * 1.9 + 1.7 * a), 0.0034 * sin(t * 2.7 + 3.0 * a) - 0.001); } // flames lean and stretch in the draught
-  return Out(F.view * vec4f(p, 1.0), p, unpack(v.n), v.uv, f32((v.kind >> 8u) & 255u) / 255.0, m, i32((v.kind >> 16u) & 255u), f32(v.kind >> 24u) / 255.0);
+  return Out(F.view * vec4f(p, 1.0), p, unpack(v.n), v.uv, f32((v.kind >> 16u) & 255u) / 255.0, m, i32((v.kind >> 6u) & 1023u), f32(v.kind >> 24u) / 255.0);
 }
-/** Every piece of the building is drawn where its entry in `F.places` puts it. */
+/** Everything is drawn where its entry in `F.places` puts it. The last one leaves it where it is. */
 fn put(p: vec3f, i: u32) -> vec3f { let t = F.places[i]; return vec3f(t.x * p.x - t.y * p.y + t.z, t.y * p.x + t.x * p.y + t.w, p.z); }
 @vertex fn vs(v: In) -> Out { var o = emit(v, put(v.p, v.i)); let t = F.places[v.i]; o.n = vec3f(t.x * o.n.x - t.y * o.n.y, t.y * o.n.x + t.x * o.n.y, o.n.z); return o; }
-@vertex fn vsOnce(v: In) -> Out { return emit(v, v.p); }
 
 /** For the pass that lays down depth alone. */
 @fragment fn fsNothing() -> @location(0) vec4f { return vec4f(0.0); }
+
+/** Mirrored rooms are drawn from right to left. */
+fn turned(uv: vec2f) -> vec2f { return vec2f(1.0 - uv.x, uv.y); }
 
 struct Surface { colour: vec3f, rough: f32, n: vec3f }
 fn joint(d: f32, px: f32) -> f32 { return (1.0 - smoothstep(0.0012, 0.0032 + px, d)) * min(0.006 / px, 1.0); }
@@ -37,7 +39,11 @@ fn courses(u: f32, z: f32, high: f32, wide: f32, px: f32) -> vec3f {
   let d = min(min(fract(z / high), 1.0 - fract(z / high)) * high, min(fract(s), 1.0 - fract(s)) * w);
   return vec3f(id, joint(d, px), split);
 }
-fn lettering(in: Out, foot: vec2f) -> f32 { return textureSampleLevel(inscription, filtered, in.uv, in.layer, log2(max(max(foot.x, foot.y * 2.0) * f32(textureDimensions(inscription).x), 1.0))).r; }
+/** Where in its texture an inscription is just now, or a painted board (from 512 up), and -1 if it is not here: see `pages.ts`. */
+fn pageOf(k: i32) -> i32 { let slot = (F.pages[k >> 4u][(k >> 2u) & 3] >> (u32(k & 3) * 8u)) & 255u; return select(i32(slot), -1, slot == 255u); }
+/** 1 where something is cut, 0 where it is not, or not yet. */
+fn written(uv: vec2f, k: i32, l: f32) -> f32 { let page = pageOf(k); return select(0.0, textureSampleLevel(inscription, filtered, uv, max(page, 0), l).r, page >= 0); }
+fn lettering(in: Out, foot: vec2f) -> f32 { return written(in.uv, in.layer, log2(max(max(foot.x, foot.y * 2.0) * f32(textureDimensions(inscription).x), 1.0))); }
 /** How deep a drum is cut, 0 to 1. u runs round it from 0 to 1. Every other pier is left plain, and the rest take turns. */
 fn incised(u: f32, z: f32, kind: i32) -> f32 {
   let on = smoothstep(0.95, 1.0, z) * smoothstep(4.62, 4.57, z); if (kind == 0 || on <= 0.0) { return 0.0; }
@@ -103,7 +109,7 @@ fn tiles(p: vec3f, n0: vec3f, px: f32) -> Surface {
 fn flags(p: vec3f, n0: vec3f, px: f32) -> Surface {
   let g = p.xy - F.garth.xy; let across = select(g.x, g.y, abs(g.x) > abs(g.y)); let along_walk = select(g.y, g.x, abs(g.x) > abs(g.y)); // rows run across each walk
   let row = floor(across / 0.72 + 0.4); let r = hash3(vec3i(i32(row), 57, 9)); let w = 0.52 + 0.5 * r; let t = along_walk / w + r * 7.0; let k = floor(t); let id = hash3(vec3i(i32(row), i32(k), 41));
-  let d = min(min(fract(across / 0.72 + 0.4), 1.0 - fract(across / 0.72 + 0.4)) * 0.72, min(fract(t), 1.0 - fract(t)) * w); let q = vec3f(p.xy, 2.0);
+  let d = min(min(min(fract(across / 0.72 + 0.4), 1.0 - fract(across / 0.72 + 0.4)) * 0.72, min(fract(t), 1.0 - fract(t)) * w), abs(abs(g.x) - abs(g.y)) * 0.707); let q = vec3f(p.xy, 2.0); // two walks meet along a joint
   var c = calm(limestone(p + 13.7, px, F.planes.w).colour) * mix(vec3f(1.0), F.stone.rgb, 0.5) * mix(vec3f(0.5, 0.49, 0.47), vec3f(0.86, 0.8, 0.71), id) * 0.8;
   if (id > 0.9) { c = marble(p + 13.7, px).colour * 1.5 + 0.045; }
   let worn = noise(q * 2.3) * 0.6 + noise(q * 11.0) * 0.4; c *= 0.75 + 0.4 * worn; c = mix(c, vec3f(0.09, 0.105, 0.055), 0.4 * smoothstep(0.5, 0.75, noise(q * 1.1 + 9.0) * 0.6 + noise(q * 7.0) * 0.4) * smoothstep(1.6, 0.2, max(abs(g.x), abs(g.y)) - F.garth.z)); // green where the rain drives in
@@ -220,13 +226,13 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
         let l = log2(max(px * f32(textureDimensions(inscription).x) / (2.0 * slab.z), 1.0));
         // Feet have rubbed it away in patches, most along the middle, and taken the corners off.
         let age = F.bays[bayOf(p)].windows.z; let trod = smoothstep(0.35, 0.75, noise(vec3f(p.xy * 2.3, 40.0 + slab.w)) * 0.55 + noise(vec3f(p.xy * 6.0, 9.0)) * 0.25 + 0.3 * (1.0 - abs(q.x))) * age;
-        let cut = textureSampleLevel(inscription, filtered, at, page, l).r * (1.0 - 0.88 * trod);
+        let cut = written(at, page, l) * (1.0 - 0.88 * trod);
         // Some have cracked across.
         let lean = hash3(vec3i(page, 3, 8)) - 0.5; let crack = select(9.0, abs(q.y - lean - 0.35 * lean * q.x - 0.05 * (noise(vec3f(p.xy * 5.0, 2.0)) - 0.5) - 0.012 * noise(vec3f(p.xy * 40.0, 2.0))) * hold_.y, hash3(vec3i(page, 1, 8)) < age * 0.6);
         let bitten = noise(vec3f(p.xy * 21.0, 5.0)) * 0.05 * age;
         let e = vec2f(1.0 / 1024.0, 0.0);
-        let gx = textureSampleLevel(inscription, filtered, at + e.xy, page, l).r - textureSampleLevel(inscription, filtered, at - e.xy, page, l).r;
-        let gy = textureSampleLevel(inscription, filtered, at + e.yx, page, l).r - textureSampleLevel(inscription, filtered, at - e.yx, page, l).r;
+        let gx = written(at + e.xy, page, l) - written(at - e.xy, page, l);
+        let gy = written(at + e.yx, page, l) - written(at - e.yx, page, l);
         c = (vec3f(0.052, 0.054, 0.055) + 0.03 * noise(vec3f(p.xy * 6.0, 6.0 + slab.w))) * mix(1.0, 2.6, cut); // letters show paler
         c = mix(c, vec3f(0.135, 0.128, 0.115) * (0.82 + 0.2 * noise(vec3f(p.x * 41.0 + p.y * 23.0, p.y * 41.0 - p.x * 23.0, 1.4)) + 0.16 * noise(vec3f(p.x * 71.0 - p.y * 97.0, p.y * 71.0 + p.x * 97.0, 1.6)) * seen(0.02, px)), trod * 0.75 + 0.12 * age);
         rough = mix(0.22 + 0.12 * worn + 0.25 * age * noise(vec3f(p.xy * 14.0, 3.0)), 0.8, cut);
@@ -306,7 +312,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     case 14u: { return Surface(vec3f(0.006, 0.007, 0.007), 0.05, n); }
     case 15u: {
       let l = log2(max(max(foot.x, foot.y) * f32(textureDimensions(painting).x), 1.0));
-      let c = textureSampleLevel(painting, filtered, in.uv, in.layer, l).rgb;
+      let page = pageOf(in.layer + 512); let c = select(s.colour * 0.7, textureSampleLevel(painting, filtered, in.uv, max(page, 0), l).rgb, page >= 0);
       // Old paint: dulled, crazed, and flaked away in places to the wood or stone.
       let bare = 0.7 - 0.2 * in.wear; let gone = smoothstep(bare, bare + 0.08, noise(p * 13.0 + 4.0) * 0.6 + noise(p * 55.0) * 0.4);
       return Surface(mix(mix(c, vec3f(dot(c, vec3f(0.35))), 0.3 * in.wear) * vec3f(0.86, 0.82, 0.74) * (0.8 + 0.3 * noise(p * 30.0)) * (1.0 - 0.25 * in.wear), s.colour * 0.7, gone * 0.85), 0.55, n);
@@ -409,7 +415,6 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let foot = fwidth(in.uv) * F.mirror.y; // before any branch, as derivatives must be
   if (WALK && in.material == 28u) { return hold(heavens(normalize(in.p - F.eye), true)); }
-  if (F.extra.x > 0.5 && in.p.z < F.mirror.x + 0.004) { discard; }
   if (in.material == 13u) { return vec4f(hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y)) * (0.96 + 0.04 * sin(F.mirror.w * 3.7 + in.p.x * 30.0))).rgb, 0.3); }
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;
   let n0 = normalize(in.n);
@@ -442,13 +447,13 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
     let uv = in.clip.xy / F.extra.zw + (s.n.xy) * vec2f(0.9, 1.6) * vec2f(dot(F.right.xy, vec2f(1.0)), 1.0) * 0.5;
     let lod = clamp(1.6 + s.rough * 9.0, 0.0, 6.0);
     var r = vec3f(0.0);
-    for (var i = 0; i < 4; i++) { let a = (f32(i) + j) * 1.5708; let out = sqrt((f32(i) + fract(j * 7.31)) * 0.25) * 1.3; r += textureSampleLevel(mirrored, filtered, uv + vec2f(cos(a), sin(a) * 1.8) * out * s.rough * 0.018, lod * 0.6).rgb; }
+    for (var i = 0; i < 4; i++) { let a = (f32(i) + j) * 1.5708; let out = sqrt((f32(i) + fract(j * 7.31)) * 0.25) * 1.3; r += textureSampleLevel(mirrored, filtered, turned(uv + vec2f(cos(a), sin(a) * 1.8) * out * s.rough * 0.018), lod * 0.6).rgb; }
     c += r * 0.25 * f * (1.0 - s.rough * 0.8);
   } else if (in.material == 14u) {
     if (F.extra.x < 0.5) {
       // Water, all but still. What it shows is the hall drawn a second time from under its surface.
       let ripple = (vec2f(noise(vec3f(in.p.xy * 3.0, 1.0)), noise(vec3f(in.p.xy * 3.0, 7.0))) - 0.5) * 0.0012;
-      c = c * 0.5 + textureSampleLevel(pool, filtered, in.clip.xy / F.extra.zw + ripple, 0.0).rgb * f;
+      c = c * 0.5 + textureSampleLevel(pool, filtered, turned(in.clip.xy / F.extra.zw + ripple), 0.0).rgb * f;
     }
   } else if ((s.rough < 0.5 || in.material == 21u) && !metal) { let r = reflect(-v, s.n); c += along(bounceAt(in.p + n0 * 0.25), r, 1.0) * min(f, select(0.35, 0.14, in.material == 21u)) * in.open * select(1.0, 1.1 - 1.2 * s.rough, in.material == 21u); } // oak shines a little, less where the grain is open
   return vec4f(hold(c).rgb, select(1.0, 0.0, in.material == 3u || in.material == 25u || in.material == 14u));
@@ -462,7 +467,6 @@ fn behindGlass(d: vec3f, p: vec3f) -> vec3f {
 }
 @fragment fn fsGlass(in: Out) -> @location(0) vec4f {
   let foot = fwidth(in.uv) * vec2f(textureDimensions(glass)) * F.mirror.y; let n = normalize(in.n);
-  if (F.extra.x > 0.5 && in.p.z < F.mirror.x) { discard; }
   let c = textureSampleLevel(glass, filtered, in.uv, in.layer, log2(max(0.8 * sqrt(foot.x * foot.y), 1.0))).rgb;
   let l = c * behindGlass(normalize(in.p - F.eye), in.p);
   return hold(l + vec3f(0.012) * along(bounceAt(in.p + n * 0.4), n, 0.6667) * 3.0);

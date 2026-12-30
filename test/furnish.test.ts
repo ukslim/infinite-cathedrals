@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Builder, M } from '../src/geometry/mesh';
 import { familiesOf, isMetal } from '../src/nave/families';
-import { furnish } from '../src/nave/furnish';
+import { furnished } from '../src/nave/furnish';
 import { chestTomb, SILL } from '../src/nave/memorials';
 import { planOf } from '../src/nave/plan';
 import { stream } from '../src/rng';
 
-const salts = ['wells', ...Array.from({ length: 24 }, (_, i) => `salt ${i}`)], all = salts.map((s) => { const plan = planOf(s); return { s, plan, f: furnish(plan) }; });
+const salts = ['wells', ...Array.from({ length: 24 }, (_, i) => `salt ${i}`)], all = salts.map((s) => { const plan = planOf(s); return { s, plan, f: furnished(plan) }; });
 
 describe('furnishing', () => {
   it('is sound for many salts', () => {
@@ -45,7 +45,7 @@ describe('furnishing', () => {
   it('always has a new work and a tomb, a new window if its history has one, and somewhere to see each from', () => {
     for (const { s, plan, f } of all) { const has = plan.history.window !== undefined; expect(f.bays.flatMap((b) => b.windows).filter((w) => w === f.pictures.weather).length, s).toBe(has ? 1 : 0); for (const name of ['tomb', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', ...(has ? ['new window'] : [])]) expect(f.spots[name], `${s} ${name}`).toBeDefined(); }
   });
-  it('depends only on the salt', () => { const a = furnish(planOf('a')), b = furnish(planOf('a')); expect(a.letterings).toEqual(b.letterings); expect(new Uint8Array(a.mesh.pack().vertices)).toEqual(new Uint8Array(b.mesh.pack().vertices)); });
+  it('depends only on the salt', () => { const a = furnished(planOf('a')), b = furnished(planOf('a')); expect(a.letterings).toEqual(b.letterings); expect(new Uint8Array(a.mesh.pack().vertices)).toEqual(new Uint8Array(b.mesh.pack().vertices)); });
 });
 it('arms never put metal on metal or colour on colour', () => {
   for (let i = 0; i < 100; i++) { const f = familiesOf(`${i}`); expect(new Set(f.map((q) => q.name)).size).toBe(4); for (const { arms: a } of f) for (const on of [a.bar, a.charges]) expect(isMetal(on)).toBe(!isMetal(a.field)); }

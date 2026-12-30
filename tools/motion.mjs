@@ -32,6 +32,7 @@ for (const job of jobs) {
       garden: (t) => { const k = nave.plan.cloister; return at([k.x + k.half * 0.55, k.y - k.half * 0.6 + 1.7 * t, 1.65], -1.2 + 0.9 * t, 0.3); },
     };
     const sun = { dir: [0.614, 0.4, 0.68], colour: [16.6, 14, 10.6], day: 1 };
+    await nave.whole?.(at([-0.9, -20, 1.65], 0, 0.1), sun, W, H); // versions before this was there make everything first
     // The old way drew a smaller picture and let the browser stretch it; the new way always gives the full size.
     const own = 'share' in nave, w = own ? W : Math.round(W * share), h = own ? H : Math.round(H * share); if (own) nave.share = +share;
     const canvas = new OffscreenCanvas(w, h), context = canvas.getContext('webgpu'); context.configure({ device: d, format });

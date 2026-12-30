@@ -1,6 +1,6 @@
 /** Capitals and bosses: made when they come near or are zoomed in on, at the detail their size on screen calls for. */
 import { growBoss, growCapital, type Capital } from '../capital';
-import type { Baker, Made } from '../bake';
+import { free, type Baker, type Made } from '../bake';
 import type { Site } from './build';
 
 /** Grid across a carving, and the grid of the shade volume that goes with it. */
@@ -15,7 +15,11 @@ export class Carvings {
   /** Pieces still waiting for the detail they need. */
   get waiting() { return this.todo.length; }
   get waitingInView() { return this.todo.some((t) => t.seen && t.want > t.c.level); }
-  constructor(private device: GPUDevice, private baker: Baker, private layout: GPUBindGroupLayout, private salt: string, private sites: Placed[]) {}
+  constructor(private device: GPUDevice, private baker: Baker, private layout: GPUBindGroupLayout, private salt: string, /** Make nothing before it shows, and keep nothing that is far from showing: for phones. */ private lean = false) {}
+  private sites: Placed[] = [];
+  /** The pieces they belong to come and go. */
+  add(sites: Placed[]) { this.sites.push(...sites); }
+  drop(gone: (part: number) => boolean) { this.sites = this.sites.filter((s) => !gone(s.part)); for (const [key, c] of this.made) if (gone(c.part)) { this.end(c); this.made.delete(key); } }
 
   get all() { return [...this.made.values()].filter((c) => c.bind); }
 
@@ -25,8 +29,10 @@ export class Carvings {
     for (const s of this.sites) {
       const key = `${s.where}/${s.site.address}`;
       let c = this.made.get(key);
+      const { mm, seen, near } = size(c ?? s);
+      if (this.lean && !seen && (!near || !c)) { if (c && !near) { this.end(c); this.made.delete(key); } continue; }
       if (!c) this.made.set(key, (c = this.start(s)));
-      const { mm, seen, near } = size(c), voxel = (n: number) => (0.68 * s.site.scale) / n;
+      const voxel = (n: number) => (0.68 * s.site.scale) / n;
       let want = LEVELS.findIndex(([n]) => voxel(n) < 1.4 * mm);
       if (want < 0 || LEVELS[want][0] > this.baker.top) want = LEVELS.findLastIndex(([n]) => n <= this.baker.top);
       if (!seen) want = 0;
@@ -36,6 +42,8 @@ export class Carvings {
     }
     this.todo.sort((x, y) => x.rank - y.rank);
   }
+  /** Call this at every frame. */
+  rest() { this.baker.rest(); }
   /** Cut the most wanted pieces, up to about this many grid points. Always at least one, and few of those out of view. */
   cut(enc: GPUCommandEncoder, points = 2.5e6): (() => void)[] {
     const tidy: (() => void)[] = [];
@@ -57,6 +65,6 @@ export class Carvings {
     return () => { made.tidy(); if (old) free(old); };
   }
   version = 0;
-  destroy() { for (const c of this.made.values()) { if (c.made) free(c.made); c.uniform.destroy(); } this.made.clear(); }
+  private end(c: Carving) { if (c.made) free(c.made); c.uniform.destroy(); }
+  destroy() { for (const c of this.made.values()) this.end(c); this.made.clear(); }
 }
-const free = (m: Made) => { m.vertices.destroy(); m.index.destroy(); m.draw.destroy(); m.shade.texture.destroy(); };

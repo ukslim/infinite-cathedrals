@@ -12,7 +12,7 @@ After it, John's earlier choice stands: 10, 15, 13, 19, which are the side space
 
 Answer these at `/review` while `npm run dev` is running. Answers are kept in `review/answers.json`.
 
-- **The cloister**: the walks, the garden, the church from outside, and the slype that leads there.
+- **Speed**, on real devices: how long it takes to start, and how it walks, above all on John's phone.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -36,6 +36,8 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Broken saints**: could be better. "The paint remnants aren't anything I've seen in a real cathedral. Generally the statue would be bare, the backing either restored or bare." Done, and John likes them now.
 - **Stations of the Cross**: likes how they hang; loves the page, the artists since the war, and that each scene can be told. Of the older ones: "Great pictures, could do with some ageing." Of oak and woodcuts, could be better: "Looks good but age it." Both done: John loves the older ones aged, and likes the oak and woodcuts.
 - **Chapter house**: loves the room, the seats, the tiles and the way in. Of the tiles: "Vary this for different seeds." Done. Asked whether all chapter houses are eight-sided: no, see 27.
+- **Cloister**, **garden** and **the church from outside**: loves them all. Of the way there: "I like the positioning. There is a missing surface at the bottom of the column here." Mended.
+- **Speed**: "Consider any and all performance hacks. We want speed now, and potential to add hundreds of procedurally generated items, many different." Done, but only an imitation phone has confirmed the phone's part.
 - **Choir stalls** and **organs**, both kinds of each, and the **high altar**: loves them all.
 
 ## To choose from
@@ -50,7 +52,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 10 | **Side spaces**: Lady chapel | Large | The chapter house (`chapter.ts`) and the cloister (`cloister.ts`, `outside.ts`) are built. It needs its own lighting. A phone needs about 865 MB, of the 1,000 that `npm run touch` allows: less than before the cloister, since phones now go without the finest meshes |
+| 10 | **Side spaces**: Lady chapel | Large | The chapter house (`chapter.ts`) and the cloister (`cloister.ts`, `outside.ts`) are built. It needs its own lighting. A phone needs about 600 MB, of the 1,000 that `npm run touch` allows. Like the other wings, it can be built as somebody walks there |
 | 27 | **Other shapes of chapter house** | Medium | Most real ones were rectangular; Lincoln's has ten sides, and Worcester's is round inside. All of ours have eight |
 | 20 | **More traces of history**: scorched stone, blocked arches, a change of plan halfway down a wall, mason's marks | Medium | The events exist, but only styles, glass, wear, walls and floors show them |
 
@@ -69,12 +71,11 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 16 | **The second of stutter** after loading, while about 500 carvings are cut | Small | |
+| 16 | **The second of stutter** after loading, while carvings are cut | Small | May be gone: look again |
 | 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
-| 21 | **Faster loading**: 4 to 5 s for a new building, and longer since the stalls, altar and organ | Medium | With a film rendering beside it, York took 10.0 s with them and 8.7 s before; not yet measured on a quiet machine. Most of it is making meshes and their plainer copies, which could be done in workers. The chapter house added about 0.6 to 0.8 s, and the cloister with the outside of the church about 2 s of 15, on a busy machine |
 | 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (865 since the cloister), but only an imitation phone had confirmed it. It runs there now, but twice the stations were black squares; they are now painted again when a worker is lost, which only an imitation phone has confirmed. On John's iPad, Safari and Chrome both stopped at "Fragment library could not be created": older WebKit refuses a shader that is given a switch it does not use. Fixed: John says it works on the iPad now. The cloister has been tried on neither. Unknown: how long phones load, how fast they draw. WebKit takes about 0.4 s to compile each of some 80 shaders even on the Mac, so a first visit on an iPad may be slow |
-| 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung, when the chapter house was built, and when the cloister was. Measure the aisles, the chapter house and the cloister too. Compare with `e9a14c0` |
+| 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung, when the chapter house was built, and when the cloister was. Measure the aisles, the chapter house and the cloister too. Compare with `e9a14c0`. The aisles, transepts, cloister and garden are measured now, 6 to 9 ms; the quire and the chapter house are not |
 | 23 | **Better windows** | Large | John sees the great windows as placeholders. Includes 22. The rose windows fit glass to every opening of the stonework (`cellsOf` in `rose.ts`), which would work for the others too |
 | 22 | **Faces in the glass** | Small | A few strokes each, all alike. They hold up from the floor, less well through the binoculars |
 
@@ -95,4 +96,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 26: Stations of the Cross by eleven artists, a set in every building, and a page of their own | `bf96287` |
 | Ageing of the older stations and their frames | `718ba49` |
 | 10, in part: the chapter house, with its own light, tiled floor and passage | `e24b8e2` |
+| 10, in part: the cloister, its garden, and the church from outside | `31d6555` |
+| 21: speed. Workers make each piece when it is nearly needed; first picture in about 2 s, was 9 to 10; a third less memory on phones; room for hundreds of things | not committed yet |
 | Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `473edca` |

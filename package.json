@@ -23,6 +23,8 @@
     "touch": "node tools/touch.mjs",
     "hidden": "node tools/hidden.mjs",
     "motion": "node tools/motion.mjs",
+    "load": "node tools/load.mjs",
+    "roam": "node tools/roam.mjs",
     "perf": "node tools/perf.mjs",
     "passes": "node tools/passes.mjs",
     "images": "node tools/images.mjs",

@@ -20,7 +20,7 @@ English medieval cathedrals that never existed, made by code while you wait, for
 - **Stations of the Cross.** Fourteen pictures round the aisles, made for each cathedral by one of eleven artists who work in anything from mosaic to rusty steel. [See a whole set on one page](https://john.hartnup.uk/infinite-cathedrals/stations.html), or ask another artist for one.
 - **Things to look at closely.** Tombs, coats of arms, brass, broken statues, carved capitals and a few modern works. The binoculars magnify up to 18 times, and carving is cut more finely as you look closer.
 
-There are no 3D models, textures or photographs in it. Every shape and picture is worked out by the code when the page opens, which is why it takes several seconds.
+There are no 3D models, textures or photographs in it. Every shape and picture is worked out by the code when the page opens, which is why it takes a few seconds.
 
 ## Getting around
 
@@ -54,7 +54,7 @@ The raytraced cathedral is a scene in [Eigengrau](https://github.com/ukslim/eige
 
 ## Run it
 
-You need Node.js (the published site is built with version 24) and a browser with WebGPU. It has been tested only in Chrome on an Apple M4 Pro, with an imitation of a phone, so reports from other machines are welcome.
+You need Node.js (the published site is built with version 24) and a browser with WebGPU. It has been tested mostly in Chrome on an Apple M4 Pro, with an imitation of a phone, so reports from other machines are welcome.
 
 ```sh
 npm install

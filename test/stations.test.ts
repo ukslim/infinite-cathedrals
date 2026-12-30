@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { furnish } from '../src/nave/furnish';
+import { furnished } from '../src/nave/furnish';
 import { historyOf } from '../src/nave/history';
 import { orderOf, whereIs } from '../src/nave/hang';
 import { planOf } from '../src/nave/plan';
@@ -41,7 +41,7 @@ describe('stations of the cross', () => {
   it('hangs in every cathedral, round the aisles in order, clear of the tablets and under the windows', () => {
     const artists = new Set<string>();
     for (const s of salts.slice(0, 10)) {
-      const p = planOf(s), f = furnish(p), c = commission(s, p.history.stations.artist), v = f.stations.verts.filter((q) => f.stations.mats[f.stations.verts.indexOf(q)] === M.station); artists.add(c.artist);
+      const p = planOf(s), f = furnished(p), c = commission(s, p.history.stations.artist), v = f.stations.verts.filter((q) => f.stations.mats[f.stations.verts.indexOf(q)] === M.station); artists.add(c.artist);
       expect(new Set(v.map((q) => (q.layer ?? 0) & 15)).size, s).toBe(14); for (let n = 0; n < 14; n++) expect(f.spots[`station ${n + 1}`], s).toBeDefined();
       expect(Math.max(...f.stations.verts.map((q) => q.p[2])), s).toBeLessThan(p.aisle.sill - 0.2); expect(Math.min(...f.stations.verts.map((q) => q.p[2])), s).toBeGreaterThan(0.6);
       // Each is next to the one before, or across the nave from it.

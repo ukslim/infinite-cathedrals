@@ -103,6 +103,11 @@ export function buildCorner({ cloister: k }: Plan, through = false): Bay {
   blind(wall, k, h); if (!through) b.place(wall, 0, [w, h]); b.place(wall, 1, [h, w]);
   vaulted(v, k, own, true); b.place(v, 0, [0, h]); sites.push(...own.map((s) => ({ ...s, at: [s.at[0], s.at[1] + h, s.at[2]] as V3 })));
   post(b, k, 0, 0, 1, 0); b.wear = 0.4; post(b, k, 0, w, 3, foot);
+  // Where the slype comes in, the benches of two walls meet round a corner that stands out into the room.
+  if (through) {
+    const { out, high } = SEAT, x = w - out; b.rect([x, 0, 0], [0, out, 0], [0, 0, high], [-1, 0, 0], M.ashlar); b.rect([x, out, 0], [out, 0, 0], [0, 0, high], [0, 1, 0], M.ashlar);
+    b.sweep(BENCH, 1, M.dressed, (i, { p: [q, z], n: [f, g] }) => ({ p: [w - q, i ? q : 0, high + z], n: [-f, 0, g], u: i * q })); b.sweep(BENCH, 1, M.dressed, (i, { p: [q, z], n: [f, g] }) => ({ p: [i ? w : w - q, q, high + z], n: [0, f, g], u: i * q }));
+  }
   // In the angle between two walls, one shaft on the slant.
   { const at: V3 = [w - 0.07, w - 0.07, foot], r = 0.062, top = k.spring - 0.07; b.turn(baseOf(r, 0.5), at, M.dressed, 24); b.shaft([at[0], at[1], foot + 0.09], r, top - 0.17, M.dressed, 18); plainCapital(b, k.style, [at[0], at[1], top - 0.17], r, 0.17); b.turn(slab(0.2, 0.08), [at[0] + 0.03, at[1] + 0.03, top - 0.005], M.dressed, 40); }
   b.wear = 0; paving(b, -0.1, w, -0.1, w);
@@ -119,7 +124,7 @@ export function buildSlype(p: Plan): Bay {
   for (let i = 0; i < n; i++) { const y = (i + 0.5) * w; b.place(one, 0, [0, y]); sites.push(...own.map((s) => ({ ...s, address: `slype ${i}/${s.address}`, at: [s.at[0], s.at[1] + y, s.at[2]] as V3 }))); }
   b.wear = 0.35; for (let i = 1; i <= n; i++) { const y = i * w - (i === n ? 0.13 : 0); post(b, k, 0, y, 0, foot); post(b, k, w, y, 2, foot); }
   const end = new Builder(); end.wear = 0.3; end.wall(0, -1, -h - 0.02, h + 0.02, 0, top, [{ y: 0, arch: c.door, out: c.reach, sill: 0 }]); end.arch(halfDoorway(c, -1), c.door, c.thick, 1, 0, M.dressed, 0); b.place(end, 1, [h, long]); b.wear = 0;
-  paving(b, 0, w, 0, long); paving(b, h - c.door.a - 0.1, h + c.door.a + 0.1, long, long + c.thick);
+  paving(b, 0, w, 0, long); paving(b, h - c.door.a - c.reach - 0.02, h + c.door.a + c.reach + 0.02, long, long + c.thick); // as far as the mouldings spread, or the sky shows under them
   lid(blockers, k, -0.4, w + 0.4, 0, long + 0.1); for (const x of [-0.36, w + 0.36]) blockers.rect([x, 0, -0.2], [0, long + 0.4, 0], [0, 0, top + 0.2], [Math.sign(x), 0, 0], M.blocker);
   return { stone: b, blockers, sites };
 }

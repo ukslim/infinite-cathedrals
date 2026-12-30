@@ -188,13 +188,14 @@
   },
   "next-4": {
     "answer": [
-      10,
       15,
       13,
-      19
+      19,
+      27,
+      6
     ],
     "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
-    "at": "2026-12-30T08:58:38.737Z"
+    "at": "2026-12-30T22:05:53.733Z"
   },
   "organ-gothic": {
     "answer": "Love it",
@@ -306,5 +307,16 @@
     "answer": "Love it",
     "seen": "?x=39.23&y=-0.68&yaw=-40.7&pitch=19.0&zoom=0.90&hour=15.50#1",
     "at": "2026-12-30T21:09:35.263Z"
+  },
+  "cloister-way-1": {
+    "answer": "Like it",
+    "note": "I like the positioning. There is a missing surface at the bottom of the column here.",
+    "seen": "?x=23.29&y=15.12&yaw=28.6&pitch=2.0&zoom=1.00&hour=10.40#wells",
+    "at": "2026-12-30T22:04:08.815Z"
+  },
+  "speed-1": {
+    "note": "It was actually nice and smooth already on my phone. Stuttery at first, but settles down after a few seconds. This is more to preempt more detail.",
+    "seen": "?x=-0.90&y=-22.64&yaw=2.0&pitch=5.8&zoom=1.00&hour=10.40#york",
+    "at": "2026-12-30T22:10:15.433Z"
   }
 }

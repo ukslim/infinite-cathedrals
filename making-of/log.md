@@ -248,9 +248,20 @@ The first place under an open sky: four vaulted walks round a garden, reached fr
 4. **Sun through a wall.** The cloister's map of shadows did not know of the passage next door, so the sun shone in where there is a roof. `39-cloister-5-sun-leaks-at-the-door`, `39-cloister-12-from-the-passage`
 5. **Smudged clouds**, then one sky for all: the same cloud stood over every cathedral in England. `39-cloister-6-smudged-clouds`, `39-cloister-13-six-buildings`
 6. **Buttresses indoors.** The outside is made of the backs of walls that already stood, and where the two did not agree, great white posts hung in the crossing. They were hidden in ordinary use, but a glimpse through two doorways might have let them in. A test that draws everything showed it. Now the outside is never drawn from inside the church. `39-cloister-7-buttresses-indoors`
+7. **A bench without an end.** Where the passage meets the walks, two stone benches stopped short of the corner and showed that they were hollow. The user found it; every picture taken here had looked the other way. The same picture showed slivers of daylight under the far doorway, and paving cut on the slant without a joint. `39-cloister-14-bench-without-an-end`, `39-cloister-15-bench-turns-the-corner`
 
 The cloister nearly undid the repair for the iPad. It pushed a phone just over the memory allowed. Listing what was using it showed that the stones themselves took most, a third of it for detail finer than a phone can show. Without that, the page needs less than it did before there was a cloister. No picture: nothing looks different.
 
 A step too short to see was found by a test that walks: sixteen centimetres of floor were missing in the new doorway, and nobody could have got to the cloister at all.
 
 The user loved the chapter house, and asked that its tiles differ from building to building. They now differ in pattern, in the size of the panels, and in how they are laid. `37-chapter-10-floors-differ`
+
+### Speed
+The user asked: "Can we avoid considering things until they're reachable on foot within the time they'll take to generate?" Until then the page built the whole cathedral before it showed any of it, which took about ten seconds on a fast computer and half a minute or more on something as slow as a phone. Now it plans everything in a few thousandths of a second and builds nothing. Helpers in the background make each piece when it is nearly needed: what can be seen first, then the rest by how far away it is on foot. The first picture comes in about two seconds. On a phone, a room is begun when running there would take about as long as building it, and is taken down again once the visitor is far away.
+- `40-speed-1-old-left-new-right`: nothing should look different, and nothing does. `40-speed-2-four-hundred-more-things`: a trial with 400 more tombs, tablets, candles and boards, no two alike, thrown in anywhere. They cost less than a thousandth of a second a frame.
+
+1. **Slower to think of than to make.** Planning the furnishings without carving them still took a tenth of a second, because it worked out the pictures of the rose windows and traced the same mouldings over and over. Now it takes four thousandths.
+2. **The first trick that did not work.** Drawing the depths alone first, so that nothing hidden is painted, is common advice. On Apple's chips, which sort that out by themselves, it only cost time.
+3. **Blotches.** Fewer rays of bounced light made the wait shorter and the walls blotchy. The first rounds are now rough and the last ones careful. No picture kept.
+4. **Waiting for ever.** On a phone, choosing the garden from the menu showed the waiting message and never anything else. One part of the page had looked at the new view, so the next part thought nothing was new. Nothing before had been able to be missing, so no test had looked. One does now. No picture: it was a page of text.
+5. **Five hundred inscriptions.** Each took more memory than the tomb it was on, so hundreds of tombs would have filled any phone with writing nobody was near enough to read. Now only the nearest few dozen are written at a time.

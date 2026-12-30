@@ -1,6 +1,6 @@
 // Gathers light at a grid of points: rays go out through the distance volume until they meet stone or glass. What they bring back
 // includes the light gathered last time, so every pass adds another bounce.
-struct Job { dims: vec3u, phase: u32, blend: f32, share: u32, spin: vec2f, store: u32, spare: u32 } // store: 0 the bay's, 1 the crossing's, 2 the chapter house's, 3 the cloister's
+struct Job { dims: vec3u, phase: u32, blend: f32, share: u32, spin: vec2f, store: u32, rays: u32 } // store: 0 the bay's, 1 the crossing's, 2 the chapter house's, 3 the cloister's
 @group(1) @binding(0) var<uniform> J: Job;
 @group(1) @binding(1) var outR: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(2) var outG: texture_storage_3d<rgba16float, write>;
@@ -86,7 +86,7 @@ fn placeOf(c: vec3i) -> vec3f {
         let next = from_ + normalize(up + 1e-5) * 0.13; if (stoneNear(next).a < 0.03) { break; } from_ = next;
       }
     }
-    const N = 64;
+    let N = i32(J.rays);
     var r = vec4f(0.0); var g = vec4f(0.0); var b = vec4f(0.0);
     for (var i = 0; i < N; i++) {
       let z = 1.0 - (2.0 * f32(i) + 1.0 + (J.spin.x - 0.5)) / f32(N); let a = f32(i) * 2.399963 + J.spin.y * 6.283 + hash3(vec3i(c)) * 6.283;
