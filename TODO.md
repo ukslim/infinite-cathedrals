@@ -98,5 +98,5 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 10, in part: the chapter house, with its own light, tiled floor and passage | `e24b8e2` |
 | 10, in part: the cloister, its garden, and the church from outside | `31d6555` |
 | 21: speed. Workers make each piece when it is nearly needed; first picture in about 2 s, was 9 to 10; a third less memory on phones; room for hundreds of things | `ef56f3d` |
-| 10, the last part: the Lady Chapel; and a bishop's throne in the quire, asked for by John | not committed yet |
+| 10, the last part: the Lady Chapel; and a bishop's throne in the quire, asked for by John | `5565a19` |
 | Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `473edca` |
