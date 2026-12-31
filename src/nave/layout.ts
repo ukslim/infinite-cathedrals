@@ -4,14 +4,15 @@ import { ALTAR, altarAt, BACK, BACKED, choirOf, ORGAN, organAt, PIECE, REACH, ST
 import type { Arm } from './history';
 import { faces } from './outside';
 import type { Plan } from './plan';
+import { throneOf } from './throne';
 
 /** `quire` is a bay of the eastern arm, when its style is not the nave's. */
-export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle'
+export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'throne' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle' | 'ladyBay' | 'ladyWest' | 'ladyEast'
   | 'walk' | 'walkDoor' | 'walkPier' | 'corner' | 'gate' | 'slype' | 'garth' | 'outBay' | 'outArm' | 'outJoin' | 'outGable' | 'outTower' | 'outHouse' | 'outWest' | 'sky';
-/** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. The chapter house, with its passage, is seen only through its doorway in the south transept, and the cloister only through another in that passage. `walk` is all of the cloister and its garden. `outside` is what shows over its roofs: the backs of the same walls that stand round the other rooms, which would stick through them if it were ever drawn from there. */
-export type Room = 'nave' | 'crossing' | 'quire' | 'chapter' | 'walk' | 'outside';
+/** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. The chapter house, with its passage, is seen only through its doorway in the south transept, and the cloister only through another in that passage. The Lady chapel is seen only through its doorway in the east wall. `walk` is all of the cloister and its garden. `outside` is what shows over its roofs: the backs of the same walls that stand round the other rooms, which would stick through them if it were ever drawn from there. */
+export type Room = 'nave' | 'crossing' | 'quire' | 'chapter' | 'lady' | 'walk' | 'outside';
 export interface Part {
-  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'altar' | 'organ' | 'chapter' | 'walk' | 'outside' | 'sky'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
+  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'throne' | 'altar' | 'organ' | 'chapter' | 'lady' | 'walk' | 'outside' | 'sky'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
   /** Quarter turns from x to y, then the move. */ quarters: number; at: [number, number];
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
@@ -58,11 +59,14 @@ export function layout(p: Plan): Part[] {
     add({ mesh, kind: 'stalls', arm: 'quire', address, rooms: ['quire', ...(at[1] < c.y + c.half + 9 ? ['crossing' as const] : [])], quarters, at, cell: cellOf(p, 0, Math.max(middle || at[1], c.y + c.half + 0.1)), box });
   };
   for (const [side, s] of [['north', -1], ['south', 1]] as const) {
-    for (let i = 0; i < q.pieces; i++) seats('stalls', `${side} stalls ${i}`, s > 0 ? 0 : 2, [s * BACK, q.from + (i + 0.5) * PIECE], PIECE / 2 + 0.1, REACH + 0.1);
-    for (const y of [q.from - 0.045, q.to + 0.045]) seats('stallEnd', `${side} stalls end ${y.toFixed(1)}`, s > 0 ? 0 : 2, [s * BACK, y], 0.2, 0.9);
+    // The last piece on the south side makes way for the bishop.
+    const row = q.pieces - (s > 0 ? 1 : 0), end = q.from + row * PIECE;
+    for (let i = 0; i < row; i++) seats('stalls', `${side} stalls ${i}`, s > 0 ? 0 : 2, [s * BACK, q.from + (i + 0.5) * PIECE], PIECE / 2 + 0.1, REACH + 0.1);
+    for (const y of [q.from - 0.045, end + 0.045]) seats('stallEnd', `${side} stalls end ${y.toFixed(1)}`, s > 0 ? 0 : 2, [s * BACK, y], 0.2, 0.9);
     const w = (BACKED * STALL) / 2; seats('turned', `${side} turned stalls`, 3, [s * q.beside, q.turned], w + 0.1, 1.6);
     for (const e of [-1, 1]) seats('stallEnd', `${side} turned stalls end ${e}`, 3, [s * q.beside + e * (w + 0.045), q.turned], 0.2, 0.9);
   }
+  { const { y, top } = throneOf(p); add({ mesh: 'throne', kind: 'throne', arm: 'quire', address: 'throne', rooms: ['quire', ...(y < c.y + c.half + 9 ? ['crossing' as const] : [])], quarters: 0, at: [BACK, y], cell: cellOf(p, 0, Math.max(y, c.y + c.half + 0.1)), box: [[BACK - 2.5, y - PIECE / 2 - 0.1, 0], [BACK + 0.15, y + PIECE / 2 + 0.1, top]] }); }
   { const at = organAt(p), { place } = p.history.organ, w = ORGAN.half[place] + 0.2, d = ORGAN.deep / 2 + 0.5, on = place === 'screen'; add({ mesh: 'organ', kind: 'organ', arm: on ? 'crossing' : 'quire', address: 'organ', rooms: on ? ['crossing', 'quire'] : ['quire', 'crossing'], quarters: on ? 1 : 2, at: [at[0], at[1]], cell: cellOf(p, 0, at[1]), box: on ? [[-w, at[1] - d, at[2] - 0.1], [w, at[1] + d, at[2] + ORGAN.high[place] + 1.3]] : [[at[0] - d, at[1] - w, at[2] - 0.6], [at[0] + d, at[1] + w, at[2] + ORGAN.high[place] + 1.3]] }); }
   { const y = altarAt(p); add({ mesh: 'altar', kind: 'altar', arm: 'quire', address: 'altar', rooms: ['quire'], quarters: 1, at: [0, y], cell: cellOf(p, 0, y - 0.3), box: [[-ALTAR.half - 0.1, y - ALTAR.rail - 0.2, 0], [ALTAR.half + 0.1, y + ALTAR.deep + 0.1, 6.5]] }); }
   for (const [side, s] of [['north', -1], ['south', 1]] as const) {
@@ -81,6 +85,10 @@ export function layout(p: Plan): Part[] {
     add({ mesh: k === 2 ? 'chapterDoor' : 'chapter', kind: 'chapter', arm: 'crossing', address: `chapter house ${k}`, rooms: ['chapter'], quarters: k, at: [h.x, h.y], cell: CELLS - 1, box: [[Math.min(a[0], b[0]), Math.min(a[1], b[1]), 0], [Math.max(a[0], b[0]), Math.max(a[1], b[1]), up]] });
   }
   add({ mesh: 'chapterMiddle', kind: 'chapter', arm: 'crossing', address: 'chapter house middle', rooms: ['chapter'], quarters: 0, at: [h.x, h.y], cell: CELLS - 1, box: [[h.x + h.passage[0] - 2 * h.thick, h.y - out, 0], [h.x + out, h.y + out, up]] });
+  // The Lady chapel, beyond the east wall, with a store of light to itself as well.
+  const l = p.lady, broad = l.half + l.deep + 0.2, roof = l.ridge + 0.4, lady = (mesh: MeshName, address: string, y: number, y0: number, y1: number) => add({ mesh, kind: 'lady', arm: 'quire', address, rooms: ['lady'], quarters: 0, at: [l.x, y], cell: cellOf(p, l.x, y), box: [[l.x - broad, y0, 0], [l.x + broad, y1, roof]] });
+  lady('ladyWest', 'lady chapel west', l.y, l.y + l.passage[0] - 2 * l.thick, l.y + 0.6); lady('ladyEast', 'lady chapel east', l.y + l.long, l.y + l.long - 2.4, l.y + l.long + l.deep + 0.2);
+  for (let k = 0; k < l.bays; k++) lady('ladyBay', `lady chapel ${k}`, l.y + (k + 0.5) * l.bay, l.y + k * l.bay - 0.05, l.y + (k + 1) * l.bay + 0.45);
   cloister(p, add);
   return parts;
 }

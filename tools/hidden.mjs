@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-const jobs = ['view=nave#wells', 'view=crossing#salt 3', 'x=12&y=31&yaw=-60&pitch=8#wells', 'x=9&y=-10&yaw=20&pitch=10#salt 7', 'x=2&y=43&yaw=200&pitch=10&hour=14#wells', 'view=organ#ely', 'view=altar&yaw=170#york', 'view=chapter house#8', 'view=chapter house&yaw=-86&pitch=2#wells', 'x=15&y=30.6&yaw=84&pitch=2#wells', 'view=garden#york', 'view=cloister#8', 'x=23.8&y=32.1&yaw=184&pitch=2#wells', 'x=23.8&y=24&yaw=2&pitch=2#wells'];
+const jobs = ['view=throne&time=1#york', 'view=throne&time=1#h', 'view=nave#wells', 'view=crossing#salt 3', 'x=12&y=31&yaw=-60&pitch=8#wells', 'x=9&y=-10&yaw=20&pitch=10#salt 7', 'x=2&y=43&yaw=200&pitch=10&hour=14#wells', 'view=organ#ely', 'view=altar&yaw=170#york', 'view=chapter house#8', 'view=chapter house&yaw=-86&pitch=2#wells', 'x=15&y=30.6&yaw=84&pitch=2#wells', 'view=garden#york', 'view=cloister#8', 'x=23.8&y=32.1&yaw=184&pitch=2#wells', 'x=23.8&y=24&yaw=2&pitch=2#wells', 'view=lady chapel#wells', 'x=1&y=75&yaw=184&pitch=8#wells', 'x=0.4&y=57.8&yaw=0&pitch=4#york', 'x=8.4&y=44&yaw=0&pitch=4#ely'];
 const server = await createServer({ server: { port: 0 }, logLevel: 'error' }); await server.listen();
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'] });
 let failed = false;

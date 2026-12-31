@@ -34,7 +34,7 @@ export function follow(b: Builder, profile: Profile, line: V3[], m: Material = M
   if (layer !== undefined) for (let i = from; i < b.verts.length; i++) b.verts[i].layer = layer;
 }
 /** A closed lump: rings of points round a line through its middle. Which way it faces is worked out from the points. */
-function lump(b: Builder, rings: number, around: number, m: Material, middle: (t: number) => V3, point: (t: number, a: number) => V3, open: (t: number, a: number) => number, layer?: number) {
+export function lump(b: Builder, rings: number, around: number, m: Material, middle: (t: number) => V3, point: (t: number, a: number) => V3, open: (t: number, a: number) => number, layer?: number) {
   b.grid(rings + 1, around + 1, m, (i, j) => {
     const t = i / rings, a = (j / around) * 2 * Math.PI, e = 0.02, t0 = Math.min(1 - 2 * e, Math.max(e, t)), n = unit(cross(sub(point(t0 + e, a), point(t0 - e, a)), sub(point(t0, a + 0.05), point(t0, a - 0.05)))), out = sub(point(t0, a), middle(t0));
     return { p: point(t, a), n: dot(n, out) < 0 ? [-n[0], -n[1], -n[2]] as V3 : n, u: 0, v: 0, open: open(t, a), layer };

@@ -36,6 +36,15 @@ export const walkField = ({ cloister: k, chapter: h }: Plan, rough = 0.15): Fiel
     beyond: (x, y, z) => x < -out + 0.22 || x > out - 0.22 || y < -out + 0.22 || (y > out - 0.22 && (x > -k.half + 0.25 || y > end + 0.03 || z > k.ridge + 0.4)),
   };
 };
+/** The Lady chapel and its passage, from the middle of the foot of its west wall. */
+export const ladyField = ({ half, deep, long, passage, thick, narrow, ridge, door, reach }: Plan['lady'], rough = 0.15): Field => {
+  const west = passage[0] - 2 * thick, out = half + deep;
+  return {
+    lo: [-out - 0.4, west, -0.35], size: [2 * out + 0.8, long + deep + 0.4 - west, ridge + 0.9], rough, wraps: false, from: [0.5, 2.5, 1.6],
+    beyond: (x, y, z) => { const ax = Math.abs(x); return y < -0.62 ? ax > (y < passage[0] ? door.a + reach : narrow + 0.3) || z > 4.7 : // the far half of the first doorway belongs to the church, and is not here to close it
+      ax > out + 0.03 || y > long + deep + 0.03; },
+  };
+};
 /** The materials that `COLOUR` in flood.wgsl knows: the first seven as they are, then oak and grass. The rest pass for one of these. */
 const OAK = 7, GRASS = 8, kindOf = (m: number) => (m === M.incised ? M.ashlar : m === M.timber || m === M.tile ? M.floor : m === M.limned ? M.dressed : m === M.oak || m === M.starred ? OAK : m === M.garth ? GRASS : m === M.lead || m === M.leaded ? M.floor : Math.min(m, M.alabaster));
 /** The triangles of a piece as plain numbers, which can be sent from one worker to another. `mats` has one for each triangle. */

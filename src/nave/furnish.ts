@@ -16,11 +16,17 @@ import type { Arm } from './history';
 import { ALTAR, altarAt, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
+import { CANDLES, throneOf } from './throne';
 import { SCREEN } from './screen';
+import { NICHE, standsOf, TABLE } from './lady';
+import { mother } from './mother';
+import { leftOf, saint } from './saints';
 import { hang, orderOf, whereIs } from './hang';
 import { Wall } from './wall';
 import { picturesOf, type Pictures } from './windows';
 
+/** The last cell of the eastern arm, which is never the altar's, also stands for the Lady chapel. The shader knows it too. */
+const LADY = 15;
 export interface BayThings {
   /** Up to two solid things, for shade. */ boxes: Box[];
   /** Middle, half its width, and the picture of its lettering. */ ledger?: { x: number; y: number; half: number; layer: number; /** 0 to 1. */ wear: number };
@@ -77,11 +83,16 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   // The stalls: a thin slab for the shade of their backs, in every bay they reach but the altar's, which has room for no more than two, and what a visitor cannot step into.
   const choir = choirOf(p);
   for (const s of [-1, 1]) {
-    const at = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]), [x0, x1] = at(BACK - 0.02, BACK + 0.08);
-    for (let k = 1; k <= p.cross.quire; k++) { const y = bayAt(p, p.reach + k); if (y - p.bay / 2 < choir.to && p.reach * 2 + k !== cellOf(p, 0, altarAt(p) - 0.3)) bays[p.reach * 2 + k].boxes.push({ lo: [x0, choir.from, 0], hi: [x1, choir.to, 3] }); }
-    { const [a, b] = at(BACK - 0.62, BACK + 0.12); solid.push({ lo: [a, choir.from - 0.03, 0], hi: [b, choir.to + 0.1, 4] }); }
-    for (let i = 0; i < choir.pieces; i++) { const [a, b] = at(BACK - REACH, BACK - 0.94), y = choir.from + (i + 0.5) * PIECE; solid.push({ lo: [a, y - DESK - 0.03, 0], hi: [b, y + DESK + 0.03, 1.3] }); }
+    const row = choir.pieces - (s > 0 ? 1 : 0), to = choir.from + row * PIECE, at = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]), [x0, x1] = at(BACK - 0.02, BACK + 0.08);
+    for (let k = 1; k <= p.cross.quire; k++) { const y = bayAt(p, p.reach + k); if (y - p.bay / 2 < to && p.reach * 2 + k !== cellOf(p, 0, altarAt(p) - 0.3)) bays[p.reach * 2 + k].boxes.push({ lo: [x0, choir.from, 0], hi: [x1, to, 3] }); }
+    { const [a, b] = at(BACK - 0.62, BACK + 0.12); solid.push({ lo: [a, choir.from - 0.03, 0], hi: [b, to + 0.1, 4] }); }
+    for (let i = 0; i < row; i++) { const [a, b] = at(BACK - REACH, BACK - 0.94), y = choir.from + (i + 0.5) * PIECE; solid.push({ lo: [a, y - DESK - 0.03, 0], hi: [b, y + DESK + 0.03, 1.3] }); }
     const w = (BACKED * STALL) / 2 + 0.09, [a, b] = at(choir.beside - w, choir.beside + w); solid.push({ lo: [a, cy + SCREEN.back + 0.2, 0], hi: [b, choir.turned + 1.38, 4] });
+  }
+  // The bishop's throne, at the end of the south row. Nobody else may go up to it.
+  {
+    const t = throneOf(p), { y, stage, top } = t, [out, , tall] = CANDLES(t); bays[cellOf(p, 0, y)].candles = { at: [BACK - out, y, tall + 0.6], strength: 5 }; solid.push({ lo: [BACK - stage.foot - 0.28, y - PIECE / 2 + 0.06, 0], hi: [BACK + 0.12, y + PIECE / 2 - 0.06, 4] });
+    spots.throne = { from: [-1.2, y + 0.45], at: [BACK - 0.9, y, Math.min(3.0, top * 0.36)], zoom: top > 7 ? 0.85 : 1.15 };
   }
   // The high altar. Its wall shades the bays on both sides of it.
   {
@@ -175,6 +186,21 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   spots.screen = { from: [-0.9, cy - 2.6], at: [0, cy + SCREEN.front, 2.95], zoom: 1 };
   // The round windows, from across the crossing.
   for (const [name, s] of [['north', -1], ['south', 1]] as const) if (p.history.roses[name]) spots[`${name} rose`] = { from: [-s * 3.2, cy - 0.9], at: [s * p.cross.gable, cy, 11.2], zoom: 1.5 };
+  // The Lady chapel: the altar in the way, two candles on it, what is left of the figures round the walls, and what stands over the altar.
+  {
+    const l = p.lady, last = l.y + l.long, { broken } = history, foot = NICHE.foot + 0.02, middle: V3 = [l.x, last, foot + 0.9];
+    solid.push({ lo: [l.x - TABLE.wide, last - TABLE.reach, 0], hi: [l.x + TABLE.wide, last, 4] });
+    bays[LADY].candles = { at: [l.x, last - TABLE.near - 0.2, 1.95], strength: 3 };
+    for (const { name, at, quarters, high, room, reachable } of standsOf(l)) {
+      thing(`lady chapel ${name}`, [at[0], at[1], at[2] + high / 2], high * 0.72, undefined, (b) => { if (b === blank) return; const r = stream(p.salt, 'lady', name), left = leftOf(r, reachable ? 0.3 + 0.7 * broken : 0.6 * broken), own = new Builder(); own.wear = lerp(0.35, 0.75, broken); saint(own, r, [0, 0, 0], high, room, left, high < 0.6 ? 0.6 : 1); b.place(own, quarters, at); });
+    }
+    thing('mother and child', middle, 1.15, undefined, (b) => {
+      if (b === blank) return; const r = stream(p.salt, 'lady', 'figure'), own = new Builder(), made = history.lady.figure.kind === 'new';
+      if (made) mother(own, r, [0.1, 0, 0], 1.72, NICHE.a - 0.1); else { own.wear = 0.6; saint(own, r, [0.1, 0, 0], 1.75, 0.42, 'headless'); } b.place(own, 1, [l.x, last, foot]);
+    });
+    if (history.lady.figure.kind === 'new') spots['mother and child'] = { from: [l.x - 0.9, last - 3.6], at: [l.x, last, foot + 0.85], zoom: 3 };
+    spots['lady chapel'] = { from: [l.x - 1.1, l.y + 1.3], at: [l.x + 0.25, last, 4.1], zoom: 1 };
+  }
   { const h = p.chapter; spots['chapter house'] = { from: [h.x - h.wall + 1.75, h.y - 3.5], at: [h.x + 3.6, h.y - 1.0, 4.7], zoom: 1 }; }
   { const k = p.cloister, m = k.half + k.wide * 0.42; spots.cloister = { from: [k.x - m, k.y + k.half - 0.6], at: [k.x - m + 0.75, k.y, 1.95], zoom: 1 }; spots.garden = { from: [k.x + k.half * 0.62, k.y - k.half * 0.74], at: [k.x - k.half * 0.55, k.y + k.half * 0.62, 8.6], zoom: 0.9 }; }
   for (let i = 0; i < crowd; i++) {

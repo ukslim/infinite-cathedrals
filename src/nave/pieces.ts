@@ -11,19 +11,21 @@ import { buildCorner, buildGarth, buildSlype, buildWalk, buildWalkPier, shutGate
 import { buildCrossing, buildFree, buildJunction } from './cross';
 import { furnish, type Furniture } from './furnish';
 import { layout, type MeshName, type Part } from './layout';
+import { buildLadyBay, buildLadyEast, buildLadyWest } from './lady';
 import { buildOrgan } from './organ';
 import { buildSky, outArm, outBay, outGable, outHouse, outTower, outWest } from './outside';
 import { planOf, type Plan } from './plan';
 import { buildScreen } from './screen';
+import { buildThrone } from './throne';
 import { buildStallEnd, buildStalls, buildTurned } from './stalls';
 import { picturesOf } from './windows';
-import { bayField, chapterField, crossField, shellOf, voxelise, walkField, type Field, type Shell, type Voxels } from './voxels';
+import { bayField, chapterField, crossField, ladyField, shellOf, voxelise, walkField, type Field, type Shell, type Voxels } from './voxels';
 
 /** How far, in metres, each plainer version of a piece may stray from the full one. */
 export const ERRORS = [0, 0.0025, 0.008, 0.025, 0.06], /** For phones and tablets, whose memory the finest version would fill to show what no one can see there; and everywhere for the outside of the church, which is never close. */ LEAN = [0.0015, 0.0035, 0.008, 0.025, 0.06], /** For things. */ FINE = [0, 0.0012, 0.004, 0.012, 0.035];
 
 /** What has a map of distances to stone. `quire` shares a store with `bay`, and has one only where the two differ. */
-export type Air = 'bay' | 'quire' | 'cross' | 'aside' | 'walk';
+export type Air = 'bay' | 'quire' | 'cross' | 'aside' | 'walk' | 'lady';
 interface Mesh { vertices: ArrayBuffer; index: Uint32Array<ArrayBuffer>; count: number }
 export interface Cut extends Mesh, Omit<Blocks, 'index'> { /** Never drawn: only throws shade. */ roof?: Mesh; sites: Site[]; /** For the stores of light. */ shell?: Shell }
 export interface Carved extends Mesh { levels: Piece[]; /** The finest level that is really here. */ least: number; box: [V3, V3] }
@@ -32,16 +34,16 @@ export type Made<K extends Order['kind']> = { stone: Cut; thing: Carved; air: Vo
 
 const bare = (stone: Builder): Partial<Bay> & { stone: Builder } => ({ stone });
 const BUILD: Record<MeshName, (p: Plan) => Partial<Bay> & { stone: Builder }> = {
-  bay: buildBay, quire: (p) => buildBay(p.arms.quire), junction: (p) => buildJunction(p.arms.crossing), free: (p) => buildFree(p.arms.crossing), crossing: (p) => buildCrossing(p.arms.crossing), west: buildNaveEnd, east: (p) => buildNaveEnd(p.arms.quire),
-  screen: (p) => buildScreen(p.arms.crossing), stalls: (p) => buildStalls(p.arms.quire), turned: (p) => buildTurned(p.arms.quire), stallEnd: (p) => buildStallEnd(p.arms.quire), altar: (p) => buildAltar(p.arms.quire), organ: buildOrgan,
+  bay: buildBay, quire: (p) => buildBay(p.arms.quire), junction: (p) => buildJunction(p.arms.crossing), free: (p) => buildFree(p.arms.crossing), crossing: (p) => buildCrossing(p.arms.crossing), west: buildNaveEnd, east: (p) => { const { door, reach, thick, x } = p.lady; return buildNaveEnd(p.arms.quire, { arch: door, reach, thick, sides: halfDoorway(p.lady, -1), ...(x && { aside: -x }) }); },
+  screen: (p) => buildScreen(p.arms.crossing), stalls: (p) => buildStalls(p.arms.quire), turned: (p) => buildTurned(p.arms.quire), stallEnd: (p) => buildStallEnd(p.arms.quire), throne: buildThrone, altar: (p) => buildAltar(p.arms.quire), organ: buildOrgan,
   sisters: (p) => bare(buildEnd(p.arms.crossing, gableOf(p.arms.crossing, 'north'), p.wall.nave, 5.6, 8)),
   gable: (p) => { const { door, reach, thick } = p.chapter; return bare(buildEnd(p.arms.crossing, gableOf(p.arms.crossing, 'south'), p.wall.nave, 5.6, 8, { arch: door, reach, thick, sides: halfDoorway(p.chapter, -1) })); },
-  chapter: (p) => buildQuadrant(p), chapterDoor: (p) => buildQuadrant(p, true), chapterMiddle: buildCentre,
+  chapter: (p) => buildQuadrant(p), chapterDoor: (p) => buildQuadrant(p, true), chapterMiddle: buildCentre, ladyBay: buildLadyBay, ladyWest: buildLadyWest, ladyEast: buildLadyEast,
   walk: (p) => buildWalk(p), walkDoor: (p) => buildWalk(p, true), walkPier: buildWalkPier, corner: (p) => buildCorner(p), gate: (p) => buildCorner(p, true), slype: buildSlype, garth: buildGarth,
   outBay: (p) => bare(outBay(p)), outWest: (p) => bare(outWest(p)), outArm: (p) => bare(outArm(p.arms.crossing)), outJoin: (p) => bare(outArm(p.arms.crossing, p.cross.ends[1] - p.cross.ends[0], true)), outGable: (p) => bare(outGable(p.arms.crossing)), outTower: (p) => bare(outTower(p.arms.crossing)), outHouse: (p) => bare(outHouse(p)), sky: () => bare(buildSky()),
 };
 /** Milliseconds each takes on a fast computer, which is all that is known of a machine until it has made something. */
-export const COST: Record<MeshName, number> = { bay: 300, quire: 200, junction: 130, free: 60, crossing: 330, west: 200, east: 90, screen: 700, stalls: 220, turned: 160, stallEnd: 20, altar: 430, organ: 110, sisters: 90, gable: 90, chapter: 260, chapterDoor: 260, chapterMiddle: 220, walk: 170, walkDoor: 170, walkPier: 30, corner: 170, gate: 170, slype: 170, garth: 5, outBay: 60, outWest: 60, outArm: 60, outJoin: 60, outGable: 90, outTower: 100, outHouse: 150, sky: 5 };
+export const COST: Record<MeshName, number> = { bay: 300, quire: 200, junction: 130, free: 60, crossing: 330, west: 200, east: 90, screen: 700, stalls: 220, turned: 160, stallEnd: 20, throne: 200, altar: 430, organ: 110, sisters: 90, gable: 90, chapter: 260, chapterDoor: 260, chapterMiddle: 220, ladyBay: 300, ladyWest: 250, ladyEast: 300, walk: 170, walkDoor: 170, walkPier: 30, corner: 170, gate: 170, slype: 170, garth: 5, outBay: 60, outWest: 60, outArm: 60, outJoin: 60, outGable: 90, outTower: 100, outHouse: 150, sky: 5 };
 
 const outdoors = (n: MeshName) => n.startsWith('out') || n === 'sky';
 /** Numbers for the chip, without the points that none of the versions uses. */
@@ -63,14 +65,14 @@ export function carveThing(f: Furniture, name: string, least: number): Carved {
   return { ...packed(b, index), levels: FINE.map((_, i) => levels[Math.max(0, i - least)]), least, box: [lo, hi] };
 }
 
-export const fieldOf = (p: Plan, a: Air): Field => ({ bay: () => bayField(p), quire: () => bayField(p.arms.quire), cross: () => crossField(p), aside: () => chapterField(p.chapter, p.cloister.mid - p.chapter.x), walk: () => walkField(p) })[a]();
+export const fieldOf = (p: Plan, a: Air): Field => ({ bay: () => bayField(p), quire: () => bayField(p.arms.quire), cross: () => crossField(p), aside: () => chapterField(p.chapter, p.cloister.mid - p.chapter.x), walk: () => walkField(p), lady: () => ladyField(p.lady) })[a]();
 /** Where the middle of a store's box stands. */
-const middleOf = (p: Plan, a: Air): [number, number] => (a === 'cross' ? [0, p.cross.y] : a === 'aside' ? [p.chapter.x, p.chapter.y] : a === 'walk' ? [p.cloister.x, p.cloister.y] : [0, 0]);
-const indoors = (q: Part) => !['chapter', 'walk', 'outside', 'sky'].includes(q.kind);
+const middleOf = (p: Plan, a: Air): [number, number] => (a === 'cross' ? [0, p.cross.y] : a === 'aside' ? [p.chapter.x, p.chapter.y] : a === 'walk' ? [p.cloister.x, p.cloister.y] : a === 'lady' ? [p.lady.x, p.lady.y] : [0, 0]);
+const indoors = (q: Part) => !['chapter', 'lady', 'walk', 'outside', 'sky'].includes(q.kind);
 /** The pieces of stone that a store's map takes in. The crossing's holds the half that runs south, with the first bays of the nave and the eastern arm. */
 export function around(p: Plan, parts: Part[], a: Air): Part[] {
   const c = p.cross;
-  return a === 'bay' || a === 'quire' ? [parts.find((q) => q.mesh === a)!] : a === 'cross' ? parts.filter((q) => q.box[1][0] > 0 && q.box[1][1] > c.y - 9 && q.box[0][0] < c.gable + 1 && q.box[0][1] < c.y + 9 && q.mesh !== 'sisters' && indoors(q)) : parts.filter((q) => q.kind === (a === 'aside' ? 'chapter' : 'walk'));
+  return a === 'bay' || a === 'quire' ? [parts.find((q) => q.mesh === a)!] : a === 'cross' ? parts.filter((q) => q.box[1][0] > 0 && q.box[1][1] > c.y - 9 && q.box[0][0] < c.gable + 1 && q.box[0][1] < c.y + 9 && q.mesh !== 'sisters' && indoors(q)) : parts.filter((q) => q.kind === (a === 'aside' ? 'chapter' : a));
 }
 export function mapAir(p: Plan, a: Air, shells: Partial<Record<MeshName, Shell>>): Voxels {
   const [x, y] = middleOf(p, a), k = p.cloister, h = p.chapter, single = a === 'bay' || a === 'quire';

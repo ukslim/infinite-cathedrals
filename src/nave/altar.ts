@@ -80,13 +80,22 @@ function retable(p: Plan, b: Builder, half: number, z0: number, z1: number) {
   }
   for (let i = from; i < b.verts.length; i++) b.verts[i].wear = b.mats[i] === M.brass ? 0.5 : 0;
 }
+/** A cloth hanging against x, with a little sway at its foot. Its pattern is measured from `z`. */
+export function hanging(b: Builder, x: number, y0: number, y1: number, z0: number, z1: number, layer: number, sway: number, z = z0) { const N = 48; b.grid(N + 1, 5, M.cloth, (i, j) => { const y = lerp(y0, y1, i / N), v = j / 4, s = sway * (1 - v), q = (k: number) => Math.sin(k * 9.1 + 1.3) * 0.6 + Math.sin(k * 21.7) * 0.4; return { p: [x - s * q(y), y, lerp(z0, z1, v)], n: unit([-1, -s * (q(y + 0.01) - q(y - 0.01)) * 50, 0]), u: y, v: lerp(z0, z1, v) - z, open: 0.95, layer }; }); }
+const STICK: P2[] = [[0.1, 0], [0.1, 0.014], [0.082, 0.026], [0.04, 0.05], [0.022, 0.085], [0.034, 0.105], [0.02, 0.125], [0.015, 0.2], [0.032, 0.235], [0.036, 0.255], [0.016, 0.285], [0.014, 0.38], [0.026, 0.41], [0.05, 0.43], [0.052, 0.442], [0.02, 0.444]];
+/** A tall brass candlestick, `k` times its usual size, with a lit candle. Returns the foot of the flame. */
+export function candlestick(b: Builder, [x, y, top]: V3, k: number): V3 {
+  const tall = 0.27, r = 0.017, base = top + 0.444 * k + 0.004, H = 0.04; b.turn(rounded(STICK, 3).map((run) => run.map((v) => ({ ...v, p: [v.p[0] * k, v.p[1] * k] as P2 }))), [x, y, top + 0.006], M.brass, 24);
+  b.turn([[{ p: [r, 0], n: [1, 0], open: 1, along: tall }, { p: [r, tall], n: [1, 0], open: 1, along: 0 }], [{ p: [r, tall], n: [0, 1], open: 1, along: 0 }, { p: [0.0005, tall - 0.003], n: [0, 1], open: 1, along: 0 }]], [x, y, base], M.wax, 14);
+  b.turn([Array.from({ length: 10 }, (_, i) => { const t = i / 9; return { p: [0.0062 * Math.sin(Math.PI * t ** 0.62) ** 0.9 + 0.0002, t * H] as P2, n: [1, 0] as P2, open: 1, along: t }; })], [x, y, base + tall + 0.004], M.flame, 10); return [x, y, base + tall];
+}
 /** Three steps, the stone table, its hangings, and what stands on it. */
 function altar(p: Plan, b: Builder) {
   const g = stream(p.salt, 'altar', 'table'), hue = g.pick([0, 0, 1, 2, 3]), { near, deep, half, high } = table, z = steps * 0.15, top = z + high, F = near + deep;
   for (let i = 0; i < steps; i++) { const out = ALTAR.reach - i * 0.36, w = ALTAR.wide - i * 0.36, h = (i + 1) * 0.15; b.run(flat([[out - 0.012, i * 0.15], [out - 0.012, h - 0.045], [out + 0.012, h - 0.035], [out + 0.012, h - 0.008], [out, h]]), [0, -w, 0], [0, w, 0], [-1, 0, 0], [0, 0, 1]); for (const s of [-1, 1]) b.rect([-out, s * w, i * 0.15], [out, 0, 0], [0, 0, 0.15], [0, s, 0], M.dressed); b.rect([-out, -w, h], [out, 0, 0], [0, 2 * w, 0], [0, 0, 1], M.dressed); }
   // The slab is stone with a hollow edge. The cloth in front hangs a finger's breadth clear of it.
   b.block([-F + 0.06, -half + 0.05, z], [-near, half - 0.05, top - 0.12], M.dressed); b.block([-F, -half, top - 0.1], [-near + 0.02, half, top - 0.004], M.dressed);
-  const cloth = (x: number, y0: number, y1: number, z0: number, z1: number, layer: number, sway: number) => { const N = 48; b.grid(N + 1, 5, M.cloth, (i, j) => { const y = lerp(y0, y1, i / N), v = j / 4, s = sway * (1 - v), q = (k: number) => Math.sin(k * 9.1 + 1.3) * 0.6 + Math.sin(k * 21.7) * 0.4; return { p: [x - s * q(y), y, lerp(z0, z1, v)], n: unit([-1, -s * (q(y + 0.01) - q(y - 0.01)) * 50, 0]), u: y, v: lerp(z0, z1, v) - z, open: 0.95, layer }; }); };
+  const cloth = (x: number, y0: number, y1: number, z0: number, z1: number, layer: number, sway: number) => hanging(b, x, y0, y1, z0, z1, layer, sway, z);
   cloth(-F - 0.022, -half + 0.01, half - 0.01, z + 0.03, top - 0.02, hue, 0.012); cloth(-F - 0.036, -half + 0.005, half - 0.005, top - 0.2, top, hue === 3 ? 0 : 3, 0.006); for (const y of [-half * 0.62, half * 0.62]) cloth(-F - 0.034, y - 0.075, y + 0.075, z + 0.03, top - 0.18, hue === 3 ? 0 : 3, 0.01);
   for (let i = 0; i < 120; i++) { const y = lerp(-half + 0.02, half - 0.02, (i + 0.5) / 120); b.rect([-F - 0.04, y - 0.008, top - 0.235], [0, 0.016, 0], [0, 0, 0.04], [-1, 0, 0], M.brass); } // a fringe
   // White linen along the top, hanging down at both ends.
@@ -94,11 +103,8 @@ function altar(p: Plan, b: Builder) {
   for (const s of [-1, 1]) b.grid(17, 7, M.cloth, (i, j) => { const q = i / 16, v = j / 6, wave = 0.016 * v * Math.sin(q * 16 + s); return { p: [lerp(-F - 0.03, -near - 0.01, q), s * (half + 0.022 + wave), top + 0.004 - v * 0.62], n: unit([-0.25 * v * Math.cos(q * 16 + s), s, 0]), u: q * deep, v: v * 0.62, open: 0.95, layer: 4 }; });
   // Candlesticks: two, or six.
   const six = ALTAR.six(p), spots = six ? [0.42, 0.74, 1.06] : [0.98], flames: V3[] = [];
-  const stick: P2[] = [[0.1, 0], [0.1, 0.014], [0.082, 0.026], [0.04, 0.05], [0.022, 0.085], [0.034, 0.105], [0.02, 0.125], [0.015, 0.2], [0.032, 0.235], [0.036, 0.255], [0.016, 0.285], [0.014, 0.38], [0.026, 0.41], [0.05, 0.43], [0.052, 0.442], [0.02, 0.444]];
   for (const s of [-1, 1]) for (const q of spots) {
-    const y = s * q, k = six ? 1.12 : 1.35, x = -near - 0.24, tall = 0.27, r = 0.017, base = top + 0.444 * k + 0.004, H = 0.04; b.turn(rounded(stick, 3).map((run) => run.map((v) => ({ ...v, p: [v.p[0] * k, v.p[1] * k] as P2 }))), [x, y, top + 0.006], M.brass, 24);
-    b.turn([[{ p: [r, 0], n: [1, 0], open: 1, along: tall }, { p: [r, tall], n: [1, 0], open: 1, along: 0 }], [{ p: [r, tall], n: [0, 1], open: 1, along: 0 }, { p: [0.0005, tall - 0.003], n: [0, 1], open: 1, along: 0 }]], [x, y, base], M.wax, 14);
-    b.turn([Array.from({ length: 10 }, (_, i) => { const t = i / 9; return { p: [0.0062 * Math.sin(Math.PI * t ** 0.62) ** 0.9 + 0.0002, t * H] as P2, n: [1, 0] as P2, open: 1, along: t }; })], [x, y, base + tall + 0.004], M.flame, 10); flames.push([x, y, base + tall]);
+    flames.push(candlestick(b, [-near - 0.24, s * q, top], six ? 1.12 : 1.35));
   }
   return flames;
 }

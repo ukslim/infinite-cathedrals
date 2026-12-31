@@ -8,17 +8,17 @@ import { ARM_END, cellOf, layout, type MeshName, type Part, type Room } from './
 import { NAMES } from './history';
 import { around, COST, FINE, type Air, type Carved, type Cut } from './pieces';
 import { planOf, type Plan } from './plan';
-import { walkTo } from './reach';
+import { placeOf, walkTo } from './reach';
 import { apart, Sight, type Eye } from './sight';
 import type { Shell, Voxels } from './voxels';
 import type { Yard } from './yard';
 
 export interface Look { eye: V3; /** From +y, towards +x. */ yaw: number; pitch: number; /** Upright angle of view. */ fov: number }
-export type Store = 'bay' | 'cross' | 'aside' | 'walk';
-export const STORES: Store[] = ['bay', 'cross', 'aside', 'walk'];
+export type Store = 'bay' | 'cross' | 'aside' | 'walk' | 'lady';
+export const STORES: Store[] = ['bay', 'cross', 'aside', 'walk', 'lady'];
 /** The stores that take the place of the crossing's, by the room that uses each. */
-export type Apart = 'aside' | 'walk';
-export const APART: Partial<Record<Room, Apart>> = { chapter: 'aside', walk: 'walk', outside: 'walk' };
+export type Apart = 'aside' | 'walk' | 'lady';
+export const APART: Partial<Record<Room, Apart>> = { chapter: 'aside', lady: 'lady', walk: 'walk', outside: 'walk' };
 export interface Item extends Thing { rooms: Room[]; box: [V3, V3] }
 /** What shows from one place: pieces, things with the level each needs, and stores of light. */
 export interface Survey { sight: Sight; meshes: Set<MeshName>; things: Map<string, number>; stores: Set<Store> }
@@ -39,22 +39,23 @@ export class Works {
     const plan = (this.plan = planOf(salt)); this.parts = layout(plan); this.furniture = furnish(plan, crowd); this.stores = plan.arms.quire === plan.arms.nave ? 1 : 2;
     for (const q of this.parts) { const r = this.rooms.get(q.mesh) ?? []; for (const x of q.rooms) if (!r.includes(x)) r.push(x); this.rooms.set(q.mesh, r); }
     const roomsAt = new Map<number, Room[]>(); for (const q of this.parts) if (!roomsAt.has(q.cell) && !APART[q.rooms[0]]) roomsAt.set(q.cell, q.rooms);
-    this.items = this.furniture.things.map((t) => ({ ...t, rooms: roomsAt.get(Math.min(cellOf(plan, t.at[0], t.at[1]), ARM_END)) ?? ['crossing'], box: [t.at.map((x) => x - t.reach) as V3, t.at.map((x) => x + t.reach) as V3] }));
+    this.items = this.furniture.things.map((t) => ({ ...t, rooms: placeOf(plan, t.at) === 'lady' ? ['lady'] : (roomsAt.get(Math.min(cellOf(plan, t.at[0], t.at[1]), ARM_END)) ?? ['crossing']), box: [t.at.map((x) => x - t.reach) as V3, t.at.map((x) => x + t.reach) as V3] }));
   }
   private get whose() { return { salt: this.salt, lean: this.lean, crowd: this.crowd }; }
   get names() { return [...this.rooms.keys()]; }
   /** What to say while a piece is made. */
   readonly words = (): Partial<Record<MeshName, string>> => {
     const { nave, crossing, quire } = this.plan.arms;
-    return { bay: `Raising the ${NAMES[nave.style]} nave`, quire: `Raising the ${NAMES[quire.style]} quire`, junction: 'Joining the transepts to the nave', free: `Raising ${NAMES[crossing.style]} transepts`, crossing: 'Hoisting stone up the tower', screen: 'Carving the rood screen', stalls: 'Fitting the choir stalls', turned: 'Turning the return stalls', stallEnd: 'Carving poppyheads', altar: 'Dressing the high altar', organ: 'Voicing the organ', west: 'Closing the west front', east: 'Setting out the great east window', chapter: 'Seating the chapter', chapterDoor: 'Cutting a door to the chapter house', chapterMiddle: 'Laying tiles in the chapter house', walk: 'Vaulting the cloister walks', walkDoor: 'Opening doors to the garden', corner: 'Turning the corners of the cloister', slype: 'Roofing the slype', garth: 'Mowing the garden', outBay: 'Propping the nave with buttresses', outArm: 'Leading the roofs', outTower: this.plan.cloister.spire ? 'Raising the spire' : 'Topping out the tower', sky: 'Hanging the sky' };
+    return { bay: `Raising the ${NAMES[nave.style]} nave`, quire: `Raising the ${NAMES[quire.style]} quire`, junction: 'Joining the transepts to the nave', free: `Raising ${NAMES[crossing.style]} transepts`, crossing: 'Hoisting stone up the tower', screen: 'Carving the rood screen', stalls: 'Fitting the choir stalls', turned: 'Turning the return stalls', stallEnd: 'Carving poppyheads', throne: 'Measuring the bishop for a throne', altar: 'Dressing the high altar', organ: 'Voicing the organ', west: 'Closing the west front', east: 'Setting out the great east window', chapter: 'Seating the chapter', chapterDoor: 'Cutting a door to the chapter house', chapterMiddle: 'Laying tiles in the chapter house', ladyBay: 'Counting canopies in the Lady Chapel', ladyWest: 'Cutting a way through to the Lady Chapel', ladyEast: 'Dressing the altar of the Lady Chapel', walk: 'Vaulting the cloister walks', walkDoor: 'Opening doors to the garden', corner: 'Turning the corners of the cloister', slype: 'Roofing the slype', garth: 'Mowing the garden', outBay: 'Propping the nave with buttresses', outArm: 'Leading the roofs', outTower: this.plan.cloister.spire ? 'Raising the spire' : 'Topping out the tower', sky: 'Hanging the sky' };
   };
 
   /** What shows from here, on a picture `h` pixels high. */
   survey(k: Look, aspect: number, h: number, boxes?: (i: Item) => [V3, V3]): Survey {
     const sight = new Sight(eyeOf(k, aspect), this.plan, undefined, this.showAll), scale = (Math.tan(k.fov / 2) * 2) / h, meshes = new Set<MeshName>(), things = new Map<string, number>(), { rooms: r } = sight, stores = new Set<Store>();
+    if (this.lean && walkTo(this.plan, k.eye, 'lady') > 0) sight.shut(['lady']); // a dark doorway, a finger wide
     for (const q of this.parts) if (!meshes.has(q.mesh) && sight.sees(q.rooms, q.box)) meshes.add(q.mesh);
     for (const i of this.items) { const box = boxes?.(i) ?? i.box; if (sight.sees(i.rooms, box)) things.set(i.name, plainest(FINE, apart(k.eye, box), scale, 0.4)); }
-    if (r.nave.length || r.quire.length) stores.add('bay'); if (r.crossing.length) stores.add('cross'); if (r.chapter.length) stores.add('aside'); if (r.walk.length || r.outside.length) stores.add('walk');
+    if (r.nave.length || r.quire.length) stores.add('bay'); if (r.crossing.length) stores.add('cross'); if (r.chapter.length) stores.add('aside'); if (r.lady.length) stores.add('lady'); if (r.walk.length || r.outside.length) stores.add('walk');
     this.eye = k.eye; this.seen = { sight, meshes, things, stores };
     return this.seen;
   }

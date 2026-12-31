@@ -1,6 +1,7 @@
 /** Where a visitor can stand: within the walls, and clear of piers and furnishings. */
 import type { V3 } from '../capital';
 import { SEAT } from './chapter';
+import { TABLE } from './lady';
 import { MIDST } from './cloister';
 import { eastEnd } from './layout';
 import type { Plan } from './plan';
@@ -33,11 +34,13 @@ function inCloister({ cloister: k, chapter: h }: Plan): number[][] {
     [k.x - grass, k.x + grass, k.y - grass, k.y + grass], [k.x - near - 0.1, k.x + near + 0.1, k.y - gap, k.y + gap], [k.x - gap, k.x + gap, k.y - near - 0.1, k.y + near + 0.1],
   ];
 }
+/** Through the doorway in the east wall to the Lady chapel, and the floor of that, up to the steps of its altar. */
+const inLady = ({ lady: l }: Plan, last: number): number[][] => { const way = l.door.a - 0.36, side = l.half - SEAT.out - 0.35; return [[l.x - way, l.x + way, last - 0.6, l.y + 1], [l.x - side, l.x + side, l.y + SEAT.out + 0.35, l.y + l.long - TABLE.reach - 0.35]]; };
 /** Move a point to the nearest place where a visitor can stand. */
 export function keepIn(p: Plan, round: V3[], solid: Block[], e: V3) {
   const c = p.cross, h = p.chapter, side = p.aisle.outer - 0.75, m = 0.35;
-  // The nave with its aisles runs the whole length, and the transepts cross it. Then comes the passage to the chapter house, and the cloister.
-  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75], [c.gable - 0.6, h.x - h.wall + 1, c.y - h.door.a + 0.36, c.y + h.door.a - 0.36], ...inCloister(p)];
+  // The nave with its aisles runs the whole length, and the transepts cross it. Then come the passage to the chapter house, the cloister, and the Lady chapel.
+  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75], [c.gable - 0.6, h.x - h.wall + 1, c.y - h.door.a + 0.36, c.y + h.door.a - 0.36], ...inCloister(p), ...inLady(p, eastEnd(p))];
   // More than once, since what pushes you off a pier may push you into a tomb.
   for (let again = 0; again < 4; again++) {
     const near = floors.map(([x0, x1, y0, y1]) => [Math.min(x1, Math.max(x0, e[0])), Math.min(y1, Math.max(y0, e[1]))]).concat([inChapter(h, e)]), far = near.map(([x, y]) => Math.hypot(x - e[0], y - e[1])), at = near[far.indexOf(Math.min(...far))];

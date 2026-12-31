@@ -30,18 +30,18 @@ import type { Plan } from './plan';
 import { apart, onLevel, Sight, type Eye } from './sight';
 import { gridOf, type Shell, type Voxels } from './voxels';
 import { APART, eyeOf, plainest, STORES, type Apart, type Item, type Look, type Store, type Survey, type Works } from './works';
-import { chapterPane, glazing } from './windows';
+import { chapterPane, glazing, ladyPanes } from './windows';
 
 export type { Look } from './works';
 export interface Sun { dir: V3; colour: V3; day: number }
 
 /** The average colour of plain stone in daylight here, against its brightness. */
 const WARM = [1.25, 0.93, 0.67];
-const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 6976, WIDE = 4096, ASIDE = 2048;
+const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7008, WIDE = 4096, ASIDE = 2048;
 const VERTEX: GPUVertexBufferLayout = { arrayStride: VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'unorm16x2' }, { shaderLocation: 2, offset: 16, format: 'uint32' }, { shaderLocation: 3, offset: 20, format: 'float32x2' }] };
-/** Points at which bounced light is gathered: in one bay, in the crossing with its transepts, in the chapter house, and in the cloister. */
-const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54], aside: [44, 36, 28], walk: [52, 68, 12] };
-const all = <T>(make: (s: Store) => T): Record<Store, T> => ({ bay: make('bay'), cross: make('cross'), aside: make('aside'), walk: make('walk') });
+/** Points at which bounced light is gathered: in one bay, in the crossing with its transepts, in the chapter house, in the cloister, and in the Lady chapel. */
+const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54], aside: [44, 36, 28], walk: [52, 68, 12], lady: [26, 56, 28] };
+const all = <T>(make: (s: Store) => T): Record<Store, T> => ({ bay: make('bay'), cross: make('cross'), aside: make('aside'), walk: make('walk'), lady: make('lady') });
 interface Loaded { vertices: GPUBuffer; index: GPUBuffer; count: number }
 /** A run of an index list that can be left out by itself: what it belongs to, and the box round it. */
 interface Run { levels: { first: number; count: number }[]; rooms: Room[]; box: [V3, V3] }
@@ -95,7 +95,7 @@ export class Nave {
   private bounce: Partial<Record<Store, GPUTexture[][]>> = {};
   private maps: Partial<Record<Store, GPUTexture>> = {}; private glass!: GPUTexture; private lettering!: GPUTexture; private painting!: GPUTexture; private stations!: GPUTexture;
   private samplers!: { wrapY: GPUSampler; compare: GPUSampler; filtered: GPUSampler };
-  private frames: GPUBuffer[] = []; /** By which half of each store of light holds the latest, then by frame. */ private groups: GPUBindGroup[][][] = []; /** The same for the chapter house and the cloister, whose stores take the place of the crossing's. */ private apartGroups: Partial<Record<Apart, GPUBindGroup[][]>> = {};
+  private frames: GPUBuffer[] = []; /** The same for the Lady chapel, which uses the shaders of the chapter house, with its own numbers in the place of that one's. */ private ladyFrames: GPUBuffer[] = []; /** By which half of each store of light holds the latest, then by frame. */ private groups: GPUBindGroup[][][] = []; /** The same for the wings, whose stores take the place of the crossing's. */ private apartGroups: Partial<Record<Apart, GPUBindGroup[][]>> = {};
   private probeGroups: Partial<Record<Store, GPUBindGroup[]>> = {}; private probeJobs!: Record<Store, GPUBuffer>; private filmSettings!: GPUBuffer;
   private adapted = false; /** How much the eye makes of each colour: it gets used to the tint of coloured light, but not wholly. */ private balance: V3 = [1, 1, 1]; private metered = 0;
   private rounds = all(() => 0); private litFor = ''; /** Whether light is still finding its way round after the sun moved, so that older frames show it wrongly. */ private brightening = false;
@@ -162,10 +162,10 @@ export class Nave {
     this.gables = { north: gableOf(plan.arms.crossing, 'north'), south: gableOf(plan.arms.crossing, 'south') };
     this.grids = all((s) => gridOf(fieldOf(plan, s))); this.held = new Map(works.items.map((item) => [item.name, { item, least: Infinity, seen: 0 }]));
     // Whatever might stand between the sun and the crossing or the eastern arm. The chapter house counts for the cloister too, or the sun would come in at the doorway between them.
-    const pick = (f: (q: Part) => boolean) => parts.flatMap((q, i) => (f(q) ? [i] : [])), wing = (q: Part) => ['chapter', 'walk', 'outside', 'sky'].includes(q.kind);
-    this.casters = { bay: pick((q) => q.mesh === 'bay' || q.mesh === 'quire'), cross: pick((q) => !wing(q) && (q.rooms.includes('crossing') || q.at[1] - c.y > -c.half - 4 * plan.bay)), aside: pick((q) => q.kind === 'chapter'), walk: pick((q) => ['walk', 'outside', 'chapter'].includes(q.kind)) };
+    const pick = (f: (q: Part) => boolean) => parts.flatMap((q, i) => (f(q) ? [i] : [])), wing = (q: Part) => ['chapter', 'lady', 'walk', 'outside', 'sky'].includes(q.kind);
+    this.casters = { bay: pick((q) => q.mesh === 'bay' || q.mesh === 'quire'), cross: pick((q) => !wing(q) && (q.rooms.includes('crossing') || q.at[1] - c.y > -c.half - 4 * plan.bay)), aside: pick((q) => q.kind === 'chapter'), walk: pick((q) => ['walk', 'outside', 'chapter'].includes(q.kind)), lady: pick((q) => q.kind === 'lady') };
     const U = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
-    this.frames = [0, 1, 2].map(() => d.createBuffer({ size: FRAME, usage: U })); this.probeJobs = all(() => d.createBuffer({ size: 48, usage: U })); this.filmSettings = d.createBuffer({ size: 128, usage: U });
+    [this.frames, this.ladyFrames] = [0, 1].map(() => [0, 1, 2].map(() => d.createBuffer({ size: FRAME, usage: U }))); this.probeJobs = all(() => d.createBuffer({ size: 48, usage: U })); this.filmSettings = d.createBuffer({ size: 128, usage: U });
     this.samplers = { wrapY: d.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeV: 'repeat' }), compare: d.createSampler({ compare: 'greater-equal', magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat' }), filtered: d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }) };
     this.carvings = new Carvings(d, baker, l.carved, works.salt, lean);
     const g = glazing(plan, parts, furniture.bays.map((b) => b.windows), furniture.pictures); this.panes = this.load(g.mesh.pack());
@@ -181,15 +181,15 @@ export class Nave {
   private open(s: Store) {
     const { d, l } = this, { lean } = this.works, [x, y, z] = this.grids[s].dims, A = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING, V = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING;
     this.volumes[s] = d.createTexture({ size: [x, y, s === 'bay' ? z * this.stores : z], dimension: '3d', format: HDR, usage: V });
-    this.maps[s] = d.createTexture({ size: { bay: [SHADOW[0], SHADOW[1] * this.stores], cross: [WIDE, WIDE], aside: [ASIDE, ASIDE], walk: lean ? [WIDE / 2, WIDE / 2] : [WIDE, WIDE] }[s], format: SHADE, usage: A });
+    this.maps[s] = d.createTexture({ size: { bay: [SHADOW[0], SHADOW[1] * this.stores], cross: [WIDE, WIDE], aside: [ASIDE, ASIDE], lady: [ASIDE, ASIDE], walk: lean ? [WIDE / 2, WIDE / 2] : [WIDE, WIDE] }[s], format: SHADE, usage: A });
     const b = (this.bounce[s] = [0, 1].map(() => [0, 1, 2].map(() => d.createTexture({ size: this.probes(s), dimension: '3d', format: HDR, usage: V }))));
     this.probeGroups[s] = b.map((t) => d.createBindGroup({ layout: l.probes, entries: [{ binding: 0, resource: { buffer: this.probeJobs[s] } }, ...this.many(1, t)] })); this.side[s] = 0; this.castFor[s] = '';
-    if (s === 'aside' || s === 'walk') this.apartGroups[s] = b.map((t) => this.frames.map((buffer) => this.bound(buffer, this.bounce.bay![0], [this.volumes[s]!, ...t, this.maps[s]!])));
+    if (s === 'aside' || s === 'walk' || s === 'lady') this.apartGroups[s] = b.map((t) => (s === 'lady' ? this.ladyFrames : this.frames).map((buffer) => this.bound(buffer, this.bounce.bay![0], [this.volumes[s]!, ...t, this.maps[s]!])));
   }
   /** Take down a wing that is far away, to make room. */
-  private close() {
-    const gone = (q: Part) => !!APART[q.rooms[0]];
-    for (const s of ['aside', 'walk'] as const) { for (const t of [this.volumes[s], this.maps[s], ...(this.bounce[s] ?? []).flat()]) t?.destroy(); delete this.volumes[s]; delete this.maps[s]; delete this.bounce[s]; delete this.probeGroups[s]; delete this.apartGroups[s]; this.lights[s] = { state: 'cold', round: 0 }; }
+  private close(stores: Apart[]) {
+    const gone = (q: Part) => { const s = APART[q.rooms[0]]; return !!s && stores.includes(s); };
+    for (const s of stores) { for (const t of [this.volumes[s], this.maps[s], ...(this.bounce[s] ?? []).flat()]) t?.destroy(); delete this.volumes[s]; delete this.maps[s]; delete this.bounce[s]; delete this.probeGroups[s]; delete this.apartGroups[s]; this.lights[s] = { state: 'cold', round: 0 }; }
     for (const n of new Set(this.parts.filter(gone).map((q) => q.mesh))) { for (const m of [this.stones[n], this.roofs[n]]) { m?.vertices.destroy(); m?.index.destroy(); } delete this.stones[n]; delete this.roofs[n]; delete this.shells[n]; this.asked.delete(n); this.works.forget(n); }
     this.carvings.drop((i) => gone(this.parts[i]));
   }
@@ -258,7 +258,8 @@ export class Nave {
     if (!lean || calm) for (const n of works.names) if (!this.parts.some((q) => q.mesh === n && APART[q.rooms[0]])) wanted.add(n);
     for (const s of light) for (const n of works.needs(s)) wanted.add(n);
     for (const n of wanted) this.want(n);
-    if (lean && this.lights.aside.state !== 'cold' && !light.has('aside') && far('chapter') > 14) this.close();
+    if (lean && this.lights.aside.state !== 'cold' && !light.has('aside') && far('chapter') > 14) this.close(['aside', 'walk']);
+    if (lean && this.lights.lady.state !== 'cold' && !light.has('lady') && far('ladyBay') > 14) this.close(['lady']);
 
     // Light, one store at a time, those that show first.
     let burning = false;
@@ -426,17 +427,20 @@ export class Nave {
   /** `film` is the size of the picture, `inner` of what is shaded, and `jitter` how far to shift it, in its own pixels. */
   private writeFrame(which: number, k: Look, sun: Sun, aspect: number, film: [number, number], inner: [number, number], jitter: [number, number]) {
     const { plan, grids } = this, key = sun.dir.join(); if (key !== this.aimedFor) { this.aimedFor = key; this.aims = all((s) => (s === 'bay' ? [] : this.aimWide(sun.dir, this.casters[s], s === 'walk' ? plan.cross.tower.ridge + 11 : Infinity))); }
-    const v = grids.bay, x = grids.cross, o = grids.aside, y = grids.walk, g0 = plan.cloister, h = plan.chapter, c = plan.cross, m = which ? -1 : 1, plane = which === 2 ? this.furniture.pool!.at[2] : 0, b = eyeOf(k, aspect), flip = (a: V3): V3 => [a[0], a[1], a[2] * m], eye: V3 = which ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, r = flip(b.right), u = flip(b.up), z = flip(b.back), ty = Math.tan(k.fov / 2), tx = ty * aspect, f = new Float32Array(FRAME / 4);
-    f.set(this.matrix(eye, r, u, z, tx, ty, (jitter[0] / inner[0]) * 2, (jitter[1] / inner[1]) * 2, which ? plane + 0.004 : undefined));
+    const v = grids.bay, x = grids.cross, y = grids.walk, g0 = plan.cloister, h = plan.chapter, c = plan.cross, m = which ? -1 : 1, plane = which === 2 ? this.furniture.pool!.at[2] : 0, b = eyeOf(k, aspect), flip = (a: V3): V3 => [a[0], a[1], a[2] * m], eye: V3 = which ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, r = flip(b.right), u = flip(b.up), z = flip(b.back), ty = Math.tan(k.fov / 2), tx = ty * aspect, f = new Float32Array(FRAME / 4);
+    f.set(this.matrix(eye, r, u, z, tx, ty, (jitter[0] / inner[0]) * 2, (jitter[1] / inner[1]) * 2, which === 1 ? -0.4 : which ? plane + 0.004 : undefined));
     const s = sun.dir, ky = s[1] / s[0], kz = s[2] / s[0], arms = [plan, plan.arms.quire, plan.arms.crossing].map((q) => panesOf(q)), g = arms[0], { pictures } = this.furniture, names = ['nave', 'quire', 'crossing'] as const, gable = this.gables.south, sisters = this.gables.north;
     f.set([...eye, (2 * ty) / film[1], ...r, tx, ...u, ty, ...z, this.count, ...s, plan.bay, ...sun.colour, (this.count * 0.61803) % 1, ky, kz, -13 * kz - 1, 13 * kz + plan.tall + 1], 16);
-    f.set([g.aisle.x, g.clerestory.x, plan.strings[1] + 0.3, plan.warmth, ...arms.flatMap(({ aisle: a }) => [a.a, a.z0, a.z1, 0]), ...arms.flatMap(({ clerestory: a }, i) => [a.a, a.z0, a.z1, pictures.upper[names[i]]]), ...v.lo, plan.strings[1] + 0.12, ...v.size, 0.8, (-plan.reach - 0.5) * plan.bay, eastEnd(plan), plan.limewash, plan.painted, plane, inner[0] / film[0], -plan.reach, this.time, ...plan.stone, plan.floor, which ? 1 : 0, sun.day, ...inner,
+    const head = [g.aisle.x, g.clerestory.x, plan.strings[1] + 0.3, plan.warmth, ...arms.flatMap(({ aisle: a }) => [a.a, a.z0, a.z1, 0]), ...arms.flatMap(({ clerestory: a }, i) => [a.a, a.z0, a.z1, pictures.upper[names[i]]]), ...v.lo, plan.strings[1] + 0.12, ...v.size, 0.8, (-plan.reach - 0.5) * plan.bay, eastEnd(plan), plan.limewash, plan.painted, plane, inner[0] / film[0], -plan.reach, this.time, ...plan.stone, plan.floor, which ? 1 : 0, sun.day, ...inner,
       c.y, c.half, c.ends[1], c.gable + END_DEPTH, c.glass, g.clerestory.x, c.tower.glass, c.tower.base, c.tower.up, c.tower.apart, c.ends.length - 2, c.quire, ...sisters.picture, pictures.sisters, ...gable.picture, pictures.gable,
-      -x.size[0], -c.half - 2.7, x.lo[2], 0, 2 * x.size[0], 2 * c.half + 5.4, x.size[2], 0, ...x.size, this.stores, ...this.aims.cross,
-      o.lo[0] + h.x, o.lo[1] + h.y, o.lo[2], 0, ...o.size, 0, ...this.aims.aside, h.x, h.y, h.glass, h.wall, ...chapterPane(h), pictures.chapter,
-      y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], 0, ...y.size, 0, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.fixed], 44);
+      -x.size[0], -c.half - 2.7, x.lo[2], 0, 2 * x.size[0], 2 * c.half + 5.4, x.size[2], 0, ...x.size, this.stores, ...this.aims.cross];
+    /** A room with a store to itself: where that is, and `other`, a picture for every second window. */
+    const apart = (s: 'aside' | 'lady', [ax, ay]: [number, number], other: number, house: number[], pane: number[], nook: number[]) => { const { lo, size } = grids[s]; return [lo[0] + ax, lo[1] + ay, lo[2], other, ...size, 0, ...this.aims[s], ...house, ...pane, ...nook]; }, e = plan.lady, panes = ladyPanes(e), aside = apart('aside', [h.x, h.y], 0, [h.x, h.y, h.glass, h.wall], [...chapterPane(h), pictures.chapter], Array(8).fill(0));
+    f.set([...head, ...aside,
+      y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], 0, ...y.size, 0, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.fixed], 44); const from = 44 + head.length;
     this.pages.forEach(({ slots }, i) => new Uint8Array(f.buffer).set(slots, FRAME - (2 - i) * PAGES));
     this.d.queue.writeBuffer(this.frames[which], 0, f);
+    if (this.volumes.lady) { f.set(apart('lady', [e.x, e.y], pictures.lady.sides[1], [e.x, e.y + e.long / 2, e.half + e.deep, e.half], [...panes.side, pictures.lady.sides[0]], [1, e.y, e.bay, e.y + e.long + e.deep, ...panes.east, pictures.lady.east]), from); this.d.queue.writeBuffer(this.ladyFrames[which], 0, f); }
   }
 
   /** What never changes in a frame: where each piece stands, and what is in each bay. */
@@ -449,22 +453,22 @@ export class Nave {
     const raw = new ArrayBuffer(48), dims = this.probes(store); new Uint32Array(raw).set([...dims, this.turns[store]++]); this.phase++; new Float32Array(raw)[4] = blend; new Uint32Array(raw)[5] = share; new Float32Array(raw).set([(this.phase * 0.7548) % 1, (this.phase * 0.5698) % 1], 6); new Uint32Array(raw)[8] = STORES.indexOf(store); new Uint32Array(raw)[9] = rays;
     this.d.queue.writeBuffer(this.probeJobs[store], 0, raw);
     const pass = enc.beginComputePass();
-    pass.setPipeline(this.p.run[store === 'walk' ? 'gatherWalk' : store === 'aside' ? 'gatherAside' : 'gather']!); pass.setBindGroup(0, this.frameGroup(0, store === 'walk' || store === 'aside' ? store : undefined)); pass.setBindGroup(1, this.probeGroups[store]![1 - this.side[store]]);
+    pass.setPipeline(this.p.run[store === 'walk' ? 'gatherWalk' : store === 'aside' || store === 'lady' ? 'gatherAside' : 'gather']!); pass.setBindGroup(0, this.frameGroup(0, store === 'walk' || store === 'aside' || store === 'lady' ? store : undefined)); pass.setBindGroup(1, this.probeGroups[store]![1 - this.side[store]]);
     pass.dispatchWorkgroups(...(dims.map((n) => Math.ceil(n / 4)) as V3)); pass.end();
     this.side[store] = 1 - this.side[store];
   }
 
   /** Redraw the shadow maps for which the sun has moved or more has been built. Those that do not show can wait until the sun stops. */
   private castShadows(enc: GPUCommandEncoder, sun: Sun, shows: Record<Store, boolean>) {
-    const key = sun.dir.join(), moved = key !== this.sunFor, into = (map: GPUTexture, name: Pipes, draw: (put: (m: Loaded, count: number, first: number, level?: Piece) => void, pass: GPURenderPassEncoder) => void) => {
+    const key = sun.dir.join(), moved = key !== this.sunFor, into = (map: GPUTexture, name: Pipes, draw: (put: (m: Loaded, count: number, first: number, level?: Piece) => void, pass: GPURenderPassEncoder) => void, buffer = this.frames[0]) => {
       const pass = enc.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: map.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 } });
-      pass.setPipeline(this.p.draw[name]!); pass.setBindGroup(0, this.d.createBindGroup({ layout: this.l.only, entries: [{ binding: 0, resource: { buffer: this.frames[0] } }] }));
+      pass.setPipeline(this.p.draw[name]!); pass.setBindGroup(0, this.d.createBindGroup({ layout: this.l.only, entries: [{ binding: 0, resource: { buffer } }] }));
       draw((m, count, first, level = { first: 0, count: m.count }) => { if (!level.count) return; pass.setVertexBuffer(0, m.vertices); pass.setIndexBuffer(m.index, 'uint32'); pass.drawIndexed(level.count, count, level.first, 0, first); }, pass);
       pass.end();
     };
     this.sunFor = key; const due = (s: Store) => { if (!this.maps[s] || this.castFor[s] === key || !(shows[s] || !moved)) return false; this.castFor[s] = key; return true; };
     if (due('bay')) into(this.maps.bay!, 'shadow', (put, pass) => { (['bay', 'quire'] as const).slice(0, this.stores).forEach((n, i) => { const m = this.stones[n], roof = this.roofs[n]; pass.setViewport(0, i * SHADOW[1], ...SHADOW, 0, 1); if (m) put(m, 13, 0, m.levels[1]); if (roof) put(roof, 13, 0); }); });
-    for (const [s, name] of [['cross', 'wide'], ['aside', 'wideAside'], ['walk', 'wideWalk']] as const) if (this.p.draw[name] && due(s)) into(this.maps[s]!, name, (put) => { for (const i of this.casters[s]) { const { mesh } = this.parts[i], m = this.stones[mesh], roof = this.roofs[mesh]; if (m) put(m, 1, i, m.levels[2]); if (roof) put(roof, 1, i); } });
+    for (const [s, name] of [['cross', 'wide'], ['aside', 'wideAside'], ['lady', 'wideAside'], ['walk', 'wideWalk']] as const) if (this.p.draw[name] && due(s)) into(this.maps[s]!, name, (put) => { for (const i of this.casters[s]) { const { mesh } = this.parts[i], m = this.stones[mesh], roof = this.roofs[mesh]; if (m) put(m, 1, i, m.levels[2]); if (roof) put(roof, 1, i); } }, (s === 'lady' ? this.ladyFrames : this.frames)[0]);
     return moved;
   }
 
@@ -479,11 +483,11 @@ export class Nave {
     const roll = this.accumulated > 1 ? this.films.length - 1 : 0, film = this.films[roll], held = roll === this.lastFilm ? still : 0; // a film of another size has to be fitted to this one, as after a move
     const turn = (this.count % 1024) + 1, jitter: [number, number] = [halton(turn, 2), halton(turn, 3)];
     for (const which of this.furniture.pool ? [0, 1, 2] : [0, 1]) this.writeFrame(which, k, sun, aspect, film.size, inner, jitter);
-    const eye: Eye = eyeOf(k, aspect), b = eye, { plan, parts } = this, sight = new Sight(eye, plan, undefined, this.showAll), dark = (['chapter', 'walk', 'outside'] as const).filter((room) => !this.opened(room)); sight.shut(dark);
-    const enc = d.createCommandEncoder(), crossing = sight.rooms.crossing.length > 0, house = sight.rooms.chapter.length > 0, walk = sight.rooms.walk.length > 0, moved = this.castShadows(enc, sun, { bay: true, cross: crossing || sight.rooms.quire.length > 0, aside: house, walk });
+    const eye: Eye = eyeOf(k, aspect), b = eye, { plan, parts } = this, sight = new Sight(eye, plan, undefined, this.showAll), dark = (['chapter', 'walk', 'outside', 'lady'] as const).filter((room) => !this.opened(room)); sight.shut(dark);
+    const enc = d.createCommandEncoder(), crossing = sight.rooms.crossing.length > 0, house = sight.rooms.chapter.length > 0, walk = sight.rooms.walk.length > 0, lady = sight.rooms.lady.length > 0, moved = this.castShadows(enc, sun, { bay: true, cross: crossing || sight.rooms.quire.length > 0, aside: house, walk, lady });
     // Bounced light is gathered only where it shows, one store at a time, and only until it has settled after the sun moved.
     if (sun.dir.join() !== this.litFor) { this.litFor = sun.dir.join(); const from = this.last ? 0 : 100; this.rounds = all(() => from); } // `kindle` has done most of it for the first frame
-    { const aisled = sight.rooms.nave.length + sight.rooms.quire.length > 0, wanted = STORES.filter((s) => ({ cross: crossing, bay: aisled, aside: house, walk }[s]) && this.lights[s].state === 'lit' && this.rounds[s] < LONG).sort((x, y) => this.rounds[x] - this.rounds[y])[0]; this.brightening = !!wanted && this.rounds[wanted] < 90; if (this.brightening) this.accumulated = 0; if (wanted) {
+    { const aisled = sight.rooms.nave.length + sight.rooms.quire.length > 0, wanted = STORES.filter((s) => ({ cross: crossing, bay: aisled, aside: house, walk, lady }[s]) && this.lights[s].state === 'lit' && this.rounds[s] < LONG).sort((x, y) => this.rounds[x] - this.rounds[y])[0]; this.brightening = !!wanted && this.rounds[wanted] < 90; if (this.brightening) this.accumulated = 0; if (wanted) {
       // Quickly at first, to be rid of the light from where the sun was, then averaging to be rid of the mottling.
       const share = moved ? 2 : still > 3 ? 3 : 8, over = this.rounds[wanted] / 8; this.rounds[wanted] += 8 / share; this.light(enc, wanted, share * (lean ? 2 : 1), // faster while nothing moves, and there is time to spare
         moved ? 0.35 : over < 3 ? 0.6 : over < 8 ? 0.3 : 1 / (over - 4));
@@ -496,7 +500,7 @@ export class Nave {
     const plain = (near: number, slack: number, errors = lean ? LEAN : ERRORS) => plainest(errors, near, scale, slack);
     const inView = (s: Sight, mirror?: number) => parts.flatMap((q, i) => ((mirror === undefined || APART[q.rooms[0]] !== 'walk') && this.stones[q.mesh] && s.sees(q.rooms, q.box) ? [{ i, q, near: apart(mirror === undefined ? k.eye : [k.eye[0], k.eye[1], 2 * mirror - k.eye[2]], q.box) }] : [])).sort((x, y) => x.near - y.near);
     // Reflections are drawn only where the floor and the table of water show.
-    const { pool } = this.furniture, c = plan.cross, { x: hx, y: hy, wall } = plan.chapter, floors = [(sight.inside || sight.inWalk) && !this.showAll ? undefined : onLevel(eye, [-c.gable, -(plan.reach + 0.5) * plan.bay], [c.gable, eastEnd(plan)], 0), house ? onLevel(eye, [c.gable, hy - wall], [hx + wall, hy + wall], 0) : undefined].filter((r) => r), level = [undefined, floors.length ? floors.reduce((a, b) => [Math.min(a![0], b![0]), Math.min(a![1], b![1]), Math.max(a![2], b![2]), Math.max(a![3], b![3])]) : undefined, pool && k.eye[2] > pool.at[2] && sight.sees(['nave'], ball(pool.at, pool.long + 0.3)) ? onLevel(eye, [pool.at[0] - 0.45, pool.at[1] - pool.long], [pool.at[0] + 0.45, pool.at[1] + pool.long], pool.at[2]) : undefined];
+    const { pool } = this.furniture, c = plan.cross, { x: hx, y: hy, wall } = plan.chapter, n0 = plan.lady, floors = [(sight.inside || sight.inWalk || sight.inLady) && !this.showAll ? undefined : onLevel(eye, [-c.gable, -(plan.reach + 0.5) * plan.bay], [c.gable, eastEnd(plan)], 0), house ? onLevel(eye, [c.gable, hy - wall], [hx + wall, hy + wall], 0) : undefined, lady ? onLevel(eye, [n0.x - n0.half, eastEnd(plan)], [n0.x + n0.half, n0.y + n0.long], 0) : undefined].filter((r) => r), level = [undefined, floors.length ? floors.reduce((a, b) => [Math.min(a![0], b![0]), Math.min(a![1], b![1]), Math.max(a![2], b![2]), Math.max(a![3], b![3])]) : undefined, pool && k.eye[2] > pool.at[2] && sight.sees(['nave'], ball(pool.at, pool.long + 0.3)) ? onLevel(eye, [pool.at[0] - 0.45, pool.at[1] - pool.long], [pool.at[0] + 0.45, pool.at[1] + pool.long], pool.at[2]) : undefined];
 
     /** 0: the room itself. 1: upside down, for the floor. 2: the same, for the table of water. */
     const scene = (which: 0 | 1 | 2) => {
@@ -542,13 +546,13 @@ export class Nave {
     if (level[2]) scene(2);
     scene(0);
 
-    const flat = (name: Pipes, group: GPUBindGroup, ...to: GPUTexture[]) => { const pass = enc.beginRenderPass({ colorAttachments: to.map((t) => ({ view: t.createView(), loadOp: 'clear', storeOp: 'store' })) }); pass.setPipeline(p.draw[name]!); pass.setBindGroup(0, this.frameGroup(0, name === 'hazeWalk' ? 'walk' : name === 'hazeAside' ? 'aside' : undefined)); pass.setBindGroup(1, group); pass.draw(3); pass.end(); };
+    const flat = (name: Pipes, group: GPUBindGroup, ...to: GPUTexture[]) => { const pass = enc.beginRenderPass({ colorAttachments: to.map((t) => ({ view: t.createView(), loadOp: 'clear', storeOp: 'store' })) }); pass.setPipeline(p.draw[name]!); pass.setBindGroup(0, this.frameGroup(0, name === 'hazeWalk' ? 'walk' : name === 'hazeAside' ? (sight.inLady ? 'lady' : 'aside') : undefined)); pass.setBindGroup(1, group); pass.draw(3); pass.end(); };
     // How much to trust what was seen before: less when the light changes or a carving has just been cut finer.
     const n = this.count % 2, from = `from ${this.lastFilm}${1 - n}`, dimmed = bright !== this.lastSun, cut = this.carvings.version !== this.lastVersion, most = !this.last ? 0 : dimmed ? 4 : cut ? 6 : this.brightening ? 8 : still ? 400 : 12;
     const view = this.matrix(k.eye, b.right, b.up, b.back, eye.tanX, eye.tanY);
     d.queue.writeBuffer(this.filmSettings, 0, Float32Array.from([this.exposure, 0.055, most, this.last ? held : 0, jitter[0], -jitter[1], dimmed ? 1 : 0, 0, ...inner, ...film.size, ...(this.last ?? view), ...this.balance, 0]));
     this.last = Float32Array.from(view); this.lastSun = bright; this.lastVersion = this.carvings.version; this.lastFilm = roll;
-    this.outdoors = sight.inWalk; flat(sight.inWalk ? 'hazeWalk' : sight.inside ? 'hazeAside' : 'haze', this.post.haze, this.t.dust);
+    this.outdoors = sight.inWalk; flat(sight.inWalk ? 'hazeWalk' : sight.inside || sight.inLady ? 'hazeAside' : 'haze', this.post.haze, this.t.dust);
     flat('resolve', this.post[`resolve ${from}`], film.seen[n], film.far[n]);
     flat('settle', this.post[`settle ${from}`], film.air[n]);
     flat('gatherUp', this.post[`gatherUp${roll}${n}`], film.whole);
@@ -605,7 +609,7 @@ export class Nave {
     for (const m of [...Object.values(this.stones), ...Object.values(this.roofs), ...[...this.held.values()].map((h) => h.mesh), this.panes]) { m?.vertices.destroy(); m?.index.destroy(); }
     for (const t of [...Object.values(this.volumes), ...Object.values(this.maps), this.glass, this.lettering, this.painting, this.stations, ...Object.values(this.bounce).flat(2), ...Object.values(this.t)]) t.destroy();
     for (const f of this.films) dropFilm(f);
-    for (const b of [...this.frames, ...Object.values(this.probeJobs), this.filmSettings]) b.destroy();
+    for (const b of [...this.frames, ...this.ladyFrames, ...Object.values(this.probeJobs), this.filmSettings]) b.destroy();
   }
 }
 const dropFilm = (f: Film) => { for (const t of [...f.seen, ...f.far, ...f.air, f.whole, ...f.bloom]) t.destroy(); };

@@ -20,7 +20,12 @@ fn emit(v: In, p0: vec3f) -> Out {
 }
 /** Everything is drawn where its entry in `F.places` puts it. The last one leaves it where it is. */
 fn put(p: vec3f, i: u32) -> vec3f { let t = F.places[i]; return vec3f(t.x * p.x - t.y * p.y + t.z, t.y * p.x + t.x * p.y + t.w, p.z); }
-@vertex fn vs(v: In) -> Out { var o = emit(v, put(v.p, v.i)); let t = F.places[v.i]; o.n = vec3f(t.x * o.n.x - t.y * o.n.y, t.y * o.n.x + t.x * o.n.y, o.n.z); return o; }
+/**
+ * In a mirror, what stands on the floor goes on down below it. The floor blurs what it reflects, so next to a wall it also looks a little past the wall's foot, and would
+ * otherwise see windows on the far side. The floor itself faces away from that eye and is never drawn.
+ */
+fn rooted(p: vec3f) -> vec3f { return vec3f(p.xy, p.z - select(0.0, 0.4, F.extra.x > 0.5 && p.z < 0.001)); }
+@vertex fn vs(v: In) -> Out { var o = emit(v, rooted(put(v.p, v.i))); let t = F.places[v.i]; o.n = vec3f(t.x * o.n.x - t.y * o.n.y, t.y * o.n.x + t.x * o.n.y, o.n.z); return o; }
 
 /** For the pass that lays down depth alone. */
 @fragment fn fsNothing() -> @location(0) vec4f { return vec4f(0.0); }
@@ -296,6 +301,11 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
         let c = mix(mix(vec3f(0.9, 0.6, 0.22), vec3f(0.27, 0.075, 0.035), clay * 0.85), vec3f(0.5, 0.44, 0.34), ground);
         return Surface(c * mix(vec3f(1.0), vec3f(0.5, 0.42, 0.3), dirt), select(0.36, 0.8, clay > 0.5), scarred(p, normalize(n - (g - n * dot(g, n)) / e * 0.0011 * seen(0.03, px)), px, in.wear * 0.6));
       }
+      if (in.layer == 6) {
+        // Bronze from a modern foundry: brown, even, brighter where hands or the light have been, and gone a little green where it is shut in.
+        let mottle = noise(turned * 5.0) * 0.6 + noise(turned * 23.0) * 0.4; let green = smoothstep(0.75, 0.35, in.open) * smoothstep(0.35, 0.65, mottle);
+        return Surface(mix(mix(vec3f(0.23, 0.135, 0.068), vec3f(0.4, 0.25, 0.125), smoothstep(0.35, 0.75, mottle)), vec3f(0.13, 0.17, 0.12), 0.6 * green), 0.42, normalize(n - (g - n * dot(g, n)) / e * 0.00022 * seen(0.03, px)));
+      }
       if (in.layer > 0) {
         // Organ pipes: smooth, streaked with dust, and from 1 to 3 painted with chevrons, lozenges or leaves climbing in turn.
         let streak = noise(vec3f(p.xy * 60.0, p.z * 2.0)); let gold = mix(vec3f(0.93, 0.6, 0.2), vec3f(0.5, 0.31, 0.11), clamp(0.55 * dull + 0.5 * streak - 0.1, 0.0, 1.0)); var c = gold;
@@ -329,12 +339,14 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       return Surface(mix(bare, faded, select(kept * 0.9, 0.0, in.layer > 7)), select(0.8, 0.45, (in.layer & 3) == 3), scarred(p, n, px, 0.35)); // 8 is bare stone
     }
     case 21u, 22u: {
-      let level = normalize(vec3f(-n0.y, n0.x, 0.0) + vec3f(0.0, 1e-3, 0.0)); let grain = select(vec3f(0.0, 0.0, 1.0), select(level, vec3f(0.0, 1.0, 0.0), abs(n0.z) > 0.7), in.layer == 1); let o = oak(p, grain, px, abs(dot(n0, grain)));
+      let level = normalize(vec3f(-n0.y, n0.x, 0.0) + vec3f(0.0, 1e-3, 0.0)); let grain = select(vec3f(0.0, 0.0, 1.0), select(level, vec3f(0.0, 1.0, 0.0), abs(n0.z) > 0.7), (in.layer & 1) == 1); let o = oak(p, grain, px, abs(dot(n0, grain)));
       let dust = in.wear * clamp(1.0 - in.open, 0.0, 1.0); var c = o.colour * mix(1.0, 0.5, dust) * (0.85 + 0.35 * noise(p * 2.3)); var r = o.rough + 0.2 * dust;
       if (in.material == 22u) {
         let g = vec2f(in.uv.x * 5.0, in.uv.y / 0.13 + 0.5 * f32(i32(floor(in.uv.x * 5.0)) & 1)); let f = (fract(g) - 0.5) * 0.13; let l = length(f); let star = 0.012 + 0.015 * pow(abs(cos(atan2(f.y, f.x) * 3.0)), 3.0);
         c = mix(vec3f(0.035, 0.085, 0.27) * (0.8 + 0.4 * noise(p * 17.0)), vec3f(0.72, 0.48, 0.15), smoothstep(0.002 + px, 0.0, l - star) * min(0.03 / px, 1.0)) * (0.7 + 0.3 * in.open); r = 0.55;
       }
+      else if (in.layer > 3) { c = vec3f(0.52, 0.4, 0.27) * clamp(0.62 + dot(c, vec3f(1.6)), 0.6, 1.15); r = 0.5; } // pale, and only oiled
+      else if (in.layer > 1) { c *= vec3f(0.5, 0.34, 0.27); r = 0.3 + 0.25 * dust; } // dark, and polished by three centuries of vergers
       return Surface(c, r, scarred(p, n, px, in.wear * 0.5));
     }
     case 23u: {

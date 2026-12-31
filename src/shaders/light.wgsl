@@ -31,10 +31,11 @@ struct Frame {
   crossStone: vec4f,               // size of its volume of distances, which holds the south half, both ways from the middle; w: how many arms have a store of their own
   wide: array<vec4f, 3>,           // rows of the matrix that takes a point to the crossing's shadow map: across, down, towards the sun
   wideScale: vec4f,                // metres to a whole map, across, down and in depth
-  asideLo: vec4f, asideSize: vec4f, // box of the chapter house's light and distances
+  asideLo: vec4f, asideSize: vec4f, // box of the chapter house's light and distances. When the Lady chapel is drawn, all this up to `nook` is about that, and asideLo.w is the picture in every second window
   asideWide: array<vec4f, 3>, asideScale: vec4f, // as `wide`, for its own shadow map
   house: vec4f,                    // middle of the chapter house, and from there to its glass and to the faces of its walls
   housePane: vec4f,                // its windows: half-width, bottom, top and picture
+  nook: array<vec4f, 2>,           // 1 in the Lady chapel, where its first bay starts, how long each is, and where the glass over its altar is; then that window: half-width, bottom, top and picture
   walkLo: vec4f, walkSize: vec4f,  // box of the cloister's light and distances
   walkWide: array<vec4f, 3>, walkScale: vec4f, // as `wide`, for the map that covers the cloister and what shows over it
   garth: vec4f,                    // middle of the garden, how far it reaches from there, and what is in it: 0 a cross, 1 a well, 2 a labyrinth
@@ -63,7 +64,7 @@ struct Frame {
 override CROSSING: bool = true;
 /** False in the shaders for the nave alone. The eastern arm is furnished, so its sunlight is checked against the crossing's shadow map, which has everything that stands there. */
 override EAST: bool = true;
-/** True in the shaders for the chapter house, which has a store of light to itself. It is bound where the crossing's would be. */
+/** True in the shaders for the chapter house and the Lady chapel, each of which has a store of light to itself. It is bound where the crossing's would be. */
 override ASIDE: bool = false;
 /** True in the shaders for the cloister, its garden and the outside of the church, which have another. `ASIDE` is then true as well. */
 override WALK: bool = false;
@@ -159,8 +160,16 @@ fn facet(r: vec2f) -> vec3f {
   return select(vec3f(0.0, s.y, a.y), vec3f(s.x, 0.0, a.x), a.x > a.y);
 }
 /** Colour of the glass in its walls. p lies on the glass, or nearly. */
-fn houseGlass(p: vec3f, blur: f32) -> vec3f { let r = p.xy - F.house.xy; let n = facet(r); return pane(dot(vec2f(-n.y, n.x), r), p.z, F.housePane.xyz, i32(F.housePane.w), blur); }
+fn houseGlass(p: vec3f, blur: f32) -> vec3f {
+  if (F.nook[0].x > 0.0) {
+    let end = F.nook[1]; if (p.y > F.nook[0].w - 0.1) { return pane(p.x - F.house.x, p.z, end.xyz, i32(end.w), blur); }
+    let u = (p.y - F.nook[0].y) / F.nook[0].z; let k = floor(u); if (u < 0.0) { return vec3f(0.0); }
+    return pane((u - k - 0.5) * F.nook[0].z, p.z, F.housePane.xyz, i32(select(F.housePane.w, F.asideLo.w, fract(k * 0.5) > 0.25)), blur);
+  }
+  let r = p.xy - F.house.xy; let n = facet(r); return pane(dot(vec2f(-n.y, n.x), r), p.z, F.housePane.xyz, i32(F.housePane.w), blur);
+}
 fn houseRay(p: vec3f) -> Ray {
+  if (F.nook[0].x > 0.0) { let side = (F.house.x + F.house.z - p.x) / F.sun.x; let t = select(side, min(side, (F.nook[0].w - p.y) / max(F.sun.y, 1e-4)), F.sun.y > 1e-4); return Ray(houseGlass(p + F.sun * t, max(t, 0.0) / 107.0), true); }
   let r = p.xy - F.house.xy; let s = F.sun.xy; let g = select(vec2f(-1.0), vec2f(1.0), s >= vec2f(0.0)); let a = max(abs(s), vec2f(1e-5));
   var t = min((F.house.z - g.x * r.x) / a.x, (F.house.z - g.y * r.y) / a.y); t = min(t, (F.house.z - dot(g, r) * 0.70711) / ((a.x + a.y) * 0.70711));
   let k = (a.x - a.y) * 0.70711; if (abs(k) > 1e-4) { t = min(t, (F.house.z - sign(k) * (g.x * r.x - g.y * r.y) * 0.70711) / abs(k)); }
@@ -261,9 +270,9 @@ fn tombGap(p: vec3f, k: i32) -> f32 { return min(boxGap(p, F.bays[k].lo0.xyz, F.
 
 /** Light of the candle stands, which reaches a few metres. */
 fn candleLight(p: vec3f, n: vec3f) -> vec3f {
-  if (ASIDE) { return vec3f(0.0); }
-  var e = 0.0; let k = bayOf(p);
-  for (var i = max(k - 1, 0); i <= min(k + 1, 22); i++) {
+  if (ASIDE && (WALK || F.nook[0].x < 0.5)) { return vec3f(0.0); }
+  var e = 0.0; let k = select(bayOf(p), 15, ASIDE); let more = select(1, 0, ASIDE); // the last cell of the eastern arm holds the candles of the Lady chapel
+  for (var i = max(k - more, 0); i <= min(k + more, 22); i++) {
     let c = F.bays[i].candles;
     if (c.w <= 0.0) { continue; }
     let v = c.xyz - p; let d2 = dot(v, v);

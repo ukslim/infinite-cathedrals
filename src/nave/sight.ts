@@ -5,7 +5,8 @@
 import type { V3 } from '../capital';
 import { crownOf, heightAt } from '../geometry/mesh';
 import type { Room } from './layout';
-import { VERGE } from './layout';
+import { eastEnd, VERGE } from './layout';
+import { ALTAR, altarAt } from './choir';
 import type { Plan } from './plan';
 
 /** Left, bottom, right, top; the screen runs from -1 to 1 each way. */
@@ -32,19 +33,24 @@ export function onLevel(e: Eye, [x0, y0]: [number, number], [x1, y1]: [number, n
 }
 
 export class Sight {
-  /** Whether the visitor is in the chapter house. */ readonly inside: boolean; /** Or in the cloister. */ readonly inWalk: boolean;
-  readonly rooms: Record<Room, Rect[]> = { nave: [], crossing: [], quire: [], chapter: [], walk: [], outside: [] };
+  /** Whether the visitor is in the chapter house. */ readonly inside: boolean; /** Or in the cloister. */ readonly inWalk: boolean; /** Or in the Lady chapel. */ readonly inLady: boolean;
+  readonly rooms: Record<Room, Rect[]> = { nave: [], crossing: [], quire: [], chapter: [], lady: [], walk: [], outside: [] };
   /** `mirror`: height of a level mirror in which the building is seen upside down. */
   constructor(private e: Eye, p: Plan, private mirror?: number, /** Draw whatever is on the screen, hidden or not. */ all = false, /** The part of the screen that matters. */ within: Rect = SCREEN) {
     const c = p.cross, q = e.at[1] - c.y, order: Room[] = ['nave', 'crossing', 'quire'], at = q < -VERGE ? 0 : q > VERGE ? 2 : 1;
     // The doorway of the chapter house, where it is narrowest: in the middle of the wall.
     const { door, thick } = p.chapter, x = c.gable + thick, beyond = e.at[0] - x, h = p.chapter, side = -h.narrow - thick, inWalk = (this.inWalk = beyond > 0 && (q < -h.corner - 1.2 || (e.at[0] < h.x - h.wall - thick && q < side))), inside = (this.inside = beyond > 0 && !inWalk);
-    if (all) { for (const r of [...order, 'chapter' as const, 'walk' as const]) this.rooms[r] = [within]; if (beyond > 0) this.rooms.outside = [within]; return; }
+    // The doorway of the Lady chapel, in the middle of the wall as well.
+    const l = p.lady, last = eastEnd(p) + l.thick, inLady = (this.inLady = e.at[1] > last);
+    if (all) { for (const r of [...order, 'chapter' as const, 'walk' as const, 'lady' as const]) this.rooms[r] = [within]; if (beyond > 0) this.rooms.outside = [within]; return; }
     const hole = this.opening([[x, c.y - door.a - 0.02], [x, c.y + door.a + 0.02]], crownOf(door) + 0.02);
     // And its other doorway, on the way to the cloister.
     const mid = p.cloister.mid, gap = this.opening([[mid - door.a - 0.02, c.y + side], [mid + door.a + 0.02, c.y + side]], crownOf(door) + 0.02);
     const through = (a: Room, b: Room, hole: Rect | undefined) => { if (hole && !this.rooms[b].includes(within)) for (const w of this.rooms[a]) { const m = meet(w, hole); if (m) this.rooms[b].push(m); } };
-    this.rooms[inWalk ? 'walk' : inside ? 'chapter' : order[at]] = [within];
+    const sides = [l.x - l.door.a - 0.02, l.x + l.door.a + 0.02], porch = inLady || !this.screened(p, sides, last) ? this.opening([[sides[0], last], [sides[1], last]], crownOf(l.door) + 0.02) : undefined;
+    this.rooms[inWalk ? 'walk' : inside ? 'chapter' : inLady ? 'lady' : order[at]] = [within];
+    if (Math.abs(e.at[1] - last) < 0.6 && Math.abs(e.at[0] - l.x) < 1.6) this.rooms.quire = this.rooms.lady = [within];
+    if (inLady) through('lady', 'quire', porch);
     if (Math.abs(beyond) < 0.6 && Math.abs(q) < 1.6) this.rooms.crossing = this.rooms.chapter = [within];
     if (beyond > 0 && Math.abs(q - side) < 0.6 && Math.abs(e.at[0] - mid) < 1.6) this.rooms.walk = this.rooms.chapter = [within];
     if (inWalk) through('walk', 'chapter', gap);
@@ -65,7 +71,13 @@ export class Sight {
     for (let i = at; i < 2; i++) pass(i, i + 1);
     if (!inside && !inWalk) through('crossing', 'chapter', hole);
     if (!inWalk) through('chapter', 'walk', gap);
+    if (!inLady) through('quire', 'lady', porch);
     if (beyond > 0) this.rooms.outside = this.rooms.walk;
+  }
+  /** Whether the wall behind the high altar hides all of a doorway in the middle of the east wall. The floor's reflection of it is hidden just as well. */
+  private screened(p: Plan, sides: number[], y: number): boolean {
+    const wall = altarAt(p), [x, from, z] = this.e.at; if (p.lady.x || from > wall - 0.1) return false; const t = (wall - from) / (y - from), most = Math.max(z, crownOf(p.lady.door));
+    return z + (most - z) * t < 4.5 && sides.every((s) => Math.abs(x + (s - x) * t) < ALTAR.half - 0.05);
   }
   /** Nothing can be shown of these rooms yet. */
   shut(rooms: Room[]) { for (const r of rooms) this.rooms[r] = []; }

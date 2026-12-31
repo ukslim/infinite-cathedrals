@@ -330,10 +330,42 @@ fn lights(p: vec2f) -> vec3f {
   if (y > every * 0.14 && y < every * 0.14 + high) { return niche(vec2f(q.x, y - every * 0.14), half, high, vec2f(i + 2.0, t * 5.0 + 2.0), (i32(i) + i32(t)) % 2 == select(1, 0, red0), false); }
   return grisaille(q, abs(q.x) - half, vec2f(i, 0.0)) * leadLine(min(abs(y - every * 0.14), abs(y - every * 0.14 - high)), 0.004);
 }
+/**
+ * "Stella Maris", a modern window for a Lady chapel: one star over dark water. The glass is cut in rings round the star, each ring in pieces that grow with it,
+ * from white at the middle through every blue there is. A pale shape like an almond stands under the star, which may be a figure or only its light, and a path of light comes over the waves.
+ */
+fn star(p: vec2f) -> vec3f {
+  let high = D.rect.z - D.rect.y; let seed = D.eye.z; let at = vec2f((fract(seed * 7.31) - 0.5) * 0.5 * D.rect.x, D.rect.y + high * (0.66 + 0.07 * fract(seed * 3.7)));
+  let points = 7.0 + floor(fract(seed * 5.3) * 6.0); let turn = seed * 1.7;
+  // The water: long waves, closer together the further away they are.
+  let shore = D.rect.y + high * (0.2 + 0.05 * fract(seed * 2.9)) + 0.05 * sin(p.x * 1.3 + seed); let deep = shore - p.y;
+  if (deep > 0.0) {
+    let wave = 0.045 * sin(p.x * 2.1 + seed + deep * 3.0) + 0.02 * sin(p.x * 5.3 - deep * 7.0); let t = sqrt(max(deep + wave, 0.0) / high) * 15.0; let row = floor(t); let r0 = rnd(vec2f(row, 3.0), 41.0);
+    let long = 0.22 + 0.035 * row + 0.16 * r0; let u = (p.x + 0.12 * sin(p.y * 6.0 + row)) / long + r0 * 9.0; let k = vec2f(floor(u), row); let r = rnd(k, 42.0); let q = rnd(k, 43.0);
+    let lead = min(min(fract(t), 1.0 - fract(t)) * 0.1333 * sqrt(max(deep, 0.02) * high), min(fract(u), 1.0 - fract(u)) * long);
+    let path = exp(-pow((k.x + 0.5 - r0 * 9.0) * long - at.x, 2.0) / (0.012 + 0.05 * deep)); var w = mix(vec3f(0.004, 0.02, 0.1), vec3f(0.01, 0.13, 0.26), r); w = mix(w, vec3f(0.03, 0.26, 0.24), step(0.8, q));
+    if (rnd(k, 44.0) < path * 0.75) { w = mix(vec3f(0.3, 0.5, 0.66), vec3f(0.8, 0.68, 0.4), q); }
+    return w * leadLine(lead, 0.0045) * (0.8 + 0.35 * noise(vec3f(p * 11.0, seed)));
+  }
+  // The sky: rings round the star, out of true like rings in a tree.
+  let v = p - at; let a = atan2(v.x, v.y); let r = length(v); let bent = r * (1.0 + 0.05 * sin(a * 3.0 + seed) + 0.03 * sin(a * 5.0 - seed * 2.0)); let step_ = 0.22; let ring = floor(pow(bent / step_, 0.86)); let inner = pow(ring, 1.0 / 0.86) * step_; let outer = pow(ring + 1.0, 1.0 / 0.86) * step_;
+  let cuts = max(points, floor(outer * 6.283 / (0.3 + 0.035 * ring))); let off = rnd(vec2f(ring, 1.0), 45.0); let u = (a / 6.283 + 0.5) * cuts + off; let i = floor(u) % cuts; let id = vec2f(i, ring); let h = rnd(id, 46.0); let g = rnd(id, 47.0);
+  var lead = min(min(bent - inner, outer - bent), min(fract(u), 1.0 - fract(u)) * 6.283 * r / cuts);
+  let mid = (inner + outer) * 0.5; let am = ((i + 0.5 - off) / cuts - 0.5) * 6.283; let far = clamp(mid / (high * 0.62), 0.0, 1.0);
+  // Judged piece by piece, as a glazier would, so that each piece has one colour.
+  var c = mix(mix(vec3f(0.42, 0.62, 0.86), vec3f(0.05, 0.22, 0.74), smoothstep(0.05, 0.4, far)), vec3f(0.008, 0.03, 0.26), smoothstep(0.3, 1.0, far)); c *= 0.7 + 0.65 * h; c = mix(c, vec3f(0.2, 0.08, 0.42), 0.5 * step(0.87, g) * far); c = mix(c, vec3f(0.55, 0.7, 0.8), step(0.965, h) * 0.6);
+  let place = at + vec2f(sin(am), cos(am)) * mid; let low = shore; let tall = (at.y - low) * 0.5; let e = vec2f((place.x - at.x * 0.8) / (0.21 * tall * 1.45), (place.y - low - tall * 0.92) / (tall * 0.92)); let form = abs(e.x) + e.y * e.y;
+  if (form < 1.0) { c = mix(mix(vec3f(0.5, 0.66, 0.86), vec3f(0.84, 0.86, 0.84), h), vec3f(0.3, 0.5, 0.84), smoothstep(0.35, 1.0, form) * 0.8); }
+  // Its rays, cut across the rings.
+  let s = (a + turn) / 6.283 * points; let n = floor(s + 0.5); let long = high * (0.17 + 0.2 * rnd(vec2f((n + points) % points, 9.0), 48.0)); let half = 0.07 * (1.0 - r / long) + 0.004; let across = abs(sin((s - n) * 6.283 / points)) * r;
+  if (r < long && cos((s - n) * 6.283 / points) > 0.0 && r > 0.1) { let edge = across - half; if (edge < 0.0) { c = mix(vec3f(0.94, 0.86, 0.6), vec3f(0.86, 0.56, 0.1), clamp(r / long + 0.2 * (h - 0.5), 0.0, 1.0)); lead = min(lead, -edge); } else { lead = min(lead, edge); } }
+  if (r < 0.2) { c = vec3f(0.95, 0.93, 0.84); lead = abs(r - 0.2); }
+  return c * leadLine(lead, 0.0045) * (0.82 + 0.3 * noise(vec3f(p * 13.0, seed)));
+}
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let p = vec2f((in.uv.x * 2.0 - 1.0) * D.rect.x, mix(D.rect.z, D.rect.y, in.uv.y));
   var c = vec3f(0.0);
-  if (D.rect.w > 11.5) { c = rose(p); } else if (D.rect.w > 5.5) {
+  if (D.rect.w > 12.5) { c = star(p); } else if (D.rect.w > 11.5) { c = rose(p); } else if (D.rect.w > 5.5) {
     if (D.rect.w > 7.5 && D.rect.w < 8.5) { c = mosaic(p); } else if (D.rect.w > 8.5 && D.rect.w < 9.5) { c = weather(p); } else { c = lights(p); }
   } else if (D.rect.w > 0.5 && D.rect.w < 2.5) {
     for (var i = 0.0; i < D.sub.x; i += 1.0) {

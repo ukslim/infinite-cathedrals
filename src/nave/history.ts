@@ -23,6 +23,8 @@ export interface History {
   /** The eight-sided house where the canons met, beyond the south transept. */ chapter: { style: 'early' | 'decorated' | 'perp'; year: number; /** Whether its vault stands on a pier in the middle. */ pier: boolean };
   /** The cloister, whether its vault is made of fans, and what lies in the middle of its garden: the stump of a cross, a well, or a labyrinth in the grass. */ cloister: { style: 'early' | 'decorated' | 'perp'; year: number; fan: boolean; garth: 'cross' | 'well' | 'maze' };
   /** The year a spire was put on the tower, if it has one still. */ spire?: number;
+  /** The chapel of Our Lady, beyond the east wall: what is in its side windows and in the one over its altar, and whether what stands over the altar is a new work or what was left of the old. */ lady: { style: 'early' | 'decorated' | 'perp'; year: number; glass: 'clear' | 'old' | 'broken'; east: 'star' | 'old' | 'broken'; figure: { kind: 'new' | 'broken'; year: number }; /** Which aisle it opens from, where the altar leaves no way through the middle. */ side: 1 | -1 };
+  /** The bishop's throne: a seat, and what is over it, which may be centuries younger. */ throne: { seat: Seat; year: number; over: Cover; raised: number };
   /** The stations of the cross: who made them, and when they went up. */ stations: { artist: Artist; year: number };
   /** Round windows in the transepts. */ roses: Partial<Record<Side, Rose>>;
   /** Whether the Victorians scraped the walls and relaid the floor. */ scraped: boolean; tiled: boolean;
@@ -31,6 +33,10 @@ export interface History {
 /** A round window in the gable of a transept, and how much of its glass is still as it was made: pieces put back anyhow, if it was broken. */
 export interface Rose { /** Spokes like a cart's; circles round great petals; pointed petals; or two leaves with their veins. */ kind: 'wheel' | 'eye' | 'petals' | 'leaves'; year: number; glass: 'old' | 'broken' | 'new' }
 export type Side = 'north' | 'south';
+/** A block of stone older than the church; a seat of stone, or of oak, with tracery; one with columns, scrolls and swags; the Victorians' idea of the second; or something of our own time. */
+export type Seat = 'ancient' | 'stone' | 'oak' | 'classical' | 'gothic' | 'modern';
+/** Nothing at all; a spire of oak in storeys; a flat top on columns, a dome, or a shell; a spire again, by a Victorian; or one of the things that are done now. */
+export type Cover = 'none' | 'spire' | 'classical' | 'gothic' | 'modern';
 /** Niches on each side of the screen's doorway. */
 export const NICHES = { decorated: 3, perp: 4 };
 export const NAMES: Record<Style, string> = { norman: 'Norman', early: 'Early English', decorated: 'Decorated', perp: 'Perpendicular' };
@@ -44,7 +50,7 @@ const styleAt = (year: number, lag: number): Style => (year < 1175 + lag ? 'norm
 
 /** Two periods should always be in view of each other, so a history that leaves only one is told again. */
 export function historyOf(salt: string): History {
-  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return enclosed(housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')), stream(salt, 'history', 'cloister')); }
+  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return enthroned(blessed(enclosed(housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')), stream(salt, 'history', 'cloister')), stream(salt, 'history', 'lady')), stream(salt, 'history', 'throne')); }
 }
 /** Then the screen went in, and lost its saints. */
 function screened(h: History, g: Rng): History {
@@ -142,6 +148,42 @@ function enclosed(h: History, g: Rng): History {
   h.events.sort((a, b) => a.year - b.year);
   return h;
 }
+/** A chapel for Our Lady, which nearly every great church added in these years. The reformers took more trouble over it than over any other room. */
+function blessed(h: History, g: Rng): History {
+  const style = g.pick(['early', 'decorated', 'decorated', 'decorated', 'perp', 'perp'] as const), year = style === 'early' ? g.int(1224, 1268) : style === 'decorated' ? g.int(1296, 1348) : g.int(1378, 1496), many = g.int(40, 160), lost = h.broken > 0.3;
+  const glass = h.broken > 0.72 ? g.pick(['clear', 'clear', 'broken'] as const) : h.broken > 0.4 ? g.pick(['clear', 'broken', 'old'] as const) : g.pick(['old', 'old', 'clear'] as const), given = g.chance(0.62) ? g.int(1953, 2016) : undefined, made = g.chance(0.6) ? g.int(1955, 2019) : undefined;
+  h.lady = { style, year, glass, east: given ? 'star' : h.broken > 0.5 ? 'broken' : 'old', figure: { kind: made ? 'new' : 'broken', year: made ?? year }, side: g.chance(0.5) ? 1 : -1 };
+  h.events.push({ year, see: 'lady chapel', text: g.pick([
+    `A chapel for Our Lady is finished beyond the high altar. ${style === 'decorated' ? `The carver, asked for something plain, delivers ${many} canopies.` : 'The mason says it is mostly window, and that the rest is hope.'}`,
+    `The Lady Chapel is done, after ${g.int(9, 28)} years. The monk in charge of it dug the first trench himself, and has not been able to stand up straight since.`,
+    `Our Lady is given a house of her own at the east end, with more glass in it than wall. The sacrist asks who is going to clean it.`,
+  ]) });
+  h.events.push({ year: g.int(1547, 1550), see: 'lady chapel', text: g.pick([`The statues in the Lady Chapel are broken. ${lost ? 'It is done with care, one head at a time, and none is missed.' : 'The men are paid by the day, and leave the high ones for a tomorrow that does not come.'}`, 'A commissioner spends two days in the Lady Chapel with a hammer, and signs for it.']) });
+  if (g.chance(0.5)) h.events.push({ year: g.int(1662, 1790), see: 'lady chapel', text: g.pick(['The Lady Chapel is lent to a parish that has mislaid its own church. It stays for two hundred years.', 'The Lady Chapel is fitted up as a library. The damp is the only regular reader.', 'The Lady Chapel becomes a school. The boys leave their names, and one tooth.', 'The plaster in the Lady Chapel is made good, in the sense that nothing can be seen of what was wrong.']) });
+  if (given) h.events.push({ year: given, see: 'lady chapel', text: g.pick(['A new east window for the Lady Chapel: a star over dark water. A letter to the newspaper asks which way up it goes.', 'The Lady Chapel has a new window, blue from end to end, with one star. People are found sitting in front of it who had only come in out of the rain.']) });
+  if (made) h.events.push({ year: made, see: 'lady chapel', text: g.pick(['A mother and child, without faces, is set over the altar of the Lady Chapel. The sculptor says that everyone knows whose they are.', 'A new figure for the Lady Chapel. The committee had asked for something traditional, and is surprised to like it.', 'The empty niche over the altar in the Lady Chapel is filled, after some four hundred years. It takes two men twenty minutes.']) });
+  h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
+/** Somewhere for the bishop to sit. It is what makes a church a cathedral, so there has always been one, and every age has had its own idea of what was fitting. */
+function enthroned(h: History, g: Rng): History {
+  const ready = h.arms.quire.year + 2, seat = g.pick(['ancient', 'stone', 'oak', 'oak', 'oak', 'classical', 'classical', 'gothic', 'gothic', 'modern', 'modern'] as const), old = ready < 1345 && g.chance(0.6);
+  const year = { ancient: g.int(680, 1040), stone: Math.max(ready, old ? g.int(1300, 1347) : g.int(1365, 1420)), oak: Math.max(ready, old ? g.int(1305, 1347) : g.int(1370, 1490)), classical: g.int(1662, 1733), gothic: g.int(1846, 1899), modern: g.int(1957, 2018) }[seat];
+  // A seat may have been given its canopy later, or again.
+  const fits: Record<Seat, readonly Cover[]> = { ancient: ['none', 'none', 'spire', 'modern', 'gothic'], stone: ['spire', 'spire', 'none', 'gothic', 'modern'], oak: ['spire', 'spire', 'spire', 'spire', 'classical'], classical: ['classical'], gothic: ['gothic', 'gothic', 'gothic', 'none'], modern: ['modern', 'modern', 'modern', 'none', 'spire'] }, over = g.pick(fits[seat]);
+  const same = over === 'none' || (over === 'spire' && ['stone', 'oak'].includes(seat)) || over === (seat as string), raised = same ? year : { none: year, spire: Math.max(ready, old ? g.int(1308, 1347) : g.int(1372, 1492)), classical: g.int(1662, 1725), gothic: g.int(1848, 1899), modern: g.int(Math.max(1960, year), 2021) }[over];
+  h.throne = { seat, year, over, raised };
+  const feet = g.int(17, 41), say = (year: number, text: string) => h.events.push({ year, see: 'throne', text });
+  if (seat === 'ancient') say(ready, g.pick([`The bishop's seat from the old church is carried into the new one. It is one block of stone, and nobody has ever called it comfortable.`, `A stone chair is dug up near the grave of St ${h.saint}, and the bishop sits in it. It is so cold that he is brought a cushion, which is recorded as a miracle.`]));
+  if (seat === 'stone') say(year, g.pick(['The bishop has a throne of stone built between the piers, a little higher than anyone had agreed to.', 'A stone throne is made for the bishop. It is measured against the one at the next cathedral, and then made taller.']));
+  if (seat === 'oak') say(year, over === 'spire' ? g.pick([`The bishop's throne is finished: oak, ${feet} feet high, and held together with pegs alone. The carpenter offers to take it apart to prove it.`, `A throne for the bishop, with a spire on it ${feet} feet high. The timber is chosen by the bishop in person, on horseback.`]) : 'The bishop is given a new seat of oak, with arms wide enough to fall asleep in.');
+  if (seat === 'classical') say(year, g.pick(['The old throne having been burned to boil a pot in the war, the bishop has a new one, with columns. He says that he could be sitting in Rome, and is asked not to.', 'A joiner from London makes the bishop a throne with cherubs on it. He is asked to take off the cherubs, and charges for that too.', 'The bishop\'s new throne has fruit carved on it, so lifelike that a verger is seen to dust it for wasps.']));
+  if (seat === 'gothic') say(year, g.pick(['A new throne for the bishop, in the style of 1320, by an architect who held that nothing good had been done since.', 'The bishop\'s throne is replaced. The old one is found, some years later, in a summer house.', 'The bishop\'s new throne is so tall that the workmen take out a window to get it in.']));
+  if (seat === 'modern') say(year, g.pick(['The bishop has a new throne. It has no carving on it, which is pointed out by everyone who sees it, starting with the bishop.', 'A maker of boats builds the bishop a throne. It is the first in which a bishop has been seen to lean back.', 'A new throne for the bishop is unveiled. Someone asks when the rest of it is coming.']));
+  if (!same) say(raised, { none: '', spire: `A canopy of oak is raised over the bishop's old seat. It has ${g.int(18, 70)} little windows in it, and no glass.`, classical: 'The bishop\'s seat is given a canopy on columns, to keep off the draught and, it is said, the choir.', gothic: 'The architect finds the bishop\'s seat too plain, and puts a spire over it.', modern: g.pick(['A canopy is hung over the bishop\'s old seat, so light that it moves when the organ is played.', 'The bishop\'s old seat is given something new to stand under. It is generally agreed that the seat was there first.']) }[over]);
+  h.events.sort((a, b) => a.year - b.year);
+  return h;
+}
 /** Round windows. A transept may have been given one when it was built, or later, and the Victorians liked them too. */
 function rounded(h: History, g: Rng): History {
   const { style, year: built } = h.arms.crossing, both = g.chance(0.45), first: Side = g.chance(0.6) ? 'south' : 'north', other: Side = first === 'south' ? 'north' : 'south', works = h.events.find((e) => e.text.startsWith('The architect'))?.year;
@@ -198,5 +240,5 @@ function tell(g: Rng): History {
   const work = { kind: g.chance(0.5) ? ('water' as const) : ('birds' as const), year: g.int(2003, 2024) };
   say(work.year, work.kind === 'water' ? 'A long table of still water is placed in the nave. Some visitors leave coins, until asked not to.' : 'A flock of metal birds is hung under the tower.', 'sculpture');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' } }; // these come last: see `screened`, `seated`, `served`, `piped`, `walked`, `housed` and `enclosed`
+  return { saint, events, arms, broken, window, work, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 } }; // these come last: see `screened` and the others after it
 }

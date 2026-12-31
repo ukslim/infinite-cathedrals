@@ -265,3 +265,20 @@ The user asked: "Can we avoid considering things until they're reachable on foot
 3. **Blotches.** Fewer rays of bounced light made the wait shorter and the walls blotchy. The first rounds are now rough and the last ones careful. No picture kept.
 4. **Waiting for ever.** On a phone, choosing the garden from the menu showed the waiting message and never anything else. One part of the page had looked at the new view, so the next part thought nothing was new. Nothing before had been able to be missing, so no test had looked. One does now. No picture: it was a page of text.
 5. **Five hundred inscriptions.** Each took more memory than the tomb it was on, so hundreds of tombs would have filled any phone with writing nobody was near enough to read. Now only the nearest few dozen are written at a time.
+
+### The Lady Chapel
+A room of its own beyond the east wall, nearly all window above and all carving below. Seats run round it under canopies, with little figures between them that somebody took the heads off. Over the altar there may be a mother and child made in our own time.
+- `41-lady-5-finished`, `41-lady-6-from-the-quire`: a door behind the high altar, which nobody sees who does not walk round it.
+
+1. **A squat window.** The great east window came out as a half circle, as if the room had sunk. The vault had to go up before the window could. `41-lady-1-squat-window`
+2. **Surfboards.** The first mother and child were two bent sheets that looked ready for the beach, and a cloak with a notch in it. `41-lady-2-mothers-first-try`
+3. **A window through a wall.** A bright scrap of stained glass lay on the floor in front of a blank wall. The floor blurs what it reflects by looking a little to each side, and next to a wall that meant past the foot of it, at whatever window was on the far side. It had been so in the whole building since the first nave. It was found because a check failed, and moving the check to another spot did not make it pass. Now, in the reflection only, walls go on down below the floor. `41-lady-3-window-through-wall`, `41-lady-4-walls-go-below-the-floor`
+
+### The bishop's throne
+The user asked for "a cathedral chair, to go in the quire. This must be super procedural, since they're all different." So there is no throne to vary. There are four small sets of rules, for a platform, what goes round it, a chair and a canopy, and each part has its own date in the history: a Saxon block may sit under a Victorian spire. Of 300 buildings, 296 differ in the choices alone, before any measurement does.
+- `42-throne-1-first-twelve`: twelve buildings, at the first try. `42-throne-2-with-candles`: the same twelve, finished. `42-throne-3-modern-and-tall`
+
+1. **Sitting in the dark.** The windows are all behind the throne, so the carving was a dark shape against bright glass. Two tall candles in front mended it.
+2. **Hidden by its own posts.** A canopy with eight sides had a post on every corner, two of them in front of the bishop. Those corners now hang free, as many real ones do.
+3. **Pale oak that was not.** The modern chairs were meant to be of pale wood, and came out as dark as the stalls.
+4. **Too many at once.** Three browsers building cathedrals side by side, to save time, brought the user's computer to its knees. No picture.

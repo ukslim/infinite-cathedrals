@@ -22,8 +22,9 @@ const DEEP = 0.6, SPLAY = 0.3, CAP = 0.262 * 0.78, TOP = 0.16;
 /** The side of a small opening, deep enough to sit under. The hollow on its face must come back to the wall before it ends (0.0965), or there is a crack to look through. */
 export const JAMB = trace(join(cut(box(0, 0, 1, 1), circle(0.088, 0, 0.036), circle(0, 0.052, 0.036)), circle(0.036, 0.036, 0.04)), -0.04, -0.04, SEAT.deep + 0.03, 0.0965, 0.004, 0.0004);
 export const BENCH = trace(join(box(-1, -0.035, SEAT.out + 0.01, 0.035), circle(SEAT.out + 0.01, 0, 0.035)), 0.001, -0.07, 0.6, 0.06, 0.004);
+type Walled = Pick<Chapter, 'style' | 'thick'>;
 /** Mouldings of a doorway, right through its wall. */
-const doorway = (c: Chapter): Profile => scaled(archOf(c.style, 0.62, 3), c.thick / 0.62);
+export const doorway = (c: Walled): Profile => scaled(archOf(c.style, 0.62, 3), c.thick / 0.62);
 /** What shuts the doorway in the crossing's store of light, which would otherwise have a second one on the north side: a box round and behind the half of it that is in the gable. `y` is measured from the middle of the crossing. */
 export function shutDoorway(p: Plan): Builder {
   const c = p.chapter, b = new Builder(), x0 = p.cross.gable, x1 = p.cross.gable + 2 * c.thick, w = 1.4, h = 4.2, y = c.y - p.cross.y;
@@ -32,7 +33,7 @@ export function shutDoorway(p: Plan): Builder {
   return b;
 }
 /** Half of them. The wall between the transept and the passage stands between two stores of light, and each lights the half that faces it: `end` is -1 for the transept's, 1 for the passage's. */
-export const halfDoorway = (c: Chapter, end: 1 | -1): Profile => doorway(c).map((run) => run.flatMap((q, i) => {
+export const halfDoorway = (c: Walled, end: 1 | -1): Profile => doorway(c).map((run) => run.flatMap((q, i) => {
   const before = run[i - 1], out: Profile[number] = []; if (before && before.p[0] * q.p[0] < 0) { const t = before.p[0] / (before.p[0] - q.p[0]); out.push({ p: [0, lerp(before.p[1], q.p[1], t)], n: [lerp(before.n[0], q.n[0], t), lerp(before.n[1], q.n[1], t)], open: lerp(before.open, q.open, t), along: lerp(before.along, q.along, t) }); }
   if (q.p[0] * end >= 0) out.push(q); return out;
 })).filter((run) => run.length > 1);
@@ -154,9 +155,27 @@ export function buildQuadrant(p: Plan, door = false): Bay {
   }
   return { stone, blockers, sites };
 }
+/** A low passage from one room to another, along x: walls with small blind arches, a vault of its own, and the backs of the walls it joins. Each end has half a doorway, and the room it leads to has the rest. */
+export function passageOf(c: Walled & Pick<Chapter, 'door' | 'reach' | 'narrow' | 'marble' | 'passage'>, floor: typeof M.tile | typeof M.floor, /** Whether there is a doorway in the north side too. */ way: boolean, /** Where its vault springs. */ k = 2.55): Bay {
+  const stone = new Builder(), blockers = new Builder(), sites: Site[] = [], [x0, x1] = c.passage, long = x1 - x0, mid = (x0 + x1) / 2, m = c.marble ? M.marble : M.dressed, tile = (at: [number, number]) => ({ p: [at[0], at[1], 0] as V3, n: [0, 0, 1] as V3, u: at[0], v: at[1], open: 1 });
+  const w = c.narrow, side = new Builder(), half = long / 2 + 0.01, count = Math.round(long / 1.05), step = long / count, a = step / 2 - 0.1, arch: Arch = { a, r: a * 1.6, spring: 1.95 }, high = k + 1.95;
+  const holes = Array.from({ length: count }, (_, i) => ({ y: (i + 0.5) * step - long / 2, arch, out: 0.09, sill: 0.5 }));
+  side.wall(0, -1, -half, half, 0, high, holes); for (const q of holes) { side.arch(JAMB, arch, 0, 1, q.y, M.dressed, 0.5); follow(side, scaled(SLIM, 0.8), onWall([[q.y - a, 0.5], ...trefoil(q.y, a, 1.97), [q.y + a, 0.5]], -0.12)); }
+  side.rect([0.2, -half, 0.4], [0, 2 * half, 0], [0, 0, high - 0.5], [-1, 0, 0], M.ashlar); side.rect([-0.01, -half, 0.5], [0.25, 0, 0], [0, 2 * half, 0], [0, 0, 1], M.dressed);
+  { const at = new Builder(); at.place(side, 0, [w, 0]); stone.place(at, 1, [mid, 0]); }
+  // On the other side, the same, or the way to the cloister.
+  if (!way) { const at = new Builder(); at.place(side, 0, [w, 0]); stone.place(at, -1, [mid, 0]); } else { const at = new Builder(); at.wall(w, -1, -half, half, 0, high, [{ y: 0, arch: c.door, out: c.reach, sill: 0 }]); at.arch(halfDoorway(c, -1), c.door, w + c.thick, 1, 0, M.dressed, 0); stone.place(at, -1, [mid, 0]); stone.grid(3, 2, floor, (i, j) => tile([mid + (i - 1) * (c.door.a + 0.05), -w - j * (c.thick + 0.01)])); }
+  for (const [x, n] of [[x0, 1], [x1, -1]] as const) stone.wall(x, n, -w - 0.02, w + 0.02, 0, high, [{ y: 0, arch: c.door, out: c.reach, sill: 0 }]);
+  stone.arch(halfDoorway(c, 1), c.door, x0 - c.thick, 1, 0, M.dressed, 0);
+  const v = new Builder(); vault(v, -long / 2, long / 2, 2 * w, k, k + 1.77, k + 1.69, k + 1.65, rib(0.15, 0.15), rib(0.13, 0.14), { x0: true, x1: true, alone: true }); stone.place(v, 0, [mid, 0]);
+  sites.push({ address: 'passage/boss', kind: 'boss', at: [mid, 0, k + 1.63], yaw: 0, scale: 0.85, marble: false, core: [0, 0, 0], slab: 0 });
+  for (const s of [-1, 1]) for (const [x, e] of [[x0, 1], [x1, -1]] as const) { const at: V3 = [x + e * 0.09, s * (w - 0.09), 0], r = 0.05; stone.turn(baseOf(r, 0.5), at, M.dressed, 24); stone.shaft([at[0], at[1], 0.1], r, k - 0.17, m, 18); plainCapital(stone, c.style, [at[0], at[1], k - 0.17], r, 0.17); }
+  blockers.rect([x0 - 0.1, -w - 0.4, high], [long + 0.2, 0, 0], [0, 2 * w + 0.8, 0], [0, 0, 1], M.blocker); for (const s of [-1, 1]) blockers.rect([x0 - 0.1, s * (w + (s > 0 || !way ? 0.36 : 0.66)), -0.2], [long + 0.2, 0, 0], [0, 0, high + 0.2], [0, s, 0], M.blocker);
+  return { stone, blockers, sites };
+}
 /** What stands in the middle, the floor, and the passage from the transept. */
 export function buildCentre(p: Plan): Bay {
-  const c = p.chapter, stone = new Builder(), blockers = new Builder(), sites: Site[] = [], [x0, x1] = c.passage, long = x1 - x0, mid = (x0 + x1) / 2, top = c.ridge + c.crown + 0.28, m = c.marble ? M.marble : M.dressed;
+  const c = p.chapter, stone = new Builder(), blockers = new Builder(), sites: Site[] = [], [x0] = c.passage, top = c.ridge + c.crown + 0.28, m = c.marble ? M.marble : M.dressed;
   if (c.pier) {
     if (c.style === 'perp') clustered(stone, c.style, [0, 0, 0], 0.56, c.spring, 0.36, false);
     else pier(stone, blockers, sites, [0, 0, 0], { core: 0.36, ring: 0.49, rim: 0.74, scale: 0.8, capital: c.spring - 0.36, top: c.spring, marble: m, angles: Array.from({ length: c.shafts }, (_, i) => ((i + 0.5) * 2 * Math.PI) / c.shafts), rings: [c.spring * 0.5], address: 'pier' });
@@ -166,19 +185,6 @@ export function buildCentre(p: Plan): Bay {
   stone.grid(5, 3, M.tile, (i, j) => tile([lerp(x0 - 2 * c.thick, -c.wall + 0.15, i / 4), (j - 1) * (c.narrow + 0.1)]));
   for (let k = 0; k < 8; k++) blockers.grid(2, 2, M.blocker, (i, j) => { const a = (k - 0.5 + j) * EIGHTH, r = (i * (c.wall + DEEP + 0.1)) / Math.cos(HALF); return { p: [r * Math.cos(a), r * Math.sin(a), top], n: [0, 0, 1], u: 0, v: 0, open: 1 }; });
 
-  // The passage: walls with small blind arches, a vault of its own, and the backs of the walls it joins.
-  const w = c.narrow, side = new Builder(), half = long / 2 + 0.01, count = Math.round(long / 1.05), step = long / count, a = step / 2 - 0.1, arch: Arch = { a, r: a * 1.6, spring: 1.95 }, high = 4.5;
-  const holes = Array.from({ length: count }, (_, i) => ({ y: (i + 0.5) * step - long / 2, arch, out: 0.09, sill: 0.5 }));
-  side.wall(0, -1, -half, half, 0, high, holes); for (const q of holes) { side.arch(JAMB, arch, 0, 1, q.y, M.dressed, 0.5); follow(side, scaled(SLIM, 0.8), onWall([[q.y - a, 0.5], ...trefoil(q.y, a, 1.97), [q.y + a, 0.5]], -0.12)); }
-  side.rect([0.2, -half, 0.4], [0, 2 * half, 0], [0, 0, high - 0.5], [-1, 0, 0], M.ashlar); side.rect([-0.01, -half, 0.5], [0.25, 0, 0], [0, 2 * half, 0], [0, 0, 1], M.dressed);
-  { const at = new Builder(); at.place(side, 0, [w, 0]); stone.place(at, 1, [mid, 0]); }
-  // On the other side, the way to the cloister.
-  { const at = new Builder(); at.wall(w, -1, -half, half, 0, high, [{ y: 0, arch: c.door, out: c.reach, sill: 0 }]); at.arch(halfDoorway(c, -1), c.door, w + c.thick, 1, 0, M.dressed, 0); stone.place(at, -1, [mid, 0]); stone.grid(3, 2, M.tile, (i, j) => tile([mid + (i - 1) * (c.door.a + 0.05), -w - j * (c.thick + 0.01)])); }
-  for (const [x, n] of [[x0, 1], [x1, -1]] as const) stone.wall(x, n, -w - 0.02, w + 0.02, 0, high, [{ y: 0, arch: c.door, out: c.reach, sill: 0 }]);
-  stone.arch(halfDoorway(c, 1), c.door, x0 - c.thick, 1, 0, M.dressed, 0);
-  const v = new Builder(), k = 2.55; vault(v, -long / 2, long / 2, 2 * w, k, 4.32, 4.24, 4.2, rib(0.15, 0.15), rib(0.13, 0.14), { x0: true, x1: true, alone: true }); stone.place(v, 0, [mid, 0]);
-  sites.push({ address: 'passage/boss', kind: 'boss', at: [mid, 0, 4.18], yaw: 0, scale: 0.85, marble: false, core: [0, 0, 0], slab: 0 });
-  for (const s of [-1, 1]) for (const [x, e] of [[x0, 1], [x1, -1]] as const) { const at: V3 = [x + e * 0.09, s * (w - 0.09), 0], r = 0.05; stone.turn(baseOf(r, 0.5), at, M.dressed, 24); stone.shaft([at[0], at[1], 0.1], r, k - 0.17, m, 18); plainCapital(stone, c.style, [at[0], at[1], k - 0.17], r, 0.17); }
-  blockers.rect([x0 - 0.1, -w - 0.4, high], [long + 0.2, 0, 0], [0, 2 * w + 0.8, 0], [0, 0, 1], M.blocker); for (const s of [-1, 1]) blockers.rect([x0 - 0.1, s * (w + (s > 0 ? 0.36 : 0.66)), -0.2], [long + 0.2, 0, 0], [0, 0, high + 0.2], [0, s, 0], M.blocker);
+  const way = passageOf(c, M.tile, true); stone.append(way.stone); blockers.append(way.blockers); sites.push(...way.sites);
   return { stone, blockers, sites };
 }

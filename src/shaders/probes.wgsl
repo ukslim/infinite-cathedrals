@@ -1,6 +1,6 @@
 // Gathers light at a grid of points: rays go out through the distance volume until they meet stone or glass. What they bring back
 // includes the light gathered last time, so every pass adds another bounce.
-struct Job { dims: vec3u, phase: u32, blend: f32, share: u32, spin: vec2f, store: u32, rays: u32 } // store: 0 the bay's, 1 the crossing's, 2 the chapter house's, 3 the cloister's
+struct Job { dims: vec3u, phase: u32, blend: f32, share: u32, spin: vec2f, store: u32, rays: u32 } // store: 0 the bay's, 1 the crossing's, 2 the chapter house's, 3 the cloister's, 4 the Lady chapel's
 @group(1) @binding(0) var<uniform> J: Job;
 @group(1) @binding(1) var outR: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(2) var outG: texture_storage_3d<rgba16float, write>;
@@ -15,6 +15,9 @@ fn incoming(start: vec3f, d: vec3f) -> vec3f {
       if (p.y > F.walkLo.y + F.walkSize.y - 0.45 && p.z < 4.5) { return vec3f(0.13, 0.118, 0.1) * F.extra.y; } // through the doorway: the passage to the chapter house
       // Out over the roofs: to the north stands the church, with the sun on it, and everywhere else the sky.
       if (openAir(p)) { if (d.x < 0.0 && d.z < 0.75 * -d.x + 0.12) { return vec3f(0.5, 0.45, 0.36) * F.stone.rgb * (skyMean() * 0.45 + F.sunColour * F.sun.x * 0.75 / PI); } return mix(vec3f(0.7, 0.78, 0.9), vec3f(0.42, 0.6, 0.95), clamp(d.z * 1.3, 0.0, 1.0)) * 0.9 * (0.25 + 0.75 * F.extra.y); }
+    } else if (ASIDE && F.nook[0].x > 0.0) {
+      if (p.y < F.asideLo.y + 0.05) { return vec3f(0.085, 0.077, 0.063) * F.extra.y; } // through the doorway: the end of the church
+      if (p.y > F.nook[0].w - 0.03 || abs(p.x - F.house.x) > F.house.z - 0.03) { return houseGlass(p, 0.5) * (outside(d) + F.sunColour * 0.01); }
     } else if (ASIDE) {
       if (p.x < F.asideLo.x + 0.05) { return vec3f(0.075, 0.068, 0.057) * F.extra.y; } // through the doorway: the transept, not very bright
       let r = p.xy - F.house.xy; if (r.x > -F.house.w && facet(r).z > F.house.z - 0.03) { return houseGlass(p, 0.5) * (outside(d) + F.sunColour * 0.01); }

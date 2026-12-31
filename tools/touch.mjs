@@ -10,6 +10,8 @@ let failed = false; const check = (name, ok, more = '') => { if (!ok) failed = t
 const context = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), page = await context.newPage(), wire = await context.newCDPSession(page);
 page.on('pageerror', (e) => check('no errors', false, e.stack));
 let told = 0; page.on('console', (m) => { if (m.type() === 'error' && told++ < 3) check('no errors', false, m.text().slice(0, 900)); });
+// The same second building every time (another with SEED=2), or its memory could not be compared.
+await page.addInitScript((n) => { Math.random = () => { n = (n * 1103515245 + 12345) % 2147483648; return n / 2147483648; }; }, Number(process.env.SEED ?? 1));
 await page.addInitScript(() => {
   Object.defineProperty(GPUSupportedLimits.prototype, 'maxStorageBufferBindingSize', { get: () => 134217728 }); Object.defineProperty(GPUSupportedLimits.prototype, 'maxBufferSize', { get: () => 268435456 });
   let now = 0; window.most = 0; const add = (n) => { now += n; window.most = Math.max(window.most, now); }, size = { depth16unorm: 2, rgba16float: 8, rgba32float: 16, r8unorm: 1 };

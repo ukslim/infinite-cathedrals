@@ -15,6 +15,7 @@ A survey of English medieval cathedrals as things to generate: structure, carvin
 | [08-build-catalogue.md](08-build-catalogue.md) | Every object type with technique, difficulty and priority, and a first bay |
 | [09-decisions.md](09-decisions.md) | What has been decided, and what that means for the design |
 | [10-stations.md](10-stations.md) | Stations of the Cross: how they are made and hung, and what tells each from the others |
+| [11-thrones.md](11-thrones.md) | Bishops' thrones and Lady Chapels: how much real ones differ |
 
 ## Findings that should change the plan
 
