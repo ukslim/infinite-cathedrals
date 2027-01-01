@@ -210,7 +210,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     if (history.lady.figure.kind === 'new') spots['mother and child'] = { from: [l.x - 0.9, last - 3.6], at: [l.x, last, foot + 0.85], zoom: 3 };
     spots['lady chapel'] = { from: [l.x - 1.1, l.y + 1.3], at: [l.x + 0.25, last, 4.1], zoom: 1 };
   }
-  { const h = p.chapter; spots['chapter house'] = { from: [h.x - h.wall + 1.75, h.y - 3.5], at: [h.x + 3.6, h.y - 1.0, 4.7], zoom: 1 }; }
+  { const h = p.chapter; spots['chapter house'] = h.hall ? { from: [h.x - h.wall + 1.5, h.y - h.hall.half * 0.28], at: [h.x + h.wall, h.y + h.hall.half * 0.1, 5.2], zoom: 1 } : { from: [h.x - h.wall + 1.75, h.y - 3.5], at: [h.x + 3.6, h.y - 1.0, 4.7], zoom: 1 }; }
   { const k = p.cloister, m = k.half + k.wide * 0.42; spots.cloister = { from: [k.x - m, k.y + k.half - 0.6], at: [k.x - m + 0.75, k.y, 1.95], zoom: 1 }; spots.garden = { from: [k.x + k.half * 0.62, k.y - k.half * 0.74], at: [k.x - k.half * 0.55, k.y + k.half * 0.62, 8.6], zoom: 0.9 }; }
   for (let i = 0; i < crowd; i++) {
     const r = stream(p.salt, 'crowd', i), bay = r.int(-p.reach, last), side = r.chance(0.5) ? 1 : -1, y = bayAt(p, bay) + r.range(-0.5, 0.5) * p.bay, x = side * (r.chance(0.4) ? r.range(1.4, 4.6) : r.range(7.8, 9.6)), name = `one of the crowd ${i}`, first = r.int(0, 3);

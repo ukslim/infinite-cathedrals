@@ -13,8 +13,16 @@ export interface Cross {
   tower: { base: number; string: number; up: number; apart: number; glass: number; spring: number; ridge: number };
   /** Bays east of the crossing. */ quire: number;
 }
-/** The chapter house: eight sides about its middle, one of them facing the transept, with a passage between. */
+/** A vaulted or roofed room without aisles, built from bays and two ends. Heights and widths are from its own axis: x across, y along. */
+export interface Hall {
+  style: 'early' | 'decorated' | 'perp'; /** Half its width between the walls, the length of a bay and how many, and from one end wall to the other. */ half: number; bay: number; bays: number; long: number;
+  /** As in `Plan.vault`; or a wagon roof of oak, where `across` and `along` say nothing. */ vault: 'four' | 'star' | 'net' | 'fan' | 'wagon'; spring: number; ridge: number; across: number; along: number;
+  /** One window to a bay on each side, and the great one in the end wall, a little wider than it is a wall. */ window: Arch; sill: number; bars: Bars; east: Arch; low: number; eastBars: Bars; /** From the face of a wall to its glass. */ deep: number;
+  marble: boolean; /** Whether its floor is of patterned tiles. */ tiled: boolean;
+}
+/** The chapter house: eight or ten sides about its middle, one of them facing the transept, with a passage between. Or a hall, whose door is in one end; then `wall` is half its length and `corner` half its width. */
 export interface Chapter {
+  sides: 4 | 8 | 10; hall?: Hall;
   style: 'early' | 'decorated' | 'perp'; /** Its middle. */ x: number; y: number;
   /** From the middle to the face of a wall, to a corner, to the glass, and half the length of a side. */ wall: number; corner: number; glass: number; half: number;
   /** The doorway, the same at both ends of the passage, how far its mouldings reach, and half the thickness of the walls it pierces. */ door: Arch; reach: number; thick: number;
@@ -33,13 +41,10 @@ export interface Cloister {
   /** Whether a spire stands on the tower, which can be seen from the garden. */ spire: boolean;
 }
 /** The Lady chapel: one vaulted room without aisles, beyond the east wall and joined to it by a low passage, so that the great window over the altar keeps its light. Heights and widths are from its own axis. */
-export interface Lady {
-  style: 'early' | 'decorated' | 'perp'; /** Its axis, and the inner face of its west wall. */ x: number; y: number;
-  /** Half its width between the walls, the length of a bay and how many, and from the west wall to the east one. */ half: number; bay: number; bays: number; long: number;
+export interface Lady extends Hall {
+  /** Its axis, and the inner face of its west wall. */ x: number; y: number;
   /** As in the chapter house: the doorway at both ends of the passage, how far its mouldings reach, half the thickness of the walls it pierces, the ends of the passage measured along the axis, and half its width. */ door: Arch; reach: number; thick: number; passage: [number, number]; narrow: number;
-  vault: 'four' | 'star' | 'net' | 'fan'; spring: number; ridge: number; across: number; along: number;
-  /** Side windows and the one over the altar. The glass is `deep` behind the face of each wall. */ window: Arch; sill: number; bars: Bars; east: Arch; low: number; eastBars: Bars; deep: number;
-  /** Seats to a bay. */ seats: number; marble: boolean; /** Whether its floor is of patterned tiles, like the chapter house's. */ tiled: boolean;
+  vault: Exclude<Hall['vault'], 'wagon'>; /** Seats to a bay. */ seats: number;
 }
 /** Stonework that fills a window: how it is set out, how many lights, and the heights of any bars across them. */
 export interface Bars { kind: 'none' | 'plate' | 'geometric' | 'intersecting' | 'reticulated' | 'panel'; lights: number; transoms?: number[] }
@@ -127,13 +132,26 @@ const STYLES: Record<Style, (salt: string, bay: number) => (low: number) => Choi
   },
 };
 
-function chapterOf(salt: string, { style, pier }: History['chapter'], c: Cross): Chapter {
-  const g = stream(salt, 'chapter', 'plan'), wall = g.range(7.7, 8.3), half = wall * Math.tan(Math.PI / 8), root = 0.34, thick = 0.3, long = g.range(3.2, 3.6), spring = g.range(7.3, 7.9), rise = Math.max(g.range(4.9, 5.4), wall * 0.62), across = half - root;
+/** An arch that follows another, `by` inside it. */
+const inside = (half: number, rise: number, by: number, spring: number): Arch => { const R = (half * half + rise * rise) / (2 * half); return { a: half - by, r: R - by, spring }; };
+/** A chapter house with four walls, as at Canterbury, Exeter and Gloucester. */
+function hallOf(salt: string, { style, oak }: History['chapter']): Hall {
+  const g = stream(salt, 'chapter', 'hall'), half = g.range(4.3, 5.0), bays = g.pick([3, 3, 4]), bay = g.range(4.4, 5.0) * (bays > 3 ? 0.93 : 1), h = bay / 2, perp = style === 'perp', fan = perp && g.chance(0.5), by = g.range(1.25, 1.5);
+  const kind = perp ? ('panel' as const) : style === 'early' ? ('geometric' as const) : g.pick(['reticulated', 'intersecting', 'geometric'] as const), sill = 4.5, low = 4.65, transoms = perp && { transoms: [6.2] };
+  const spring = oak ? g.range(9.5, 10.3) : g.range(7.0, 7.7), rise = oak ? half * g.range(1, 1.1) : half * (perp ? g.range(1.0, 1.12) : g.range(1.2, 1.36)), ridge = spring + rise, across = ridge - (fan ? 0 : 0.12), along = ridge - (fan ? 0.6 : 0.35), a = h - 0.72;
+  // Under a wagon roof the walls stop where it starts, so the windows have to end below that.
+  const window: Arch = oak ? (perp ? fourCentred(a, 0) : { a, r: a * 1.7, spring: 0 }) : perp ? fourCentred(a, spring + 0.75) : inside(h, along - spring, 0.72, spring); if (oak) window.spring = spring - 0.55 - crownOf(window);
+  const east = perp ? fourCentred(half - by, spring + rise * 0.3) : inside(half, across - spring, by, spring);
+  return { style, half, bay, bays, long: bays * bay, vault: oak ? 'wagon' : style === 'early' ? 'four' : fan ? 'fan' : style === 'decorated' ? g.pick(['star', 'net'] as const) : 'net', spring, ridge, across, along, window, sill, bars: { kind, lights: perp ? 4 : style === 'early' ? 2 : g.pick([2, 3]), ...transoms }, east, low, eastBars: { kind, lights: perp ? 7 : style === 'early' ? 4 : g.pick([5, 6]), ...transoms }, deep: 0.6, marble: !perp && g.chance(0.6), tiled: g.chance(0.6) };
+}
+function chapterOf(salt: string, history: History['chapter'], c: Cross): Chapter {
+  const { style, pier, sides } = history, hall = sides === 4 ? hallOf(salt, history) : undefined, turn = Math.PI / (hall ? 8 : sides), ten = sides === 10;
+  const g = stream(salt, 'chapter', 'plan'), wall = g.range(7.7, 8.3) * (ten ? 1.03 : 1), half = wall * Math.tan(turn), root = 0.34, thick = 0.3, long = g.range(3.2, 3.6), spring = g.range(7.3, 7.9), rise = Math.max(g.range(4.9, 5.4), wall * 0.62), across = half - root;
   // The window follows the arch that the vault makes on the wall, a little way inside it.
-  const outer = (across * across + rise * rise) / (2 * across), a = across - 0.62, lights = style === 'perp' ? 5 : style === 'early' ? 4 : g.pick([4, 5]), kind = style === 'perp' ? 'panel' : style === 'early' ? 'geometric' : g.pick(['reticulated', 'geometric', 'intersecting', 'reticulated'] as const);
+  const outer = (across * across + rise * rise) / (2 * across), a = across - 0.62, lights = style === 'perp' ? (ten ? 4 : 5) : style === 'early' ? (ten ? 2 : 4) : g.pick([4, 5]) - (ten ? 1 : 0), kind = style === 'perp' ? 'panel' : style === 'early' ? 'geometric' : g.pick(['reticulated', 'geometric', 'intersecting', 'reticulated'] as const), deep = hall ? hall.long / 2 : wall;
   return {
-    style, x: c.gable + 4 * thick + long + wall, y: c.y, wall, corner: wall / Math.cos(Math.PI / 8), glass: wall + 0.6, half, door: { a: 0.92, r: 1.5, spring: 2.15 }, reach: 0.334, thick, passage: [-(wall + 2 * thick + long), -(wall + 2 * thick)], narrow: 1.32,
-    pier, root, spring, ridge: spring + rise, crown: pier ? 0 : g.range(1.1, 1.7), sill: 4.5, window: { a, r: a + outer - across, spring }, bars: { kind, lights, ...(style === 'perp' && { transoms: [6.2] }) }, ribs: g.pick([1, 1, 2]), shafts: g.pick([8, 10, 12]), seats: 6, marble: style !== 'perp' && g.chance(0.8),
+    sides, hall, style, x: c.gable + 4 * thick + long + deep, y: c.y, wall: deep, corner: hall ? hall.half : wall / Math.cos(turn), glass: deep + 0.6, half, door: { a: 0.92, r: 1.5, spring: 2.15 }, reach: 0.334, thick, passage: [-(deep + 2 * thick + long), -(deep + 2 * thick)], narrow: 1.32,
+    pier, root, spring, ridge: hall ? hall.ridge : spring + rise, crown: pier ? 0 : g.range(1.1, 1.7) * (hall ? 0 : 1), sill: 4.5, window: { a, r: a + outer - across, spring }, bars: { kind, lights, ...(style === 'perp' && { transoms: [6.2] }) }, ribs: g.pick([1, 1, 2]), shafts: ten ? 10 : g.pick([8, 10, 12]), seats: ten ? 5 : 6, marble: style !== 'perp' && g.chance(0.8),
   };
 }
 function cloisterOf(salt: string, { style, fan }: History['cloister'], h: Chapter, spired: boolean): Cloister {
@@ -147,12 +165,12 @@ function cloisterOf(salt: string, { style, fan }: History['cloister'], h: Chapte
 function ladyOf(salt: string, { style, side }: History['lady'], /** The inner face of the east wall. */ wall: number, /** Whether the altar leaves room to walk behind it. */ free: boolean, aisle: number): Lady {
   const g = stream(salt, 'lady', 'plan'), half = g.range(4.1, 4.8), bays = g.pick([3, 3, 4]), bay = g.range(4.5, 5.1), thick = 0.3, long = g.range(2.6, 3.3), fan = style === 'perp' && g.chance(0.55), h = bay / 2, spring = g.range(6.9, 7.6), rise = half * (style === 'perp' ? g.range(1.0, 1.12) : g.range(1.26, 1.42)), ridge = spring + rise, across = ridge - (fan ? 0 : 0.12), along = ridge - (fan ? 0.6 : 0.35);
   // The windows follow the arches that the vault makes on the walls, a little way inside them.
-  const inside = (w: number, up: number, by: number): Arch => { const R = (w * w + up * up) / (2 * w); return { a: w - by, r: R - by, spring }; }, perp = style === 'perp', window: Arch = perp ? fourCentred(h - 0.66, spring + 0.75) : inside(h, along - spring, 0.66), east: Arch = perp ? fourCentred(half - 1.4, spring + rise * 0.33) : inside(half, across - spring, 1.4);
+  const perp = style === 'perp', window: Arch = perp ? fourCentred(h - 0.66, spring + 0.75) : inside(h, along - spring, 0.66, spring), east: Arch = perp ? fourCentred(half - 1.4, spring + rise * 0.33) : inside(half, across - spring, 1.4, spring);
   const kind = perp ? ('panel' as const) : style === 'early' ? ('geometric' as const) : g.pick(['reticulated', 'reticulated', 'intersecting', 'geometric'] as const), low = 4.6;
   return {
     style, x: free ? 0 : side * aisle, y: wall + 4 * thick + long, half, bay, bays, long: bays * bay, door: { a: 1.0, r: 1.5, spring: 2.1 }, reach: 0.334, thick, passage: [-(2 * thick + long), -2 * thick], narrow: 1.42,
     vault: style === 'early' ? 'four' : fan ? 'fan' : style === 'decorated' ? g.pick(['star', 'net', 'net'] as const) : 'net', spring, ridge, across, along,
-    window, sill: 4.5, bars: { kind, lights: perp ? 5 : style === 'early' ? g.pick([2, 4]) : g.pick([4, 4, 5]), ...(perp && { transoms: [6.0] }) }, east, low, eastBars: { kind, lights: perp ? 7 : style === 'early' ? 4 : g.pick([5, 7]), ...(perp && { transoms: [6.2] }) }, deep: 0.63,
+    window, sill: 4.5, bars: { kind, lights: perp ? 5 : style === 'early' ? g.pick([2, 4]) : g.pick([4, 4, 5]), ...(perp && { transoms: [6.0] }) }, east, low, eastBars: { kind, lights: perp ? 7 : style === 'early' ? 4 : g.pick([5, 7]), ...(perp && { transoms: [6.2] }) }, deep: 0.6,
     seats: Math.round(bay / (perp ? 0.82 : 0.96)), marble: !perp && g.chance(0.75), tiled: g.chance(0.45),
   };
 }

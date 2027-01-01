@@ -1,6 +1,7 @@
 /** Where a visitor can stand: within the walls, and clear of piers and furnishings. */
 import type { V3 } from '../capital';
 import { SEAT } from './chapter';
+import { STEP } from './hall';
 import { TABLE } from './lady';
 import { MIDST } from './cloister';
 import { eastEnd } from './layout';
@@ -20,9 +21,10 @@ export function piers(p: Plan): V3[] {
   return out;
 }
 /** The nearest place on the floor of the chapter house, which keeps clear of the bench round its walls. */
-function inChapter({ x, y, wall }: Plan['chapter'], e: V3): [number, number] {
-  let u = e[0] - x, v = e[1] - y; const most = wall - 0.85;
-  for (let again = 0; again < 3; again++) for (let k = 0; k < 8; k++) { const c = Math.cos((k * Math.PI) / 4), s = Math.sin((k * Math.PI) / 4), over = u * c + v * s - most; if (over > 0) { u -= over * c; v -= over * s; } }
+function inChapter({ x, y, wall, sides, hall }: Plan['chapter'], e: V3): [number, number] {
+  let u = e[0] - x, v = e[1] - y; const most = wall - 0.85, turn = (2 * Math.PI) / sides;
+  if (hall) { const side = hall.half - STEP.out - 0.3; return [x + Math.min(wall - STEP.far - 0.3, Math.max(STEP.out + 0.3 - wall, u)), y + Math.min(side, Math.max(-side, v))]; }
+  for (let again = 0; again < 3; again++) for (let k = 0; k < sides; k++) { const c = Math.cos(k * turn), s = Math.sin(k * turn), over = u * c + v * s - most; if (over > 0) { u -= over * c; v -= over * s; } }
   return [x + u, y + v];
 }
 /** The floors of the cloister: from the passage through the slype, round four walks, and out through the middle of each side to the grass. */
@@ -40,7 +42,7 @@ const inLady = ({ lady: l }: Plan, last: number): number[][] => { const way = l.
 export function keepIn(p: Plan, round: V3[], solid: Block[], e: V3) {
   const c = p.cross, h = p.chapter, side = p.aisle.outer - 0.75, m = 0.35;
   // The nave with its aisles runs the whole length, and the transepts cross it. Then come the passage to the chapter house, the cloister, and the Lady chapel.
-  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75], [c.gable - 0.6, h.x - h.wall + 1, c.y - h.door.a + 0.36, c.y + h.door.a - 0.36], ...inCloister(p), ...inLady(p, eastEnd(p))];
+  const floors = [[-side, side, -(p.reach + 0.5) * p.bay + 0.5, eastEnd(p) - 0.5], [-c.gable + 0.5, c.gable - 0.5, c.y - p.wall.nave + 0.75, c.y + p.wall.nave - 0.75], [c.gable - 0.6, h.x - h.wall + 1.2, c.y - h.door.a + 0.36, c.y + h.door.a - 0.36], ...inCloister(p), ...inLady(p, eastEnd(p))];
   // More than once, since what pushes you off a pier may push you into a tomb.
   for (let again = 0; again < 4; again++) {
     const near = floors.map(([x0, x1, y0, y1]) => [Math.min(x1, Math.max(x0, e[0])), Math.min(y1, Math.max(y0, e[1]))]).concat([inChapter(h, e)]), far = near.map(([x, y]) => Math.hypot(x - e[0], y - e[1])), at = near[far.indexOf(Math.min(...far))];

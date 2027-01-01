@@ -8,7 +8,7 @@ import { candlestick, hanging } from './altar';
 import type { Bay, Site } from './build';
 import { BENCH, doorway, JAMB, passageOf, SEAT } from './chapter';
 import { buds, drawTracery, foiled, plainCapital, round, traceryOf, trefoil } from './parts';
-import type { Lady, Plan } from './plan';
+import type { Hall, Lady, Plan } from './plan';
 import { base as baseOf, rib, ring, SLIM, slab, splay, string } from './profiles';
 import { canopy, cresting, flat, flower, follow, nodding, ogee, onWall, pedestal, scaled, wheel } from './tabernacle';
 import { arcOf, carry, fan, vault } from './vaults';
@@ -60,44 +60,50 @@ function skirt(b: Builder, l: Lady, y0: number, y1: number) {
   if (l.style === 'perp') { const z = LINE - 0.2; for (const y of at) { follow(b, scaled(SLIM, 0.45), onWall(foiled([y, z - 0.03], 0.15, 4, Math.PI / 4))); flower(b, [0, y, z - 0.03], 0.05); } }
   b.wear = 0;
 }
-/** From the string upwards: a band of ornament and one great window, or the same stonework with a wall behind it. */
-function upper(b: Builder, l: Lady, half: number, w: Arch, sill: number, bars: Lady['bars'], blind: boolean) {
-  const top = l.ridge + 0.28, out = SPLAY + 0.12, back = blind ? 0.34 : DEEP;
-  b.run(string, [0, -half, LINE], [0, half, LINE], [-1, 0, 0], [0, 0, 1]);
-  { const span = Math.min(half - 0.24, w.a + 0.3), n = Math.round((2 * span) / 0.46), step = (2 * span) / n, z = LINE + 0.29; if (l.style === 'decorated') for (let i = 0; i < n; i++) wheel(b, (i + 0.5) * step - span, z, 0.17); if (l.style === 'perp') cresting(b, -0.05, -span, span, LINE + 0.05, 0.15); }
-  b.wall(0, -1, -half, half, LINE - 0.05, top, [{ y: 0, arch: w, out, sill }]); b.arch(splay(DEEP, SPLAY), w, 0, 1, 0, M.dressed, sill); drawTracery(b, traceryOf(w, sill + 0.08, bars), back, 0);
+/** From the string upwards: a band of ornament and one great window, or the same stonework with a wall behind it. Where `line` is given, the string and what goes with it are there already, at that height. */
+export function upper(b: Builder, l: Hall, half: number, w: Arch, sill: number, bars: Hall['bars'], blind: boolean, line?: number, top = l.ridge + 0.28) {
+  const out = SPLAY + 0.12, back = blind ? 0.34 : DEEP;
+  if (line === undefined) { b.run(string, [0, -half, LINE], [0, half, LINE], [-1, 0, 0], [0, 0, 1]); const span = Math.min(half - 0.24, w.a + 0.3), n = Math.round((2 * span) / 0.46), step = (2 * span) / n, z = LINE + 0.29; if (l.style === 'decorated') for (let i = 0; i < n; i++) wheel(b, (i + 0.5) * step - span, z, 0.17); if (l.style === 'perp') cresting(b, -0.05, -span, span, LINE + 0.05, 0.15); }
+  b.wall(0, -1, -half, half, (line ?? LINE) - 0.05, top, [{ y: 0, arch: w, out, sill }]); b.arch(splay(DEEP, SPLAY), w, 0, 1, 0, M.dressed, sill); drawTracery(b, traceryOf(w, sill + 0.08, bars), back, 0);
   b.grid(2, 2, M.dressed, (i, j) => ({ p: [i ? DEEP + 0.03 : 0, (j ? 1 : -1) * (w.a + out), sill + (i ? 0.22 : -0.02)], n: unit([-0.4, 0, 1]), u: i, v: j, open: 0.9 }));
   if (blind) b.rect([back + 0.03, -w.a - out, sill - 0.1], [0, 2 * (w.a + out), 0], [0, 0, top - sill], [-1, 0, 0], M.ashlar);
   if (l.style === 'decorated') buds(b, round(w, 0.02, 0, 0.2, 0.17), 0.04);
 }
 /** Three shafts that carry the vault, standing on the bench at `y` against a wall at x = 0 that faces -x. */
-function shafts(b: Builder, l: Lady, sites: Site[], x: number, y: number, name: string) {
+export function shafts(b: Builder, l: Hall, sites: Site[], x: number, y: number, name: string, line = LINE) {
   const cap = l.spring - TOP - CAP, m = l.marble ? M.marble : M.dressed, carved = l.style !== 'perp';
   for (const k of [0, -1, 1]) {
     const r = k ? 0.052 : 0.08, at: V3 = [x - (k ? 0.065 : 0.13), y + k * 0.15, 0]; b.turn(baseOf(r, 0.62), [at[0], at[1], SEAT.high + 0.03], M.dressed, 28); b.shaft([at[0], at[1], SEAT.high + 0.15], r, cap + (k || !carved ? 0 : -0.012), k ? M.dressed : m);
-    for (const z of [LINE, (LINE + l.spring) / 2 + 0.3]) b.turn(ring(r), [at[0], at[1], z], M.dressed, 28);
+    for (const z of [line, (line + l.spring) / 2 + 0.3]) b.turn(ring(r), [at[0], at[1], z], M.dressed, 28);
     if (k || !carved) plainCapital(b, l.style, [at[0], at[1], cap], r, CAP + 0.01); else sites.push({ address: `${name} capital`, kind: 'capital', at: [at[0], at[1], cap], yaw: Math.PI, scale: 0.8, marble: false, core: [0, 0, 0], slab: 0 });
   }
   b.turn(slab(0.36, TOP), [x - 0.05, y, l.spring - TOP], M.dressed, 48);
 }
-const both = (sites: Site[]): Site[] => sites.flatMap((s) => [{ ...s, address: `south/${s.address}` }, { ...s, address: `north/${s.address}`, at: [-s.at[0], s.at[1], s.at[2]] as V3, yaw: Math.PI - s.yaw }]);
+export const both = (sites: Site[]): Site[] => sites.flatMap((s) => [{ ...s, address: `south/${s.address}` }, { ...s, address: `north/${s.address}`, at: [-s.at[0], s.at[1], s.at[2]] as V3, yaw: Math.PI - s.yaw }]);
 const boss = (at: V3, address: string, scale: number): Site => ({ address, kind: 'boss', at: [at[0], at[1], at[2] - 0.13 * scale - 0.02], yaw: 0, scale, marble: false, core: [0, 0, 0], slab: 0 });
-const ground = (b: Builder, l: Lady, y0: number, y1: number) => b.grid(3, 3, l.tiled ? M.tile : M.floor, (i, j) => { const x = (i - 1) * (l.half + 0.1), y = lerp(y0, y1, j / 2); return { p: [x, y, 0], n: [0, 0, 1], u: x, v: y, open: 1 }; });
+export const ground = (b: Builder, l: Hall, y0: number, y1: number) => b.grid(3, 3, l.tiled ? M.tile : M.floor, (i, j) => { const x = (i - 1) * (l.half + 0.1), y = lerp(y0, y1, j / 2); return { p: [x, y, 0], n: [0, 0, 1], u: x, v: y, open: 1 }; });
 
 /** One bay, about its middle: both walls, the shafts at its east end, and the vault. */
 export function buildLadyBay(p: Plan): Bay {
-  const l = p.lady, h = l.bay / 2, stone = new Builder(), blockers = new Builder(), side = new Builder(), sites: Site[] = [], own: Site[] = [], top = l.ridge + 0.28, x = l.half + l.deep;
+  const l = p.lady, h = l.bay / 2, stone = new Builder(), blockers = new Builder(), side = new Builder(), sites: Site[] = [], own: Site[] = [];
   skirt(side, l, -h + 0.2, h - 0.2); for (const s of [-1, 1]) side.rect([0, s > 0 ? h - 0.2 : -h - 0.01, 0], [0, 0.21, 0], [0, 0, LINE], [-1, 0, 0], M.ashlar);
   for (const s of [-1, 1]) { side.rect([-SEAT.out, s > 0 ? h - 0.2 : -h - 0.01, 0], [0, 0.21, 0], [0, 0, SEAT.high], [-1, 0, 0], M.ashlar); side.run(BENCH, [0, s > 0 ? h - 0.21 : -h - 0.01, SEAT.high], [0, s > 0 ? h + 0.01 : -h + 0.21, SEAT.high], [-1, 0, 0], [0, 0, 1]); }
   upper(side, l, h + 0.01, l.window, l.sill, l.bars, false); shafts(side, l, own, 0, h, 'shaft');
   { const at = new Builder(); at.place(side, 0, [l.half, 0]); stone.append(at); stone.append(at, true); } sites.push(...both(own.map((s) => ({ ...s, at: [s.at[0] + l.half, s.at[1], s.at[2]] as V3 }))));
+  sites.push(...vaultBay(stone, l)); ground(stone, l, -h, h); shut(blockers, l);
+  return { stone, blockers, sites };
+}
+/** The vault over one bay, and the bosses on it. */
+export function vaultBay(stone: Builder, l: Hall): Site[] {
   const big = rib(0.24, 0.24), small = rib(0.17, 0.19), sides = { x0: true, x1: true };
-  const joints = l.vault === 'fan' ? fan(stone, -l.half, l.half, l.bay, l.spring, l.ridge, big, sides) : vault(stone, -l.half, l.half, l.bay, l.spring, l.ridge, l.across, l.along, big, small, sides, true, l.vault === 'four' ? 'none' : l.vault);
-  joints.forEach((q, i) => sites.push(boss(q, `boss ${i}`, i ? (Math.abs(q[0]) < 0.1 ? 0.85 : 0.65) : 1.15)));
-  ground(stone, l, -h, h);
+  const joints = l.vault === 'fan' ? fan(stone, -l.half, l.half, l.bay, l.spring, l.ridge, big, sides) : vault(stone, -l.half, l.half, l.bay, l.spring, l.ridge, l.across, l.along, big, small, sides, true, l.vault === 'star' || l.vault === 'net' ? l.vault : 'none');
+  return joints.map((q, i) => boss(q, `boss ${i}`, i ? (Math.abs(q[0]) < 0.1 ? 0.85 : 0.65) : 1.15));
+}
+/** What keeps the sun out of a bay, but for its windows. */
+export function shut(blockers: Builder, l: Hall) {
+  const h = l.bay / 2, x = l.half + l.deep, top = l.ridge + 0.28;
   for (const s of [-1, 1]) { const o = new Builder(); o.wall(x, 1, -h - 0.02, h + 0.02, -0.2, top, [{ y: 0, arch: l.window, out: 0, sill: l.sill + 0.1 }], M.blocker); blockers.append(o, s < 0); }
   blockers.rect([-x, -h - 0.02, top], [2 * x, 0, 0], [0, 2 * h + 0.04, 0], [0, 0, 1], M.blocker);
-  return { stone, blockers, sites };
 }
 /** What both ends have: a wall facing -x at x = 0 with its middle at y = 0, shafts in the corners, and an arch of the vault on it. */
 function end(l: Lady, own: Site[], blind: boolean): Builder {

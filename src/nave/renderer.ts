@@ -23,11 +23,11 @@ import { studio } from '../stations/studio';
 import { overridesOf } from '../overrides';
 import { orderOf } from './hang';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
-import { eastEnd, farFromCrossing, PLACES, type MeshName, type Part, type Room } from './layout';
+import { eastEnd, farFromCrossing, PLACES, turned, type MeshName, type Part, type Room } from './layout';
 import { Pages, PAGES } from './pages';
 import { ERRORS, fieldOf, FINE, LEAN, type Carved, type Cut } from './pieces';
 import type { Plan } from './plan';
-import { apart, onLevel, Sight, type Eye } from './sight';
+import { apart, meet, onLevel, Sight, type Eye } from './sight';
 import { gridOf, type Shell, type Voxels } from './voxels';
 import { APART, eyeOf, plainest, STORES, type Apart, type Item, type Look, type Store, type Survey, type Works } from './works';
 import { chapterPane, glazing, ladyPanes } from './windows';
@@ -203,7 +203,7 @@ export class Nave {
   private receive(n: MeshName, c: Cut) {
     this.stones[n] = { ...this.load(c), levels: c.levels, blocks: c.blocks }; if (c.roof) this.roofs[n] = this.load(c.roof); if (c.shell) this.shells[n] = c.shell; this.works.forget(n);
     const mine = this.parts.flatMap((q, i) => (q.mesh === n ? [i] : []));
-    this.carvings.add(mine.flatMap((part): Placed[] => { const q = this.parts[part], cos = [1, 0, -1, 0][q.quarters], sin = [0, 1, 0, -1][q.quarters]; return c.sites.map((site) => ({ site, where: q.address, part, at: [cos * site.at[0] - sin * site.at[1] + q.at[0], sin * site.at[0] + cos * site.at[1] + q.at[1], site.at[2]], yaw: site.yaw + (q.quarters * Math.PI) / 2 })); }));
+    this.carvings.add(mine.flatMap((part): Placed[] => { const q = this.parts[part], [cos, sin] = turned(q.quarters); return c.sites.map((site) => ({ site, where: q.address, part, at: [cos * site.at[0] - sin * site.at[1] + q.at[0], sin * site.at[0] + cos * site.at[1] + q.at[1], site.at[2]], yaw: site.yaw + (q.quarters * Math.PI) / 2 })); }));
     for (const s of STORES) if (mine.some((i) => this.casters[s].includes(i))) this.castFor[s] = ''; // its shade is missing
     this.lastLook = '';
   }
@@ -435,7 +435,8 @@ export class Nave {
       c.y, c.half, c.ends[1], c.gable + END_DEPTH, c.glass, g.clerestory.x, c.tower.glass, c.tower.base, c.tower.up, c.tower.apart, c.ends.length - 2, c.quire, ...sisters.picture, pictures.sisters, ...gable.picture, pictures.gable,
       -x.size[0], -c.half - 2.7, x.lo[2], 0, 2 * x.size[0], 2 * c.half + 5.4, x.size[2], 0, ...x.size, this.stores, ...this.aims.cross];
     /** A room with a store to itself: where that is, and `other`, a picture for every second window. */
-    const apart = (s: 'aside' | 'lady', [ax, ay]: [number, number], other: number, house: number[], pane: number[], nook: number[]) => { const { lo, size } = grids[s]; return [lo[0] + ax, lo[1] + ay, lo[2], other, ...size, 0, ...this.aims[s], ...house, ...pane, ...nook]; }, e = plan.lady, panes = ladyPanes(e), aside = apart('aside', [h.x, h.y], 0, [h.x, h.y, h.glass, h.wall], [...chapterPane(h), pictures.chapter], Array(8).fill(0));
+    const apart = (s: 'aside' | 'lady', [ax, ay]: [number, number], other: number, house: number[], pane: number[], nook: number[]) => { const { lo, size } = grids[s]; return [lo[0] + ax, lo[1] + ay, lo[2], other, ...size, 0, ...this.aims[s], ...house, ...pane, ...nook]; }, e = plan.lady, panes = ladyPanes(e), aside = h.hall ? apart('aside', [h.x, h.y], pictures.beside, [h.x, h.y, h.hall.half + h.hall.deep, h.wall], [...ladyPanes(h.hall).side, pictures.chapter], [2, h.x - h.wall, h.hall.bay, h.x + h.wall + h.hall.deep, ...ladyPanes(h.hall).east, pictures.head])
+      : apart('aside', [h.x, h.y], h.sides, [h.x, h.y, h.glass, h.wall], [...chapterPane(h), pictures.chapter], Array(8).fill(0));
     f.set([...head, ...aside,
       y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], 0, ...y.size, 0, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.fixed], 44); const from = 44 + head.length;
     this.pages.forEach(({ slots }, i) => new Uint8Array(f.buffer).set(slots, FRAME - (2 - i) * PAGES));
@@ -444,7 +445,7 @@ export class Nave {
   }
 
   /** What never changes in a frame: where each piece stands, and what is in each bay. */
-  private standing?: number[]; private get fixed(): number[] { return (this.standing ??= [...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [[1, 0, -1, 0][q.quarters], [0, 1, 0, -1][q.quarters], ...q.at] : [1, 0, 0, 0]; }).flat(),
+  private standing?: number[]; private get fixed(): number[] { return (this.standing ??= [...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [...turned(q.quarters), ...q.at] : [1, 0, 0, 0]; }).flat(),
       ...this.furniture.bays.flatMap((b) => [...[0, 1].flatMap((i) => { const q = b.boxes[i]; return q ? [...q.lo, 0, ...q.hi, 0] : [0, 0, -60, 0, 0, 0, -59, 0]; }), ...(b.ledger ? [b.ledger.x, b.ledger.y, b.ledger.half, b.ledger.layer] : [0, 0, 0, -1]), ...(b.candles ? [...b.candles.at, b.candles.strength] : [0, 0, 0, 0]), ...b.windows, b.ledger?.wear ?? 0, 0])]); }
 
   private frameGroup(which: number, apart?: Apart) { return apart ? this.apartGroups[apart]![this.side[apart]][which] : this.groups[this.side.bay][this.side.cross][which]; }
@@ -500,7 +501,7 @@ export class Nave {
     const plain = (near: number, slack: number, errors = lean ? LEAN : ERRORS) => plainest(errors, near, scale, slack);
     const inView = (s: Sight, mirror?: number) => parts.flatMap((q, i) => ((mirror === undefined || APART[q.rooms[0]] !== 'walk') && this.stones[q.mesh] && s.sees(q.rooms, q.box) ? [{ i, q, near: apart(mirror === undefined ? k.eye : [k.eye[0], k.eye[1], 2 * mirror - k.eye[2]], q.box) }] : [])).sort((x, y) => x.near - y.near);
     // Reflections are drawn only where the floor and the table of water show.
-    const { pool } = this.furniture, c = plan.cross, { x: hx, y: hy, wall } = plan.chapter, n0 = plan.lady, floors = [(sight.inside || sight.inWalk || sight.inLady) && !this.showAll ? undefined : onLevel(eye, [-c.gable, -(plan.reach + 0.5) * plan.bay], [c.gable, eastEnd(plan)], 0), house ? onLevel(eye, [c.gable, hy - wall], [hx + wall, hy + wall], 0) : undefined, lady ? onLevel(eye, [n0.x - n0.half, eastEnd(plan)], [n0.x + n0.half, n0.y + n0.long], 0) : undefined].filter((r) => r), level = [undefined, floors.length ? floors.reduce((a, b) => [Math.min(a![0], b![0]), Math.min(a![1], b![1]), Math.max(a![2], b![2]), Math.max(a![3], b![3])]) : undefined, pool && k.eye[2] > pool.at[2] && sight.sees(['nave'], ball(pool.at, pool.long + 0.3)) ? onLevel(eye, [pool.at[0] - 0.45, pool.at[1] - pool.long], [pool.at[0] + 0.45, pool.at[1] + pool.long], pool.at[2]) : undefined];
+    const { pool } = this.furniture, c = plan.cross, { x: hx, y: hy, wall, hall } = plan.chapter, across = hall?.half ?? wall, n0 = plan.lady, away = (sight.inside || sight.inWalk || sight.inLady) && !this.showAll, church = onLevel(eye, [-c.gable, -(plan.reach + 0.5) * plan.bay], [c.gable, eastEnd(plan)], 0), floors = [...(away ? [...sight.rooms.crossing, ...sight.rooms.quire, ...sight.rooms.nave].map((r) => church && meet(r, church)) : [church]), house ? onLevel(eye, [c.gable, hy - across], [hx + wall, hy + across], 0) : undefined, lady ? onLevel(eye, [n0.x - n0.half, eastEnd(plan)], [n0.x + n0.half, n0.y + n0.long], 0) : undefined].filter((r) => r), level = [undefined, floors.length ? floors.reduce((a, b) => [Math.min(a![0], b![0]), Math.min(a![1], b![1]), Math.max(a![2], b![2]), Math.max(a![3], b![3])]) : undefined, pool && k.eye[2] > pool.at[2] && sight.sees(['nave'], ball(pool.at, pool.long + 0.3)) ? onLevel(eye, [pool.at[0] - 0.45, pool.at[1] - pool.long], [pool.at[0] + 0.45, pool.at[1] + pool.long], pool.at[2]) : undefined];
 
     /** 0: the room itself. 1: upside down, for the floor. 2: the same, for the table of water. */
     const scene = (which: 0 | 1 | 2) => {
@@ -521,7 +522,7 @@ export class Nave {
       const picked = shown.map(({ i, q, near }) => {
         const { levels, blocks } = this.stones[q.mesh]!, least = plain(near, slack);
         if (least > 2) return { i, q, pieces: [levels[least]] };
-        const pieces: Piece[] = [], cos = [1, 0, -1, 0][q.quarters], sin = [0, 1, 0, -1][q.quarters];
+        const pieces: Piece[] = [], [cos, sin] = turned(q.quarters);
         for (const b of blocks) {
           const [a, c] = b.box.map((v): V3 => [cos * v[0] - sin * v[1] + q.at[0], sin * v[0] + cos * v[1] + q.at[1], v[2]]), box: [V3, V3] = [[Math.min(a[0], c[0]), Math.min(a[1], c[1]), a[2]], [Math.max(a[0], c[0]), Math.max(a[1], c[1]), c[2]]];
           if (!this.showAll && !eyes.sees(q.rooms, box)) continue;

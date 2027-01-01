@@ -16,8 +16,8 @@ fn incoming(start: vec3f, d: vec3f) -> vec3f {
       // Out over the roofs: to the north stands the church, with the sun on it, and everywhere else the sky.
       if (openAir(p)) { if (d.x < 0.0 && d.z < 0.75 * -d.x + 0.12) { return vec3f(0.5, 0.45, 0.36) * F.stone.rgb * (skyMean() * 0.45 + F.sunColour * F.sun.x * 0.75 / PI); } return mix(vec3f(0.7, 0.78, 0.9), vec3f(0.42, 0.6, 0.95), clamp(d.z * 1.3, 0.0, 1.0)) * 0.9 * (0.25 + 0.75 * F.extra.y); }
     } else if (ASIDE && F.nook[0].x > 0.0) {
-      if (p.y < F.asideLo.y + 0.05) { return vec3f(0.085, 0.077, 0.063) * F.extra.y; } // through the doorway: the end of the church
-      if (p.y > F.nook[0].w - 0.03 || abs(p.x - F.house.x) > F.house.z - 0.03) { return houseGlass(p, 0.5) * (outside(d) + F.sunColour * 0.01); }
+      if (laid(p.xy).y < laid(F.asideLo.xy).y + 0.05) { return vec3f(0.085, 0.077, 0.063) * F.extra.y; } // through the doorway: the end of the church
+      if (laid(p.xy).y > F.nook[0].w - 0.03 || abs(laid(p.xy - F.house.xy).x) > F.house.z - 0.03) { return houseGlass(p, 0.5) * (outside(d) + F.sunColour * 0.01); }
     } else if (ASIDE) {
       if (p.x < F.asideLo.x + 0.05) { return vec3f(0.075, 0.068, 0.057) * F.extra.y; } // through the doorway: the transept, not very bright
       let r = p.xy - F.house.xy; if (r.x > -F.house.w && facet(r).z > F.house.z - 0.03) { return houseGlass(p, 0.5) * (outside(d) + F.sunColour * 0.01); }

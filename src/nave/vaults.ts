@@ -28,10 +28,11 @@ export function webOf(b: Builder, A: Curve, B: Curve, middle: V3, share: number,
   // Straight up at the ridge, so that the two sides still meet there.
   const bulge = 0.035 * (B.length + A.length) * 0.5 * share;
   const f = (t: number, s: number): V3 => { const p = mix(A.at(t), B.at(t), s), g = Math.max(0, t * 2 - 1), u = unit(mix(unit(mix(A.up(t), B.up(t), s)), [0, 0, 1], g * g * (3 - 2 * g))), k = bulge * 4 * s * (1 - s) * Math.sin(Math.PI * 0.5 * Math.min(1, t * 2)); return [p[0] + u[0] * k, p[1] + u[1] * k, p[2] + u[2] * k]; };
+  const e = 1e-3, across = (t: number, s: number): V3 => unit(cross(sub(f(t + e, s), f(t - e, s)), sub(f(t, s + e), f(t, s - e))));
+  // Which way it faces is settled once, high up: at its foot it is so nearly upright that the question has no clear answer.
+  const way = dot(across(0.75, 0.5), sub(middle, f(0.75, 0.5))) < 0 ? -1 : 1;
   b.grid(N + 1, K + 1, M.web, (i, j) => {
-    const t = i / N, s = j / K, e = 1e-3, p = f(t, s), t0 = Math.max(0.02, Math.min(1 - e, t));
-    let n = unit(cross(sub(f(t0 + e, s), f(t0 - e, s)), sub(f(t0, s + e), f(t0, s - e))));
-    if (dot(n, sub(middle, p)) < 0) n = [-n[0], -n[1], -n[2]];
+    const t = i / N, s = j / K, p = f(t, s), q = across(Math.max(0.02, Math.min(1 - e, t)), s), n: V3 = [way * q[0], way * q[1], way * q[2]];
     return { p, n, u: (s - 0.5) * Math.hypot(...sub(A.at(t), B.at(t))), v: t * (A.length + B.length) * 0.5, open: 1 };
   });
   return f;

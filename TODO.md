@@ -1,12 +1,12 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **30**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **31**. Sizes compare items with each other.
 
 ## Order of work
 
 26, the Stations of the Cross, came first, and John loves or likes them. The older sets were aged, and John likes or loves those too.
 
-John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, 13, bosses and misericords, and 19, the font, are done. Next are 27, other shapes of chapter house; 6, patterned floors; 11, stone figures; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
+John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, 13, bosses and misericords, 19, the font, and 27, other shapes of chapter house, are done. Next are 6, patterned floors; 11, stone figures; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
 
 ## Waiting for John's opinion
 
@@ -15,6 +15,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **The six new modern works**: boat, gilded rods, figures in file, threads, cloths, tree.
 - **Bosses** and **misericords**: beasts, roses, shields and fruit overhead, and scenes under the seats.
 - **Fonts**: eleven kinds, and covers from several centuries.
+- **Chapter houses** with ten sides, and long halls, some under a roof of oak.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -59,7 +60,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 27 | **Other shapes of chapter house** | Medium | Most real ones were rectangular; Lincoln's has ten sides, and Worcester's is round inside. All of ours have eight |
+| 30 | **Norman chapter houses** | Medium | Ours are all of 1246 or later. Bristol's is a Norman hall with walls covered in zigzags and crossing arches; Worcester's is round inside, with one pier |
 | 20 | **More traces of history**: scorched stone, blocked arches, a change of plan halfway down a wall, mason's marks | Medium | The events exist, but only styles, glass, wear, walls and floors show them |
 
 ### Figures and art
@@ -108,3 +109,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 15: six more modern works; rose windows, modern thrones and the blue window made rarer | `3f0849b` |
 | 13: bosses with beasts, heads, roses, shields and fruit; a scene under every seat of the stalls | `92decd5` |
 | 19: a font in every building, of eleven kinds from Norman to now, with covers, or the table of water in its place | `dd1552b` |
+| 27: chapter houses with ten sides, or four: long halls with a vault or an oak wagon roof, and a better seat at the far end | not committed yet |

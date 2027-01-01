@@ -31,11 +31,11 @@ struct Frame {
   crossStone: vec4f,               // size of its volume of distances, which holds the south half, both ways from the middle; w: how many arms have a store of their own
   wide: array<vec4f, 3>,           // rows of the matrix that takes a point to the crossing's shadow map: across, down, towards the sun
   wideScale: vec4f,                // metres to a whole map, across, down and in depth
-  asideLo: vec4f, asideSize: vec4f, // box of the chapter house's light and distances. When the Lady chapel is drawn, all this up to `nook` is about that, and asideLo.w is the picture in every second window
+  asideLo: vec4f, asideSize: vec4f, // box of the chapter house's light and distances; asideLo.w: how many sides it has. When the Lady chapel is drawn, all this up to `nook` is about that, and asideLo.w is the picture in every second window, as it is in a chapter house with four walls
   asideWide: array<vec4f, 3>, asideScale: vec4f, // as `wide`, for its own shadow map
   house: vec4f,                    // middle of the chapter house, and from there to its glass and to the faces of its walls
   housePane: vec4f,                // its windows: half-width, bottom, top and picture
-  nook: array<vec4f, 2>,           // 1 in the Lady chapel, where its first bay starts, how long each is, and where the glass over its altar is; then that window: half-width, bottom, top and picture
+  nook: array<vec4f, 2>,           // 1 in the Lady chapel, 2 in a chapter house with four walls, which runs along x instead of y, and 0 in any other; where its first bay starts, how long each is, and where the glass over its altar is; then that window: half-width, bottom, top and picture
   walkLo: vec4f, walkSize: vec4f,  // box of the cloister's light and distances
   walkWide: array<vec4f, 3>, walkScale: vec4f, // as `wide`, for the map that covers the cloister and what shows over it
   garth: vec4f,                    // middle of the garden, how far it reaches from there, and what is in it: 0 a cross, 1 a well, 2 a labyrinth
@@ -153,26 +153,30 @@ fn crossGlass(p: vec3f, blur: f32) -> vec3f {
   let held = F.bays[bayOf(vec3f(p.x, F.cross.x, 0.0))].windows;
   return pane(w, p.z, F.aisle[2].xyz, i32(select(held.x, held.y, q < 0.0)), blur);
 }
-/** Which of the eight sides of the chapter house a place faces: the way out through it, and how far from the middle the place is in that direction. */
-fn facet(r: vec2f) -> vec3f {
-  let a = abs(r); let s = select(vec2f(-1.0), vec2f(1.0), r >= vec2f(0.0)); let d = (a.x + a.y) * 0.70711;
-  if (d > max(a.x, a.y)) { return vec3f(s * 0.70711, d); }
-  return select(vec3f(0.0, s.y, a.y), vec3f(s.x, 0.0, a.x), a.x > a.y);
-}
+/** In a room with four walls: how far across it a place is, and how far along. */
+fn laid(v: vec2f) -> vec2f { return select(v, v.yx, F.nook[0].x > 1.5); }
+/** Which side of the chapter house a place faces: the way out through it, and how far from the middle the place is in that direction. */
+fn facet(r: vec2f) -> vec3f { let turn = 6.2831853 / F.asideLo.w; let a = round(atan2(r.y, r.x) / turn) * turn; let n = vec2f(cos(a), sin(a)); return vec3f(n, dot(n, r)); }
 /** Colour of the glass in its walls. p lies on the glass, or nearly. */
 fn houseGlass(p: vec3f, blur: f32) -> vec3f {
   if (F.nook[0].x > 0.0) {
-    let end = F.nook[1]; if (p.y > F.nook[0].w - 0.1) { return pane(p.x - F.house.x, p.z, end.xyz, i32(end.w), blur); }
-    let u = (p.y - F.nook[0].y) / F.nook[0].z; let k = floor(u); if (u < 0.0) { return vec3f(0.0); }
+    let q = laid(p.xy); let end = F.nook[1]; if (q.y > F.nook[0].w - 0.1) { return pane(q.x - laid(F.house.xy).x, p.z, end.xyz, i32(end.w), blur); }
+    let u = (q.y - F.nook[0].y) / F.nook[0].z; let k = floor(u); if (u < 0.0) { return vec3f(0.0); }
     return pane((u - k - 0.5) * F.nook[0].z, p.z, F.housePane.xyz, i32(select(F.housePane.w, F.asideLo.w, fract(k * 0.5) > 0.25)), blur);
   }
   let r = p.xy - F.house.xy; let n = facet(r); return pane(dot(vec2f(-n.y, n.x), r), p.z, F.housePane.xyz, i32(F.housePane.w), blur);
 }
 fn houseRay(p: vec3f) -> Ray {
-  if (F.nook[0].x > 0.0) { let side = (F.house.x + F.house.z - p.x) / F.sun.x; let t = select(side, min(side, (F.nook[0].w - p.y) / max(F.sun.y, 1e-4)), F.sun.y > 1e-4); return Ray(houseGlass(p + F.sun * t, max(t, 0.0) / 107.0), true); }
-  let r = p.xy - F.house.xy; let s = F.sun.xy; let g = select(vec2f(-1.0), vec2f(1.0), s >= vec2f(0.0)); let a = max(abs(s), vec2f(1e-5));
-  var t = min((F.house.z - g.x * r.x) / a.x, (F.house.z - g.y * r.y) / a.y); t = min(t, (F.house.z - dot(g, r) * 0.70711) / ((a.x + a.y) * 0.70711));
-  let k = (a.x - a.y) * 0.70711; if (abs(k) > 1e-4) { t = min(t, (F.house.z - sign(k) * (g.x * r.x - g.y * r.y) * 0.70711) / abs(k)); }
+  if (F.nook[0].x > 0.0) {
+    let q = laid(p.xy); let s = laid(F.sun.xy); let side = (sign(s.x) * F.house.z + laid(F.house.xy).x - q.x) / select(s.x, 1e-4, abs(s.x) < 1e-4); let t = select(side, min(side, (F.nook[0].w - q.y) / max(s.y, 1e-4)), s.y > 1e-4);
+    return Ray(houseGlass(p + F.sun * t, max(t, 0.0) / 107.0), true);
+  }
+  // Out through the nearest of the sides that face the sun: the one that faces it most, and two on either hand.
+  let r = p.xy - F.house.xy; let turn = 6.2831853 / F.asideLo.w; let first = facet(F.sun.xy).xy; let w = vec2f(cos(turn), sin(turn)); var n = first; var t = 1e5;
+  for (var k = 0; k < 5; k++) {
+    if (k == 3) { n = first; } if (k > 0) { let y = select(-w.y, w.y, k < 3); n = vec2f(n.x * w.x - n.y * y, n.x * y + n.y * w.x); }
+    let c = dot(n, F.sun.xy); if (c > 1e-4) { t = min(t, (F.house.z - dot(n, r)) / c); }
+  }
   return Ray(houseGlass(p + F.sun * t, max(t, 0.0) / 107.0), true);
 }
 /** What the sun shines through on its way to a point, and which shadow map tells whether anything is in the way. */
@@ -270,7 +274,7 @@ fn tombGap(p: vec3f, k: i32) -> f32 { return min(boxGap(p, F.bays[k].lo0.xyz, F.
 
 /** Light of the candle stands, which reaches a few metres. */
 fn candleLight(p: vec3f, n: vec3f) -> vec3f {
-  if (ASIDE && (WALK || F.nook[0].x < 0.5)) { return vec3f(0.0); }
+  if (ASIDE && (WALK || abs(F.nook[0].x - 1.0) > 0.5)) { return vec3f(0.0); }
   var e = 0.0; let k = select(bayOf(p), 15, ASIDE); let more = select(1, 0, ASIDE); // the last cell of the eastern arm holds the candles of the Lady chapel
   for (var i = max(k - more, 0); i <= min(k + more, 22); i++) {
     let c = F.bays[i].candles;

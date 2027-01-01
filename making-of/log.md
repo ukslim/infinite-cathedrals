@@ -310,3 +310,12 @@ The user wanted every cathedral to have a font, ancient or modern. Everyone who 
 2. **A dark stripe down a tub.** To shade a font, simple boxes stand in for it. The corners of a square box stick out of a round tub, so the tub stood in its own shadow. The first repair was to the wrong box: there were two sets of them. `45-font-2-own-shade-box-before`, `45-font-4-own-shade-box-after`
 3. **Windows taller than the bowl.** The little windows carved on the sides of one font went up past its rim, like a paper crown.
 4. **A lid with no underside.** Lids that hang from the vault are seen from below, which nobody had told the carpenter.
+
+### Chapter houses of other shapes
+The user had asked whether all chapter houses have eight sides. They do not: Lincoln's has ten, and most are plain oblong halls. So now about four in nine have eight, two have ten, and three are halls, half of them with the roof that Canterbury has: a barrel of oak, with ribs set out in stars and a gilded flower at every crossing. At the far end is one seat better than the rest.
+- `46-chapter-6-six-houses`: four halls and a house with ten sides, finished (the last two are of roofs and seats).
+
+1. **Black rags in the vault.** Ragged dark patches hung beside the ribs of the first hall. `46-chapter-1-dark-patches-before`. They had been in every ribbed vault of every building for weeks. At its foot a vault is nearly upright, and the code that asks which way its surface faces got a different answer at each point, so some of it was lit from behind. Now it is asked once, higher up, where there is no doubt. `46-chapter-2-dark-patches-after`
+2. **Squat windows.** Under the oak roof the walls were too low for their windows. `46-chapter-4-oak-roof-too-low`. A metre more does it. `46-chapter-5-oak-roof-higher`
+3. **A buttress in the window.** The hall seen from the garden is a second building, built round the first, and one of its buttresses came through into a window. It showed up as a black strip, only in a test that draws everything at once. `46-chapter-3-buttress-in-the-window`
+4. **Daylight past the edge of the glass.** The same test found that from one side you could look between the glass and the stone. The panes now run on a little way into the wall.

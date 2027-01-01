@@ -13,7 +13,7 @@ import type { Plan } from './plan';
 export type Rect = [number, number, number, number];
 export interface Eye { at: V3; right: V3; up: V3; back: V3; /** Tangents of half the angle of view. */ tanX: number; tanY: number }
 const SCREEN: Rect = [-1, -1, 1, 1], NEAR = 0.05;
-const meet = (a: Rect, b: Rect): Rect | undefined => { const r: Rect = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return r[0] < r[2] && r[1] < r[3] ? r : undefined; };
+export const meet = (a: Rect, b: Rect): Rect | undefined => { const r: Rect = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return r[0] < r[2] && r[1] < r[3] ? r : undefined; };
 
 /** Smallest rectangle on the screen round some points joined by edges. Parts behind the eye are cut away first. */
 export function bounds(e: Eye, points: V3[], edges: [number, number][]): Rect | undefined {

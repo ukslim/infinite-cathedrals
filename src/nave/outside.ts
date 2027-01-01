@@ -9,7 +9,7 @@ import { gableOf } from './build';
 import { over } from './cloister';
 import { frame } from './memorials';
 import { buds, drawTracery, traceryOf } from './parts';
-import type { Bars, Plan } from './plan';
+import type { Bars, Hall, Plan } from './plan';
 import { SLIM, splay, string } from './profiles';
 import { drawRose } from './rose';
 import { crocket, finial, flat, follow, pinnacle, scaled } from './tabernacle';
@@ -122,14 +122,30 @@ export function outTower(p: Plan): Builder {
   } else { const r = H - 0.4, cap = p.style === 'perp' ? 1.3 : 4.2; for (let k = 0; k < 4; k++) { const side = new Builder(); side.grid(3, 2, M.lead, (i, j) => ({ p: [lerp(-r, 0, j), (i - 1) * r * (1 - j), z2 + 0.5 + j * cap], n: unit([-cap, 0, r]), u: (i - 1) * r, v: j * r, open: 1 })); all.place(side, k); } }
   b.wear = 0; return all;
 }
+/** A chapter house with four walls: the long side that faces the cloister, both ends, and a steep roof. */
+function outHall(p: Plan, l: Hall): Builder {
+  const all = new Builder(), q = { ...p, style: l.style } as Plan, X = l.half + 1.12, L = l.long / 2 + 1.05, top = l.vault === 'wagon' ? l.spring + 1.2 : l.ridge + 0.5, tip = top + 0.4 + X * (l.style === 'perp' ? 0.75 : 1.35), b = new Builder(); b.wear = all.wear = 0.5;
+  const mid = (k: number) => (k + 0.5) * l.bay - l.long / 2; front(b, -X, -L, L, LOW, top, Array.from({ length: l.bays }, (_, k) => ({ y: mid(k), arch: l.window, sill: l.sill, bars: l.bars }))); b.run(scaled(string, 1.5), [-X, -L, l.sill - 0.4], [-X, L, l.sill - 0.4], [-1, 0, 0], [0, 0, 1]); crest(b, q, -X, -L, L, top);
+  for (let k = 0; k <= l.bays; k++) prop(b, q, -X - 0.36, k ? (k === l.bays ? L - 0.45 : k * l.bay - l.long / 2) : 0.45 - L, 0.85, 0.85, top + 0.9, [8.3]);
+  leads(b, -L + 0.3, L - 0.3, [-X + 0.4, top + 0.35], [0.02, tip]); all.place(b, 1); { const far = new Builder(); leads(far, -L + 0.3, L - 0.3, [-X + 0.4, top + 0.35], [0.02, tip]); all.place(far, 3); }
+  // The ends, whose walls go on up in front of the roof.
+  for (const k of [0, 2]) {
+    const e = new Builder(), N = 10, rise = tip + 0.5 - top, edge = (y: number) => lerp(top, tip + 0.5, 1 - Math.abs(y) / X); e.wear = 0.5; front(e, -L, -X, X, LOW, top, k ? [{ y: 0, arch: l.east, sill: l.low, bars: l.eastBars }].filter(() => crownOf(l.east) < top - 0.3) : []); e.run(scaled(string, 1.5), [-L, -X, top], [-L, X, top], [-1, 0, 0], [0, 0, 1]);
+    e.grid(2 * N + 1, 2, M.ashlar, (i, j) => { const y = ((i - N) / N) * X; return { p: [-L, y, j ? edge(y) : top], n: [-1, 0, 0], u: y, v: j, open: 1 }; }); e.grid(2 * N + 1, 2, M.ashlar, (i, j) => { const y = ((i - N) / N) * X; return { p: [-L + 0.4, y, j ? edge(y) : top], n: [1, 0, 0], u: y, v: j, open: 1 }; });
+    for (const s of [-1, 1]) { e.run(flat([[0, -0.14], [0.12, -0.08], [0.12, 0.14], [-0.5, 0.14]]), [-L, s * X, top], [-L, 0, tip + 0.5], [-1, 0, 0], unit([0, s * rise, X])); if (l.style !== 'perp') for (let i = 1; i < 6; i++) { const t = i / 6; crocket(e, [-L - 0.03, s * X * (1 - t), lerp(top, tip + 0.5, t) + 0.12], [0, s * 0.6, 0.8], [0, -s * 0.8, 0.6], 0.22); } }
+    e.block([-L + 0.05, -0.08, tip + 0.5], [-L + 0.21, 0.08, tip + 1.7], M.dressed); e.block([-L + 0.06, -0.4, tip + 1.15], [-L + 0.2, 0.4, tip + 1.31], M.dressed); all.place(e, k);
+  }
+  b.wear = 0; return all;
+}
 /** Those sides of the chapter house that face the cloister, and its roof. */
 export function outHouse(p: Plan): Builder {
-  const c = p.chapter, all = new Builder(), b = new Builder(), q = { ...p, style: c.style } as Plan, x = c.wall + 1.12, h = x * Math.tan(Math.PI / 8), top = c.ridge + 0.5, R = x / Math.cos(Math.PI / 8); b.wear = all.wear = 0.5;
+  if (p.chapter.hall) return outHall(p, p.chapter.hall);
+  const c = p.chapter, half = Math.PI / c.sides, quarter = 4 / c.sides, all = new Builder(), b = new Builder(), q = { ...p, style: c.style } as Plan, x = c.wall + 1.12, h = x * Math.tan(half), top = c.ridge + 0.5, R = x / Math.cos(half); b.wear = all.wear = 0.5;
   front(b, -x, -h, h, LOW, top, [{ y: 0, arch: c.window, sill: c.sill, bars: c.bars }]); b.run(scaled(string, 1.5), [-x, -h, c.sill - 0.4], [-x, h, c.sill - 0.4], [-1, 0, 0], [0, 0, 1]); crest(b, q, -x, -h, h, top);
-  const tip = top + (c.style === 'perp' ? 3.4 : 8.5), slope = tip - top - 0.4; b.grid(5, 7, M.lead, (i, j) => { const t = j / 6, w = (x - 0.4) * (1 - t); return { p: [-w, ((i - 2) / 2) * w * Math.tan(Math.PI / 8), top + 0.4 + t * slope], n: unit([-slope, 0, x - 0.4]), u: ((i - 2) / 2) * w * Math.tan(Math.PI / 8), v: t * slope, open: 1 }; });
+  const tip = top + (c.style === 'perp' ? 3.4 : 8.5), slope = tip - top - 0.4; b.grid(5, 7, M.lead, (i, j) => { const t = j / 6, w = (x - 0.4) * (1 - t); return { p: [-w, ((i - 2) / 2) * w * Math.tan(half), top + 0.4 + t * slope], n: unit([-slope, 0, x - 0.4]), u: ((i - 2) / 2) * w * Math.tan(half), v: t * slope, open: 1 }; });
   // Only the sides that show from the garden, which lies to the west and south.
-  for (const k of [7, 0, 1, 2, 3]) all.place(b, k / 2);
-  for (const k of [2, 3, 4, 5, 6, 7]) { const a = (k + 0.5) * (Math.PI / 4), one = new Builder(); one.wear = 0.5; prop(one, { ...q, style: c.style } as Plan, 0, 0, 1.25, 0.95, top + 0.9, [8.3]); all.place(one, (a / Math.PI) * 2 + 2, [Math.cos(a) * (R - 0.15), Math.sin(a) * (R - 0.15)]); }
+  const n = c.sides; for (let k = -1; k < n / 2; k++) all.place(b, k * quarter);
+  for (let k = Math.ceil(n / 4 - 0.5); k < n; k++) { const a = (k + 0.5) * 2 * half, one = new Builder(); one.wear = 0.5; prop(one, { ...q, style: c.style } as Plan, 0, 0, 1.25, 0.95, top + 0.9, [8.3]); all.place(one, (a / Math.PI) * 2 + 2, [Math.cos(a) * (R - 0.15), Math.sin(a) * (R - 0.15)]); }
   finial(all, [0, 0, tip], 0.6); b.wear = 0; return all;
 }
 /** The turrets that end the nave at the west. */

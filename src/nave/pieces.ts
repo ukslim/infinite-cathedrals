@@ -6,12 +6,13 @@ import type { V3 } from '../capital';
 import { Builder, VERTEX_BYTES, type Blocks, type Piece } from '../geometry/mesh';
 import { buildAltar } from './altar';
 import { buildBay, buildEnd, buildNaveEnd, gableOf, type Bay, type Site } from './build';
-import { buildCentre, buildQuadrant, halfDoorway, shutDoorway } from './chapter';
+import { buildCentre, buildPair, halfDoorway, shutDoorway } from './chapter';
+import { buildHallBay, buildHallDoor, buildHallEnd, buildHallWay } from './hall';
 import { buildCorner, buildGarth, buildSlype, buildWalk, buildWalkPier, shutGate } from './cloister';
 import { buildCrossing, buildFree, buildJunction } from './cross';
 import { buildFont } from './font';
 import { furnish, type Furniture } from './furnish';
-import { layout, type MeshName, type Part } from './layout';
+import { layout, type MeshName, type Part, turned } from './layout';
 import { buildLadyBay, buildLadyEast, buildLadyWest } from './lady';
 import { buildOrgan } from './organ';
 import { buildSky, outArm, outBay, outGable, outHouse, outTower, outWest } from './outside';
@@ -34,17 +35,17 @@ export type Order = { salt: string; lean: boolean; /** For trials: see `furnish`
 export type Made<K extends Order['kind']> = { stone: Cut; thing: Carved; air: Voxels; rose: Float32Array<ArrayBuffer> }[K];
 
 const bare = (stone: Builder): Partial<Bay> & { stone: Builder } => ({ stone });
-const BUILD: Record<MeshName, (p: Plan) => Partial<Bay> & { stone: Builder }> = {
+export const BUILD: Record<MeshName, (p: Plan) => Partial<Bay> & { stone: Builder }> = {
   bay: buildBay, quire: (p) => buildBay(p.arms.quire), junction: (p) => buildJunction(p.arms.crossing), free: (p) => buildFree(p.arms.crossing), crossing: (p) => buildCrossing(p.arms.crossing), west: buildNaveEnd, east: (p) => { const { door, reach, thick, x } = p.lady; return buildNaveEnd(p.arms.quire, { arch: door, reach, thick, sides: halfDoorway(p.lady, -1), ...(x && { aside: -x }) }); },
   screen: (p) => buildScreen(p.arms.crossing), stalls: (p) => buildStalls(p.arms.quire), turned: (p) => buildTurned(p.arms.quire), stallEnd: (p) => buildStallEnd(p.arms.quire), throne: buildThrone, font: buildFont, altar: (p) => buildAltar(p.arms.quire), organ: buildOrgan,
   sisters: (p) => bare(buildEnd(p.arms.crossing, gableOf(p.arms.crossing, 'north'), p.wall.nave, 5.6, 8)),
   gable: (p) => { const { door, reach, thick } = p.chapter; return bare(buildEnd(p.arms.crossing, gableOf(p.arms.crossing, 'south'), p.wall.nave, 5.6, 8, { arch: door, reach, thick, sides: halfDoorway(p.chapter, -1) })); },
-  chapter: (p) => buildQuadrant(p), chapterDoor: (p) => buildQuadrant(p, true), chapterMiddle: buildCentre, ladyBay: buildLadyBay, ladyWest: buildLadyWest, ladyEast: buildLadyEast,
+  chapter: (p) => (p.chapter.hall ? buildHallBay(p) : buildPair(p)), chapterDoor: (p) => (p.chapter.hall ? buildHallDoor(p) : buildPair(p, true)), chapterMiddle: (p) => (p.chapter.hall ? buildHallWay(p) : buildCentre(p)), chapterEnd: buildHallEnd, ladyBay: buildLadyBay, ladyWest: buildLadyWest, ladyEast: buildLadyEast,
   walk: (p) => buildWalk(p), walkDoor: (p) => buildWalk(p, true), walkPier: buildWalkPier, corner: (p) => buildCorner(p), gate: (p) => buildCorner(p, true), slype: buildSlype, garth: buildGarth,
   outBay: (p) => bare(outBay(p)), outWest: (p) => bare(outWest(p)), outArm: (p) => bare(outArm(p.arms.crossing)), outJoin: (p) => bare(outArm(p.arms.crossing, p.cross.ends[1] - p.cross.ends[0], true)), outGable: (p) => bare(outGable(p.arms.crossing)), outTower: (p) => bare(outTower(p.arms.crossing)), outHouse: (p) => bare(outHouse(p)), sky: () => bare(buildSky()),
 };
 /** Milliseconds each takes on a fast computer, which is all that is known of a machine until it has made something. */
-export const COST: Record<MeshName, number> = { bay: 300, quire: 200, junction: 130, free: 60, crossing: 330, west: 200, east: 90, screen: 700, stalls: 220, turned: 160, stallEnd: 20, throne: 200, font: 250, altar: 430, organ: 110, sisters: 90, gable: 90, chapter: 260, chapterDoor: 260, chapterMiddle: 220, ladyBay: 300, ladyWest: 250, ladyEast: 300, walk: 170, walkDoor: 170, walkPier: 30, corner: 170, gate: 170, slype: 170, garth: 5, outBay: 60, outWest: 60, outArm: 60, outJoin: 60, outGable: 90, outTower: 100, outHouse: 150, sky: 5 };
+export const COST: Record<MeshName, number> = { bay: 300, quire: 200, junction: 130, free: 60, crossing: 330, west: 200, east: 90, screen: 700, stalls: 220, turned: 160, stallEnd: 20, throne: 200, font: 250, altar: 430, organ: 110, sisters: 90, gable: 90, chapter: 260, chapterDoor: 260, chapterMiddle: 220, chapterEnd: 250, ladyBay: 300, ladyWest: 250, ladyEast: 300, walk: 170, walkDoor: 170, walkPier: 30, corner: 170, gate: 170, slype: 170, garth: 5, outBay: 60, outWest: 60, outArm: 60, outJoin: 60, outGable: 90, outTower: 100, outHouse: 150, sky: 5 };
 
 const outdoors = (n: MeshName) => n.startsWith('out') || n === 'sky';
 /** Numbers for the chip, without the points that none of the versions uses. */
@@ -77,7 +78,7 @@ export function around(p: Plan, parts: Part[], a: Air): Part[] {
 }
 export function mapAir(p: Plan, a: Air, shells: Partial<Record<MeshName, Shell>>): Voxels {
   const [x, y] = middleOf(p, a), k = p.cloister, h = p.chapter, single = a === 'bay' || a === 'quire';
-  const stone = around(p, layout(p), a).map((q) => { const cos = single ? 1 : [1, 0, -1, 0][q.quarters], sin = single ? 0 : [0, 1, 0, -1][q.quarters], dx = single ? 0 : q.at[0] - x, dy = single ? 0 : q.at[1] - y; return { b: shells[q.mesh]!, move: (v: V3): V3 => [cos * v[0] - sin * v[1] + dx, sin * v[0] + cos * v[1] + dy, v[2]] }; });
+  const stone = around(p, layout(p), a).map((q) => { const [cos, sin] = turned(single ? 0 : q.quarters), dx = single ? 0 : q.at[0] - x, dy = single ? 0 : q.at[1] - y; return { b: shells[q.mesh]!, move: (v: V3): V3 => [cos * v[0] - sin * v[1] + dx, sin * v[0] + cos * v[1] + dy, v[2]] }; });
   // Doorways between one store and the next are walled up, or light would leak through where the other room should be.
   const shut = a === 'cross' ? [{ b: shutDoorway(p) }] : a === 'aside' ? [{ b: shutGate(p), move: ([u, v, z]: V3): V3 => [k.mid - h.x + u, -h.narrow - v, z] }] : a === 'walk' ? [{ b: shutGate(p), move: ([u, v, z]: V3): V3 => [k.mid - k.x + u, k.slype[1] - k.y + v, z] }] : [];
   return voxelise(fieldOf(p, a), [...stone, ...shut]);

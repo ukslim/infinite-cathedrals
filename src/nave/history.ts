@@ -20,7 +20,7 @@ export interface History {
   /** The oak stalls of the choir, and when the wall behind them was painted with stars, if it was. */ stalls: { style: 'decorated' | 'perp'; year: number; painted?: number };
   /** The carved wall behind the high altar, and when it was put right, if it was: its niches are painted again then, and it has more candles. */ altar: { style: 'decorated' | 'perp'; year: number; restored?: number };
   /** The organ, and where it stands: on the screen, unless a cross has that place. */ organ: { style: 'classical' | 'gothic'; year: number; place: 'screen' | 'north' };
-  /** The eight-sided house where the canons met, beyond the south transept. */ chapter: { style: 'early' | 'decorated' | 'perp'; year: number; /** Whether its vault stands on a pier in the middle. */ pier: boolean };
+  /** The house where the canons met, beyond the south transept. */ chapter: { style: 'early' | 'decorated' | 'perp'; year: number; /** Whether its vault stands on a pier in the middle. */ pier: boolean; /** Eight, or ten as at Lincoln, or four: a long hall, as most of them were. */ sides: 4 | 8 | 10; /** Over a hall: a vault, or a wagon roof of oak. */ oak: boolean };
   /** The cloister, whether its vault is made of fans, and what lies in the middle of its garden: the stump of a cross, a well, or a labyrinth in the grass. */ cloister: { style: 'early' | 'decorated' | 'perp'; year: number; fan: boolean; garth: 'cross' | 'well' | 'maze' };
   /** The year a spire was put on the tower, if it has one still. */ spire?: number;
   /** The chapel of Our Lady, beyond the east wall: what is in its side windows and in the one over its altar, and whether what stands over the altar is a new work or what was left of the old. */ lady: { style: 'early' | 'decorated' | 'perp'; year: number; glass: 'clear' | 'old' | 'broken'; east: 'star' | 'old' | 'broken'; figure: { kind: 'new' | 'broken'; year: number }; /** Which aisle it opens from, where the altar leaves no way through the middle. */ side: 1 | -1 };
@@ -121,17 +121,23 @@ function walked(h: History, g: Rng): History {
   h.events.push({ year, see: 'stations', text: text[it.id] }); h.events.sort((a, b) => a.year - b.year);
   return h;
 }
-/** Seats round the walls of the chapter house: six to a side, and two beside the door. */
-export const SEATED = 44;
-/** The canons built themselves somewhere to meet. Most such houses are of the years about 1300, when eight sides were the fashion. */
+/** Seats round the walls of a chapter house with eight sides or ten, and two beside the door. */
+export const seatsRound = ({ sides }: History['chapter']) => (sides === 10 ? 9 * 5 : 7 * 6) + 2;
+/** The canons built themselves somewhere to meet. Many such houses of the years about 1300 have eight sides, which were the fashion; the rest are mostly plain halls. */
 function housed(h: History, g: Rng): History {
-  const style = g.pick(['early', 'early', 'decorated', 'decorated', 'decorated', 'perp'] as const), year = style === 'early' ? g.int(1246, 1271) : style === 'decorated' ? g.int(1286, 1346) : g.int(1372, 1466), pier = g.chance(0.7);
-  h.chapter = { style, year, pier };
-  h.events.push({ year, see: 'chapter house', text: g.pick([
-    'The canons build themselves a house with eight sides to meet in, so that nobody can be said to sit at the bottom of the table.',
-    `A chapter house is finished beyond the south transept. It has ${SEATED} seats and an echo, and no one can now claim not to have heard.`,
+  const style = g.pick(['early', 'early', 'decorated', 'decorated', 'decorated', 'perp'] as const), year = style === 'early' ? g.int(1246, 1271) : style === 'decorated' ? g.int(1286, 1346) : g.int(1372, 1466), stands = g.chance(0.7);
+  const [sides, oak, which] = g.aside((r) => [r.pick([8, 8, 8, 8, 10, 10, 4, 4, 4] as const), r.chance(0.55), r.pick([0, 1, 2])] as const), pier = stands && sides !== 4;
+  h.chapter = { style, year, pier, sides, oak };
+  const text = g.pick([
+    `The canons build themselves a house with ${sides === 10 ? 'ten' : 'eight'} sides to meet in, so that nobody can be said to sit at the bottom of the table.`,
+    `A chapter house is finished beyond the south transept. It has ${seatsRound(h.chapter)} seats and an echo, and no one can now claim not to have heard.`,
     `The chapter, tired of meeting in the damp, moves into a new house of its own. ${pier ? 'One pier holds up the whole roof. Several canons decline to sit near it.' : 'Its vault has no pier under it. Several canons decline to sit near the middle.'}`,
-  ]) });
+  ]), hall = [
+    `The canons build themselves a long room to meet in. There is one good seat, at the far end, and it is clear to everyone whose it is.`,
+    `A chapter house is finished beyond the south transept. A man at one end of it can be heard at the other, and it is asked whether this can be put right.`,
+    `The chapter, tired of meeting in the damp, moves into a new house of its own. ${oak ? 'The roof is all oak stars. Whoever is being told off is found to be counting them.' : 'It is the same width all the way along, which the mason is asked to explain, and does.'}`,
+  ][which];
+  h.events.push({ year, see: 'chapter house', text: sides === 4 ? hall : text });
   if (g.chance(0.45)) h.events.push({ year: g.int(1651, 1658), see: 'chapter house', text: g.pick(['The chapter house is let to a man who keeps hay in it.', 'There being no chapter, the chapter house is used for drilling the militia, and the tiles suffer.', 'The chapter house is a school for three winters. Names are cut in the seats.']) });
   h.events.sort((a, b) => a.year - b.year);
   return h;
@@ -291,5 +297,5 @@ function tell(g: Rng): History {
   if (bombed) say(1942, 'A stick of bombs falls across the close. The church stands, but loses a window.');
   if (window) say(window, bombed ? 'The gap is filled with a window of weather coming in over the sea.' : 'A new window is given in memory of a sailor: weather coming in over the sea.', 'new window');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work: { kind: 'water', year: 0 }, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 }, font: { kind: 'perp', year: 0, lid: 'none', raised: 0, west: true } }; // these come last: see `screened` and the others after it
+  return { saint, events, arms, broken, window, work: { kind: 'water', year: 0 }, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true, sides: 8, oak: false }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 }, font: { kind: 'perp', year: 0, lid: 'none', raised: 0, west: true } }; // these come last: see `screened` and the others after it
 }

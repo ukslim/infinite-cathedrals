@@ -4,19 +4,22 @@ import { ALTAR, altarAt, BACK, BACKED, choirOf, ORGAN, organAt, PIECE, REACH, ST
 import type { Arm } from './history';
 import { faces } from './outside';
 import type { Plan } from './plan';
+import { firstOf } from './chapter';
 import { fontOf } from './font';
 import { throneOf } from './throne';
 
 /** `quire` is a bay of the eastern arm, when its style is not the nave's. */
-export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle' | 'ladyBay' | 'ladyWest' | 'ladyEast'
+export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle' | 'chapterEnd' | 'ladyBay' | 'ladyWest' | 'ladyEast'
   | 'walk' | 'walkDoor' | 'walkPier' | 'corner' | 'gate' | 'slype' | 'garth' | 'outBay' | 'outArm' | 'outJoin' | 'outGable' | 'outTower' | 'outHouse' | 'outWest' | 'sky';
 /** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. The chapter house, with its passage, is seen only through its doorway in the south transept, and the cloister only through another in that passage. The Lady chapel is seen only through its doorway in the east wall. `walk` is all of the cloister and its garden. `outside` is what shows over its roofs: the backs of the same walls that stand round the other rooms, which would stick through them if it were ever drawn from there. */
 export type Room = 'nave' | 'crossing' | 'quire' | 'chapter' | 'lady' | 'walk' | 'outside';
 export interface Part {
   mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'lady' | 'walk' | 'outside' | 'sky'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
-  /** Quarter turns from x to y, then the move. */ quarters: number; at: [number, number];
+  /** Quarter turns from x to y, then the move. Only a chapter house with ten sides has parts of a quarter: see `turned`. */ quarters: number; at: [number, number];
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
+/** Cosine and sine of some quarter turns, exact for whole ones. */
+export const turned = (quarters: number): [number, number] => (Number.isInteger(quarters) ? [[1, 0, -1, 0][quarters & 3], [0, 1, 0, -1][quarters & 3]] : [Math.cos((quarters * Math.PI) / 2), Math.sin((quarters * Math.PI) / 2)]);
 /** Bays are counted along the nave, then the eastern arm, then along the transepts from north to south. The shader does the same in `bayOf`. */
 export const NAVE = 11, QUIRE = 5, ARM = 3, CELLS = NAVE + QUIRE + 2 * ARM + 1, MIDDLE = NAVE + QUIRE + ARM, ARM_END = CELLS - 1, PLACES = 160;
 /** How far from the middle of the crossing its last stones reach into the nave. Beyond this, the crossing is seen only through the openings there. */
@@ -79,14 +82,22 @@ export function layout(p: Plan): Part[] {
     const x = s * c.gable;
     add({ mesh: s > 0 ? 'gable' : 'sisters', kind: 'gable', arm: 'crossing', address: `${side} gable`, rooms: ['crossing'], quarters: s > 0 ? 1 : 3, at: [x, c.y], cell: MIDDLE + s * (c.ends.length - 1), box: [[x - 0.8, c.y - 5.7, 0], [x + 0.8, c.y + 5.7, high]] });
   }
-  // The chapter house: four pieces of two sides each, then its middle and the passage. It keeps its light in a store of its own.
-  const h = p.chapter, out = h.glass + 0.2, up = h.ridge + h.crown + 0.4;
-  for (let k = 0; k < 4; k++) {
-    // From a little before the first side to a little past the second, from the middle outwards.
-    const lo: V3 = [-0.8, -h.half - 0.4, 0], hi: V3 = [out, out, up], turn = ([x, y, z]: V3): V3 => [[x, -y, -x, y][k] + h.x, [y, x, -y, -x][k] + h.y, z], a = turn(lo), b = turn(hi);
-    add({ mesh: k === 2 ? 'chapterDoor' : 'chapter', kind: 'chapter', arm: 'crossing', address: `chapter house ${k}`, rooms: ['chapter'], quarters: k, at: [h.x, h.y], cell: CELLS - 1, box: [[Math.min(a[0], b[0]), Math.min(a[1], b[1]), 0], [Math.max(a[0], b[0]), Math.max(a[1], b[1]), up]] });
+  // The chapter house, with its passage. It keeps its light in a store of its own.
+  const h = p.chapter, out = h.glass + 0.2, up = h.ridge + h.crown + 0.4, house = (mesh: MeshName, address: string, quarters: number, x: number, lo: [number, number], hi: [number, number]) => add({ mesh, kind: 'chapter', arm: 'crossing', address: `chapter house ${address}`, rooms: ['chapter'], quarters, at: [h.x + x, h.y], cell: CELLS - 1, box: [[h.x + lo[0], h.y + lo[1], 0], [h.x + hi[0], h.y + hi[1], up]] });
+  if (h.hall) {
+    // A door end, some bays and a far end, all turned to run on from the transept.
+    const { bay, bays, half, deep } = h.hall, w = half + deep + 0.2; house('chapterDoor', 'door', 3, -h.wall, [-h.wall - 0.65, -w], [-h.wall + 0.9, w]); house('chapterEnd', 'end', 3, h.wall, [h.wall - 1.5, -w], [out, w]);
+    for (let k = 0; k < bays; k++) house('chapter', `${k}`, 3, (k + 0.5) * bay - h.wall, [k * bay - h.wall - 0.25, -w], [(k + 1) * bay - h.wall + 0.45, w]);
+    house('chapterMiddle', 'middle', 0, 0, [h.passage[0] - 2 * h.thick, -h.narrow - 2 * h.thick - 0.1], [-h.wall + 0.2, h.narrow + 0.7]);
+  } else {
+    // Pairs of sides, then the middle.
+    for (let k = 0; k < h.sides / 2; k++) {
+      // From a little before the first side to a little past the second, from the middle outwards.
+      const quarters = (firstOf(h, k) * 4) / h.sides, [c, s] = turned(quarters), ends = [[-0.8, -h.half - 0.4], [-0.8, out], [out, -h.half - 0.4], [out, out]].map(([x, y]) => [c * x - s * y, s * x + c * y]), xs = ends.map((e) => e[0]), ys = ends.map((e) => e[1]), R = h.corner + 1, near = (v: number) => Math.max(-R, Math.min(R, v));
+      house(k === 2 ? 'chapterDoor' : 'chapter', `${k}`, quarters, 0, [near(Math.min(...xs)), near(Math.min(...ys))], [near(Math.max(...xs)), near(Math.max(...ys))]);
+    }
+    house('chapterMiddle', 'middle', 0, 0, [h.passage[0] - 2 * h.thick, -out], [out, out]);
   }
-  add({ mesh: 'chapterMiddle', kind: 'chapter', arm: 'crossing', address: 'chapter house middle', rooms: ['chapter'], quarters: 0, at: [h.x, h.y], cell: CELLS - 1, box: [[h.x + h.passage[0] - 2 * h.thick, h.y - out, 0], [h.x + out, h.y + out, up]] });
   // The Lady chapel, beyond the east wall, with a store of light to itself as well.
   const l = p.lady, broad = l.half + l.deep + 0.2, roof = l.ridge + 0.4, lady = (mesh: MeshName, address: string, y: number, y0: number, y1: number) => add({ mesh, kind: 'lady', arm: 'quire', address, rooms: ['lady'], quarters: 0, at: [l.x, y], cell: cellOf(p, l.x, y), box: [[l.x - broad, y0, 0], [l.x + broad, y1, roof]] });
   lady('ladyWest', 'lady chapel west', l.y, l.y + l.passage[0] - 2 * l.thick, l.y + 0.6); lady('ladyEast', 'lady chapel east', l.y + l.long, l.y + l.long - 2.4, l.y + l.long + l.deep + 0.2);
@@ -119,6 +130,6 @@ function cloister(p: Plan, add: (q: Part) => void) {
   for (let i = 1; i < c.ends.length; i++) { const m = (c.ends[i] - c.ends[i - 1]) / 2 + 0.5; put(i > 1 ? 'outArm' : 'outJoin', 'outside', `outside of the transept ${i}`, 1, [armAt(p, i), c.y], [-f.high - 1.5, -m, low], [0.2, m + 0.3, roof]); }
   put('outGable', 'outside', 'outside of the south gable', 2, [f.gable, c.y], [-1, -f.high - 1.4, low - 0.3], [2, f.high + 1.4, spires]);
   put('outTower', 'outside', 'outside of the tower', 0, [0, c.y], [-f.tower - 1.2, -f.tower - 1.2, low], [f.tower + 1.2, f.tower + 1.2, c.tower.ridge + (k.spire ? 42 : 20)]);
-  { const r = (h.wall + 1.12) / Math.cos(Math.PI / 8) + 1.2; put('outHouse', 'outside', 'outside of the chapter house', 0, [h.x, h.y], [-r, -r, low - 1.3], [r, r, h.ridge + 11]); }
+  { const r = (h.wall + 1.12) / Math.cos(Math.PI / h.sides) + 1.45, [x, y] = h.hall ? [h.wall + 2.4, h.corner + 3.2] : [r, r]; put('outHouse', 'outside', 'outside of the chapter house', 0, [h.x, h.y], [-x, -y, low - 1.3], [x, y, h.ridge + (h.hall ? 9 : 11)]); }
   put('sky', 'sky', 'sky', 0, [k.x, k.y], [-400, -400, -60], [400, 400, 401]);
 }

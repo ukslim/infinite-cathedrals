@@ -21,11 +21,11 @@ export const crossField = (p: Plan, rough = 0.125): Field => {
   };
 };
 /** The chapter house and its passage, about the middle of the room. */
-export const chapterField = ({ glass, passage, thick, narrow, ridge, crown }: Plan['chapter'], mid: number, rough = 0.15): Field => {
-  const west = passage[0] - 2 * thick, slant = Math.SQRT1_2;
+export const chapterField = ({ sides, hall, glass, passage, thick, narrow, ridge, crown }: Plan['chapter'], mid: number, rough = 0.15): Field => {
+  const west = passage[0] - 2 * thick, wide = hall ? hall.half + hall.deep : glass / Math.cos(Math.PI / sides), ways = Array.from({ length: sides / 2 + 1 }, (_, k) => [Math.cos((k * 2 * Math.PI) / sides), Math.sin((k * 2 * Math.PI) / sides)]), out = (x: number, y: number) => (hall ? Math.max(Math.abs(x) - glass, y - wide) : Math.max(...ways.map(([c, s]) => x * c + y * s)) - glass);
   return {
-    lo: [west, -glass - 0.5, -0.35], size: [glass + 0.5 - west, 2 * glass + 1, ridge + crown + 0.9], rough, wraps: false, from: [2.5, 1.5, 1.6],
-    beyond: (x, y0, z) => { const y = Math.abs(y0), ax = Math.abs(x); return x < -glass ? (y0 > 0 ? y > narrow + 0.3 : y > (Math.abs(x - mid) < 1.3 ? narrow + 2 * thick + 0.03 : narrow + 0.03)) || z > 4.6 : Math.max(ax, y, (ax + y) * slant) > glass + 0.03; },
+    lo: [west, -wide - 0.5, -0.35], size: [glass + 0.5 - west, 2 * wide + 1, ridge + crown + 0.9], rough, wraps: false, from: [2.5, 1.5, 1.6],
+    beyond: (x, y0, z) => { const y = Math.abs(y0); return x < -glass ? (y0 > 0 ? y > narrow + 0.3 : y > (Math.abs(x - mid) < 1.3 ? narrow + 2 * thick + 0.03 : narrow + 0.03)) || z > 4.6 : out(x, y) > 0.03; },
   };
 };
 /** The cloister with its garden and slype, about the middle of the garden. The sky over the garden counts as air. */

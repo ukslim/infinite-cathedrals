@@ -32,7 +32,7 @@ fn farAt(c: vec2i) -> f32 { return NEAR / max(textureLoad(depth, clamp(c, vec2i(
   for (var i = 0; i < N; i++) {
     let a = pow((f32(i) + j) / f32(N), 1.6); let b = pow((f32(i) + 1.0 + j) / f32(N), 1.6);
     let p = F.eye + d * a * end; let step = (b - a) * end;
-    if (p.z > 40.0 || p.z < 0.0 || (!WALK && select(p.x > F.cross.w, select(F.asideLo.x > p.x, F.asideLo.y > p.y, F.nook[0].x > 0.0), ASIDE)) || (WALK && p.z < 5.2 && openAir(p))) { break; } // through the doorway of the chapter house the light is another store's
+    if (p.z > 40.0 || p.z < 0.0 || (!WALK && select(p.x > F.cross.w, select(F.asideLo.x > p.x, F.asideLo.y > p.y, abs(F.nook[0].x - 1.0) < 0.5), ASIDE)) || (WALK && p.z < 5.2 && openAir(p))) { break; } // through the doorway of the chapter house the light is another store's
     let k = select(thick, select(0.0024, 0.0003, p.z > 5.2 || max(abs(p.x - F.garth.x), abs(p.y - F.garth.y)) < F.garth.z), WALK) * (0.85 + 0.3 * noise(p * vec3f(0.5, 0.5, 0.8)));
     var l = vec3f(0.0);
     let ray = sunRay(p); let g = ray.colour;
