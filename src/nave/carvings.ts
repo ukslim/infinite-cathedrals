@@ -1,5 +1,5 @@
 /** Capitals and bosses: made when they come near or are zoomed in on, at the detail their size on screen calls for. */
-import { growBoss, growCapital, type Capital } from '../capital';
+import { growBoss, growCapital, growMisericord, type Capital } from '../capital';
 import { free, type Baker, type Made } from '../bake';
 import type { Site } from './build';
 
@@ -51,7 +51,7 @@ export class Carvings {
     return tidy;
   }
   private start(s: Placed): Carving {
-    const { site } = s, grow = site.kind === 'capital' ? growCapital : growBoss, capital = grow(this.salt, 'nave', s.where, site.address);
+    const { site } = s, capital = site.kind === 'relief' ? growMisericord(this.salt, s.where, site.address) : (site.kind === 'capital' ? growCapital : growBoss)(this.salt, 'nave', s.where, site.address);
     if (site.kind === 'capital') { capital.core = site.core; capital.slab.r = site.slab || 0.3; capital.slab.sides = 0; }
     const uniform = this.device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return { ...s, capital, level: -1, uniform };

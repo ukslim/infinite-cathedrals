@@ -1,8 +1,8 @@
 /**
  * Test page: one stiff-leaf capital on a shaft, or nine side by side.
- * #salt picks the carving. ?nine, ?boss (a boss, seen from below), ?clay, ?yaw, ?pitch, ?zoom, ?level (0..3) and ?still are for screenshots.
+ * #salt picks the carving. ?nine, ?boss (a boss, seen from below), ?is=dragon,owl (what is on it; with ?nine one after another), ?clay, ?yaw, ?pitch, ?zoom, ?level (0..3) and ?still are for screenshots.
  */
-import { growBoss, growCapital } from './capital';
+import { carve, growBoss, growCapital, type Shows } from './capital';
 import { Baker, LEVELS } from './bake';
 import { Viewer, type Camera, type Piece } from './view';
 
@@ -48,8 +48,9 @@ async function start() {
   async function make() {
     const id = ++build, t0 = performance.now(), names = nine ? Array.from({ length: 9 }, (_, i) => (i ? `${salt}-${i + 1}` : salt)) : [salt], lv = wanted(), next: Piece[] = [], sum = { grow: 0, cut: 0, shade: 0, total: 0 };
     busy = true;
-    for (const name of names) {
-      const t = performance.now(), capital = q.has('boss') ? growBoss(name) : growCapital(name);
+    const shows = q.get('is')?.split(',') as Shows[] | undefined;
+    for (const [i, name] of names.entries()) {
+      const t = performance.now(), capital = shows ? carve(shows[i % shows.length], name) : q.has('boss') ? growBoss(name) : growCapital(name);
       sum.grow += performance.now() - t;
       const p = await viewer.piece(baker, name, capital, LEVELS[lv], nine ? 96 : 160);
       sum.cut += p.ms.cut; sum.shade += p.ms.shade;

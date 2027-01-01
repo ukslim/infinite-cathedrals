@@ -14,7 +14,9 @@ export interface Shade { texture: GPUTexture; lo: [number, number, number]; size
 export interface Made { vertices: GPUBuffer; index: GPUBuffer; draw: GPUBuffer; count?: number; shade: Shade; tidy: () => void; /** Thrown away. */ gone?: boolean }
 export const free = (m: Made) => { m.gone = true; m.vertices.destroy(); m.index.destroy(); m.draw.destroy(); m.shade.texture.destroy(); };
 
-const REACH = 0.34, STRIDE = 96;
+const REACH = 0.34;
+/** Numbers kept for each brick; `strideOf` in `field.wgsl` must agree. `lists` has room for either kind of grid. */
+const listsOf = (points: number) => Math.max(Math.ceil(points / 512) * 96, Math.ceil(Math.min(points, 128 * 128 * 80) / 512) * 258) * 4;
 /** Grid sizes across the capital, from far away to close. */
 export const LEVELS = [64, 128, 256, 384] as const;
 const MAX_VERTS = 900_000, MAX_INDEX = 5_400_000;
@@ -42,7 +44,7 @@ export class Baker {
     this.used = performance.now(); const { holds: h, work: old, device } = this; if (old && h.points >= want.points && h.verts >= want.verts && h.index >= want.index) return () => {};
     const { points, verts, index } = (this.holds = { points: Math.max(h.points, want.points), verts: Math.max(h.verts, want.verts), index: Math.max(h.index, want.index) }), S = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
     const make = (size: number, label: string) => device.createBuffer({ size, usage: S, label });
-    this.work = { lists: make(Math.ceil(points / 512) * STRIDE * 4, 'lists'), dist: make(points * 4, 'dist'), cells: make(points * 4, 'cells'), verts: make(verts * 16, 'verts'), index: make(index * 4, 'index'), counts: make(16, 'counts') };
+    this.work = { lists: make(listsOf(points), 'lists'), dist: make(points * 4, 'dist'), cells: make(points * 4, 'cells'), verts: make(verts * 16, 'verts'), index: make(index * 4, 'index'), counts: make(16, 'counts') };
     return () => { if (old) for (const b of Object.values(old)) b.destroy(); };
   }
   /** Call this now and then: lets the room go if nothing has been cut for a few seconds. */
@@ -65,7 +67,7 @@ export class Baker {
 
   private group(c: Capital, dims: number[], voxel: number, lo: number[], whole: boolean, maxVerts = MAX_VERTS, maxIndex = MAX_INDEX) {
     const { device } = this, work = this.work!, blades = packBlades(c.blades), raw = new ArrayBuffer(96), u = new Uint32Array(raw), f = new Float32Array(raw);
-    if (c.blades.length > 256) throw new Error(`${c.blades.length} blades: classify() has room for 256`);
+    if (c.blades.length > 384) throw new Error(`${c.blades.length} blades: classify() has room for 384`);
     u.set(dims, 0); f[3] = voxel; f.set(lo, 4); u[7] = c.blades.length;
     f.set([c.bell.r, c.bell.flare, c.bell.h, c.bell.power], 8);
     f.set([c.bell.h, c.slab.r, c.slab.h, c.slab.sides], 12);

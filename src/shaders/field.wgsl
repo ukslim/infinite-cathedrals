@@ -12,13 +12,45 @@ struct Params {
 @group(0) @binding(1) var<storage, read> blades: array<Blade>;
 
 const PI = 3.14159265;
-const STRIDE = 96u;                 // per brick: count, far distance, then blade numbers
-const ROOM = 94u;
+/** Per brick: count, far distance, then blade numbers. A coarse grid has few bricks, and a large share of the blades in each. `strideOf` in `bake.ts` must agree. */
+fn strideOf() -> u32 { return select(96u, 258u, P.dims.x <= 128u); }
 fn smin(a: f32, b: f32, k: f32) -> f32 { let h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+
+/** What a carver does to a hide, from 0 in the cuts to 1 on the ridges. `u` runs along it, `v` across; both count scales, locks or rings. */
+fn pelt(kind: f32, u: f32, v: f32) -> f32 {
+  if (kind < 1.5) { // scales or feathers: each row lies over the one behind it, and stands up at its free edge
+    for (var i = 1; i >= -1; i--) {
+      let row = floor(u * 2.0) + f32(i); let x = fract(v + 0.5 * (row - 2.0 * floor(row * 0.5))) - 0.5; let y = u - row * 0.5; let d = length(vec2f(x * 1.02, y - 0.02));
+      if (y > -0.03 && d < 0.56) { return smoothstep(0.56, 0.47, d) * (0.45 + 0.55 * d / 0.5) * (1.0 - 0.35 * smoothstep(0.1, 0.0, abs(x)) * smoothstep(0.5, 0.2, y)); }
+    }
+    return 0.0;
+  }
+  if (kind < 2.5) { // fur: locks that overlap, each ending in a point
+    let w = v + 0.28 * sin(u * 1.35 + 1.7 * sin(v * 0.9)); let lane = floor(w); let x = abs(fract(w) - 0.5) * 2.0; let t = fract(u * 0.3 + 0.382 * lane);
+    return sqrt(max(1.0 - x * x, 0.0)) * (0.5 + 0.5 * smoothstep(0.0, 0.25, t) * (1.0 - 0.45 * t));
+  }
+  return sqrt(abs(sin(PI * u))); // rings
+}
+/** Distance to a rounded lump between two points, which may be flattened one way, with a hide cut into it. */
+fn lump(p: vec3f, i: u32) -> f32 {
+  let B = blades[i]; let flat = B.n.w;
+  var q = p - B.o.xyz; var ba = B.t.xyz - B.o.xyz;
+  if (flat < 0.999) { let k = 1.0 / flat - 1.0; q += B.n.xyz * dot(q, B.n.xyz) * k; ba += B.n.xyz * dot(ba, B.n.xyz) * k; }
+  let long = max(length(ba), 1e-5); let axis = ba / long; let y = dot(q, axis); let x = length(q - axis * y);
+  let r0 = B.o.w; let r1 = B.t.w; let b = clamp((r0 - r1) / long, -0.999, 0.999); let a = sqrt(1.0 - b * b); let k = a * y - b * x;
+  var d: f32;
+  if (k < 0.0) { d = length(vec2f(x, y)) - r0; } else if (k > a * long) { d = length(vec2f(x, y - long)) - r1; } else { d = a * x + b * y - r0; }
+  if (B.h.x > 0.5 && abs(d) < 0.02) {
+    let fine = clamp(1.7 - 3.2 * P.voxel / B.h.y, 0.0, 1.0);
+    if (fine > 0.0) { let s = cross(axis, B.n.xyz); let v = atan2(dot(q, s), dot(q, cross(s, axis))) / (2.0 * PI) * B.w.y; d += B.h.z * fine * (1.0 - pelt(B.h.x, (B.w.x + clamp(y, -r0, long + r1)) / B.h.y, v)); }
+  }
+  return d * min(flat, 1.0);
+}
 
 /** Distance to a ribbon that rolls up along a spiral. */
 fn blade(p: vec3f, i: u32) -> f32 {
   let B = blades[i];
+  if (B.w.w > 1.5) { return lump(p, i); }
   let q = p - B.o.xyz;
   let v = vec2f(dot(q, B.t.xyz), B.o.w - dot(q, B.n.xyz)); // in the plane of the roll, from its centre
   let turn = B.n.w;
@@ -60,8 +92,8 @@ fn blade(p: vec3f, i: u32) -> f32 {
 
 fn bell(p: vec3f) -> f32 {
   if (P.kind == 1u) { // a boss: the block under the leaves is a low dome
-    let r = vec3f(P.bell.x, P.bell.x, P.bell.z);
-    return (length(p / r) - 1.0) * min(r.x, r.z);
+    let r = vec3f(P.bell.x, P.bell.y, P.bell.z);
+    return (length(p / r) - 1.0) * min(min(r.x, r.y), r.z);
   }
   let z = clamp(p.z / P.bell.z, 0.0, 1.0);
   let r = P.bell.x + P.bell.y * pow(z, P.bell.w);

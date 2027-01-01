@@ -10,7 +10,7 @@ struct Counts { verts: atomic<u32>, index: atomic<u32>, longest: atomic<u32>, br
 
 const FAR = 0xffffffffu;
 fn bricks() -> vec3u { return P.dims / 8u; }
-fn listAt(b: vec3u) -> u32 { let n = bricks(); return (b.x + n.x * (b.y + n.y * b.z)) * STRIDE; }
+fn listAt(b: vec3u) -> u32 { let n = bricks(); return (b.x + n.x * (b.y + n.y * b.z)) * strideOf(); }
 fn at(c: vec3u) -> u32 { return c.x + P.dims.x * (c.y + P.dims.y * c.z); }
 fn place(c: vec3f) -> vec3f { return P.lo + c * P.voxel; }
 
@@ -20,23 +20,24 @@ fn place(c: vec3f) -> vec3f { return P.lo + c * P.voxel; }
   let h = P.voxel * 4.5 * 1.7321 * 1.15; // half a brick and a voxel to spare
   var near = bell(p);
   if (P.whole == 1u) { near = min(near, turned(p)); }
-  var ds: array<f32, 256>;
-  for (var i = 0u; i < P.blades; i++) { ds[i] = blade(p, i); near = min(near, ds[i]); }
+  var ds: array<f32, 384>;
+  var cut = false; // something is taken away here, so what lies under the surface may show
+  for (var i = 0u; i < P.blades; i++) { ds[i] = blade(p, i); if (blades[i].w.w < 2.5) { near = min(near, ds[i]); } else if (ds[i] < h + 0.004) { cut = true; } }
   let l = listAt(b);
   if (P.whole == 0u && near > h + 0.013) { lists[l] = FAR; lists[l + 1u] = bitcast<u32>(near); return; }
-  var n = 0u;
+  var n = 0u; let room = strideOf() - 2u; let depth = select(max(near, -h), h, cut);
   for (var i = 0u; i < P.blades; i++) {
-    if (ds[i] - h <= max(near, -h) + h + blades[i].c.z) { if (n < ROOM) { lists[l + 2u + n] = i; } n++; }
+    if (ds[i] - h <= depth + h + blades[i].c.z) { if (n < room) { lists[l + 2u + n] = i; } n++; }
   }
-  lists[l] = min(n, ROOM);
+  lists[l] = min(n, room);
   atomicMax(&counts.longest, n);
   atomicAdd(&counts.bricks, 1u);
 }
 
 fn field(p: vec3f, l: u32) -> f32 {
   var d = bell(p);
-  let n = min(lists[l], ROOM); // never trust a marker as a count
-  for (var k = 0u; k < n; k++) { let i = lists[l + 2u + k]; d = smin(d, blade(p, i), blades[i].c.z); }
+  let n = min(lists[l], strideOf() - 2u); // never trust a marker as a count
+  for (var k = 0u; k < n; k++) { let i = lists[l + 2u + k]; let e = blade(p, i); if (blades[i].w.w > 2.5) { d = -smin(-d, e, blades[i].c.z); } else { d = smin(d, e, blades[i].c.z); } }
   d = max(d, -0.014 - p.z); // everything ends inside the ring
   if (P.whole == 1u) { d = min(d, turned(p)); }
   return d;

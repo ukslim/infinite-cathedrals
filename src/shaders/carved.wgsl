@@ -22,7 +22,7 @@ fn hold(e: vec3f) -> vec4f { let c = clamp(e, vec3f(0.0), vec3f(4000.0)); return
   let q = in.l * Q.size.w + Q.lo.w;
   var n = normalize(in.n); let n0 = n; let nl0 = unrotate(n0);
   let wood = Q.look.x > 0.5;
-  var st = Stone(vec3f(0.0), 0.0); if (wood) { st = oak(in.p, vec3f(0.0, 0.0, 1.0), px, abs(n.z)); } else { st = limestone(q, px, F.planes.w); }
+  var st = Stone(vec3f(0.0), 0.0); if (wood) { let grain = rotate(vec3f(1.0, 0.0, 0.0)); st = oak(in.p, grain, px, abs(dot(n, grain))); } else { st = limestone(q, px, F.planes.w); }
   if (px < 0.004 && !wood) {
     let e = max(0.0002, px * 0.7); let h = relief(q, px, 1.0);
     let g = rotate(vec3f(relief(q + vec3f(e, 0.0, 0.0), px, 1.0), relief(q + vec3f(0.0, e, 0.0), px, 1.0), relief(q + vec3f(0.0, 0.0, e), px, 1.0)) - h);

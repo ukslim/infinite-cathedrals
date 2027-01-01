@@ -3,6 +3,7 @@
  * along a spiral; stalks and lobes are both blades. The cutting itself happens on the GPU (`shaders/field.wgsl`).
  * Metres, z up, the ring at the top of the shaft at z = 0.
  */
+import { at, Clay, dirIn, scene, SCENES, theme, type Frame, type Scene, type Theme } from './beasts';
 import { Rng, stream } from './rng';
 
 export type V3 = [number, number, number];
@@ -26,6 +27,10 @@ export interface Blade {
   /** Radius of the bead at the tip. */
   bead: number;
   stalk: boolean;
+  /** Not a ribbon but a rounded lump from `o` to `t`, a point here, `r0` thick at one end and `r1` at the other; `turn` is how far it is flattened along `n`. -1 takes away what it would fill. */
+  lump?: 1 | -1;
+  /** What is cut into a lump: 1 scales, 2 fur, 3 rings; the size of one; how deep. And how far along a longer run it starts, and how many go round. */
+  pelt?: [number, number, number]; run?: [number, number];
 }
 export type Hand = 'scooped' | 'ribbed' | 'beaded';
 export interface Carver {
@@ -42,6 +47,8 @@ export interface Capital {
   marble: boolean;
   /** A boss is the same carving laid on a low dome, z pointing at the viewer. */
   boss?: boolean;
+  /** What a boss or a misericord shows. */
+  shows?: Shows;
   /** Centre and radius of a pier standing behind, for shade. */
   core?: [number, number, number];
 }
@@ -140,8 +147,39 @@ export function growCapital(salt: string, ...address: (string | number)[]): Capi
   return { carver: c, blades, bell, slab: slabOf(g), marble: g.chance(0.6) };
 }
 
-/** A leaf boss: a whorl of stiff-leaf round a knot, on a low dome. Same axes as a capital, but hung upside down. */
+/** What is on a boss: most often leaves, and then whatever the carver had a mind to. */
+export type Shows = 'leaves' | Theme | `under ${Scene}`;
+const LOTS: [Shows, number][] = [['leaves', 9], ['rose', 2.5], ['vine', 2.5], ['lion', 2], ['dragon', 2], ['shield', 2], ['eagle', 1.5], ['ram', 1], ['ox', 1], ['sleeper', 1.2], ['cat', 1], ['bear', 0.8], ['owl', 1], ['pelican', 1], ['hares', 0.8], ['mouse', 0.5]];
 export function growBoss(salt: string, ...address: (string | number)[]): Capital {
+  const g = stream(salt, ...address, 'shows'); let left = g.range(0, LOTS.reduce((n, [, w]) => n + w, 0)); const shows = LOTS.find(([, w]) => (left -= w) < 0)?.[0] ?? 'leaves';
+  return shows === 'leaves' ? { ...leafBoss(salt, ...address), shows } : carve(shows, salt, ...address);
+}
+/** What is under a seat. Neighbours differ: each seat takes the next scene from a shuffled list. */
+export function growMisericord(salt: string, where: string, address: string): Capital {
+  const g = stream(salt, 'misericords'), list = [...SCENES]; for (let i = list.length - 1; i > 0; i--) { const j = g.int(0, i); [list[i], list[j]] = [list[j], list[i]]; }
+  const seat = Number(/\d+/.exec(address)?.[0] ?? 0); return carve(`under ${list[(stream(salt, where, 'row').int(0, list.length - 1) + seat) % list.length]}`, salt, where, address);
+}
+/** Carves the named thing, on a round boss or on the wider block under a seat. */
+export function carve(shows: Shows, salt: string, ...address: (string | number)[]): Capital {
+  if (shows === 'leaves') return leafBoss(salt, ...address);
+  const c: Carver = { ...carverOf(stream(salt, ...address, 'carver')), lobes: 3 }, clay = new Clay(stream(salt, ...address, 'beast')), wide = shows.startsWith('under '), dome = wide ? 0.022 : 0.085;
+  // Flat leaves, each with its lobes spread and its tips turned down: the stiff-leaf of a capital would crowd out what it surrounds.
+  const habit = stream(salt, ...address, 'leaf'), lobes = habit.pick([3, 5, 5]), fan = habit.range(1.1, 1.5), sharp = habit.range(0.36, 0.6), ribs = habit.pick([2, 2, 1]), berry = habit.chance(0.35);
+  const leaf = (k: Clay, f: Frame, o: V3, t: V3, size: number) => {
+    const s = size * f.k, T = dirIn(f, t), up = unit(add(f.z, T, -(f.z[0] * T[0] + f.z[1] * T[1] + f.z[2] * T[2]))), side = cross(T, up), down = mix2(up, -1, up, 0), O = at(f, o), half = (lobes - 1) / 2;
+    k.blades.push({ o: add(O, T, -0.02 * s), t: T, n: down, r0: 0.3 * s, r1: 0.3 * s, turn: 0.16, bend: k.g.wobble(4) / s, w0: 0.005 * s, w1: 0.006 * s, widest: 1, t0: 0.006 * s, t1: 0.006 * s, flutes: 0, depth: 0, phase: 0, dome: 0, blend: 0.006 * s, bead: 0, stalk: true });
+    for (const i of Array.from({ length: lobes }, (_, j) => j - half).sort((x, y) => Math.abs(y) - Math.abs(x))) {
+      const e = Math.abs(i / half), a = (i / half) * fan + k.g.wobble(0.07), d = unit(add(mix2(T, Math.cos(a), side, Math.sin(a)), up, 0.28)), n = unit(add(down, d, -(down[0] * d[0] + down[1] * d[1] + down[2] * d[2]))), long = 0.072 * s * (1 - 0.3 * e) * (1 + k.g.wobble(0.06)), turn = 1.25 + k.g.wobble(0.15);
+      k.blades.push({ o: add(add(O, T, (0.016 - 0.012 * e) * s), up, (0.004 - 0.003 * e) * s), t: d, n, r0: long / turn, r1: (long / turn) * 0.9, turn, bend: ((i / half) * 4 + k.g.wobble(2)) / s, w0: 0.011 * s, w1: 0.0185 * s * (lobes > 3 ? 0.92 : 1.15), widest: sharp, t0: 0.0085 * s, t1: 0.005 * s, flutes: ribs, depth: 0.75, phase: ribs === 1 ? 0.5 : 0, dome: 0.12, blend: 0.0025 * s, bead: 0, stalk: false });
+    }
+    if (berry) k.ball(f, add(add(o, unit(t), 0.01 * size), [0, 0, 1], 0.009 * size), 0.0072 * size, { k: 0.001 });
+  };
+  if (wide) scene(clay, shows.slice(6) as Scene, leaf); else theme(clay, shows as Theme, leaf);
+  return { carver: c, blades: clay.blades, bell: { r: wide ? 0.29 : 0.185, flare: wide ? 0.15 : 0.185, h: dome, power: 1 }, slab: { sides: 0, r: 0, h: 0, profile: [] }, marble: false, boss: true, shows };
+}
+
+/** A leaf boss: a whorl of stiff-leaf round a knot, on a low dome. Same axes as a capital, but hung upside down. */
+function leafBoss(salt: string, ...address: (string | number)[]): Capital {
   const g = stream(salt, ...address, 'boss'), c = { ...carverOf(stream(salt, ...address, 'carver')), lobes: g.pick([3, 5]) }, blades: Blade[] = [], heads: (() => void)[] = [];
   const n = g.int(5, 7), start = g.range(0, 6.28), swirl = g.range(0.2, 0.6) * (g.chance(0.5) ? 1 : -1), size = 1.62 * Math.min(1, 6 / n), dome = 0.085;
   // Each leaf runs out over the dome from the middle and then rolls up towards the viewer, so that its lobes face down into the church.
@@ -156,7 +194,7 @@ export function growBoss(salt: string, ...address: (string | number)[]): Capital
   const m = g.int(3, 4);
   for (let i = 0; i < m; i++) leaf(`inner ${i}`, start + ((i + 0.5) / m) * 2 * Math.PI, 0.012, 0.062, 0.8, dome * 1.05, 0.85, 3);
   for (const h of heads) h();
-  return { carver: c, blades, bell: { r: 0.185, flare: 0, h: dome, power: 1 }, slab: { sides: 0, r: 0, h: 0, profile: [] }, marble: false, boss: true };
+  return { carver: c, blades, bell: { r: 0.185, flare: 0.185, h: dome, power: 1 }, slab: { sides: 0, r: 0, h: 0, profile: [] }, marble: false, boss: true };
 }
 
 /** Moulded slab: neck, roll, deep hollow, big roll, top. */
@@ -180,7 +218,7 @@ export const BLADE_FLOATS = 28;
 /** Layout of `Blade` in `field.wgsl`. */
 export function packBlades(blades: Blade[]): Float32Array<ArrayBuffer> {
   const f = new Float32Array(blades.length * BLADE_FLOATS);
-  blades.forEach((b, i) => f.set([
+  blades.forEach((b, i) => f.set(b.lump ? [...b.o, b.r0, ...b.t, b.r1, ...b.n, b.turn, 0, 0, 0, 0, ...(b.run ?? [0, 1]), 0, b.lump > 0 ? 2 : 3, ...(b.pelt ?? [0, 1, 0]), 0, 0, 0, b.blend, 0] : [
     ...b.o, b.r0, ...b.t, b.r1, ...b.n, b.turn, ...cross(b.t, b.n), b.bend,
     b.w0, b.w1, b.widest, b.stalk ? 1 : 0, b.t0, b.t1, b.flutes, b.depth, b.phase, b.dome, b.blend, b.bead,
   ], i * BLADE_FLOATS));

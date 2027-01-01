@@ -6,13 +6,14 @@ Numbers are permanent names: never reuse or renumber them. New items take the ne
 
 26, the Stations of the Cross, came first, and John loves or likes them. The older sets were aged, and John likes or loves those too.
 
-John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, is done. Next are 13, bosses and misericords; 19, the font; 27, other shapes of chapter house; 6, patterned floors; 11, stone figures; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
+John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, and 13, bosses and misericords, are done. Next are 19, the font; 27, other shapes of chapter house; 6, patterned floors; 11, stone figures; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
 
 ## Waiting for John's opinion
 
 Answer these at `/review` while `npm run dev` is running. Answers are kept in `review/answers.json`.
 
 - **The six new modern works**: boat, gilded rods, figures in file, threads, cloths, tree.
+- **Bosses** and **misericords**: beasts, roses, shields and fruit overhead, and scenes under the seats.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -66,7 +67,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | --- | --- | --- | --- |
 | 11 | **Stone figures**: worn effigies and niche statues | Large | The riskiest item. No human faces modelled from code, so worn, headless or pre-made meshes. Headless saints now stand on the screen (`saints.ts`); effigies could be made the same way |
 | 12 | **Flat figures**: saints in glass, wall paintings, brasses | Large | Paintings were in the first brief; only painted vaults exist so far |
-| 13 | **Carved bosses and misericords**: green men, beasts, jokes | Medium | Rewards the binoculars. The seats of the stalls have only leaves under them so far (`stalls.ts`) |
 | 14 | **Grander tombs**: canopied tombs, a chantry chapel | Medium | `tabernacle.ts` has the parts |
 | 28 | **Older and Victorian glass** | Large | John wants it soon. Figures and stories in the manner of each century, and the Victorians' own. Goes with 12, 22 and 23 |
 | 29 | **Older figures of Mary** | Medium | John asked for "classic" ones beside the modern mother and child. Needs a face: see what he said of faces |
@@ -106,3 +106,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 10, the last part: the Lady Chapel; and a bishop's throne in the quire, asked for by John | `5565a19` |
 | Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `473edca` |
 | 15: six more modern works; rose windows, modern thrones and the blue window made rarer | `3f0849b` |
+| 13: bosses with beasts, heads, roses, shields and fruit; a scene under every seat of the stalls | not committed yet |

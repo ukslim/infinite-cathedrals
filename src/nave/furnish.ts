@@ -101,6 +101,8 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   }
   { const [x, y, z] = organAt(p), on = p.history.organ.place === 'screen'; spots.organ = on ? { from: [-1.5, y - 8.5], at: [0, y, z + 2.1], zoom: 1.25 } : { from: [1.1, y + 1.6], at: [x, y, z + 1.7], zoom: 1 }; }
   spots.stalls = { from: [-0.5, choir.from - 0.3], at: [BACK, choir.from + 4.4, 1.9], zoom: 1 };
+  // Seen over the desks from the middle of the choir, a little to one side so as to look past the edge of the seat's ledge.
+  spots.misericords = { from: [-0.1, choir.from + PIECE * 1.5 - 0.25], at: [-(BACK - 0.15), choir.from + PIECE * 1.5, 1.0], zoom: 2.6 };
 
   // Slabs in the main vessel have had the whole procession over them, and those in the aisles less.
   const worn = (r: Rng, busy: boolean) => (busy ? r.range(0.5, 1) : r.range(0.3, 0.7));

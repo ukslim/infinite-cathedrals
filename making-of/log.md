@@ -292,3 +292,12 @@ The user asked for more works of our own time, and, of the last ones, that they 
 3. **Flags seen from the edge.** Nine woven cloths hung in the arches, where a visitor in the nave saw nine lines. They now stand out from the piers.
 4. **A shape nobody could read.** The lost shrine, drawn in gold on hanging rods, had arches and a crest. Without them it is a shrine.
 5. **Gold that should have been red.** All the threads came out gold, because of a flower. Damask has one exactly where the threads asked for their colour.
+
+### Beasts overhead and under the seats
+Until now every boss in the vaults and every seat in the stalls had the same leaves. The carving machine knew one shape, a ribbon that curls. It has learnt two more: a rounded lump, and a hole the shape of one. With scales, fur or rings cut into them, those are enough for sixteen kinds of boss and fifteen scenes under seats.
+- `44-beasts-2-bosses`, `44-beasts-3-in-place`: a wildcat in the vault at Exeter, an owl mobbed by small birds at York.
+
+1. **Lions with people's faces.** The animals seen from the side were right at the first try. Seen from in front, lion, cat, ox and bear were all the same worried man. An animal has a low brow, eyes high up, and a muzzle for most of its face. `44-beasts-1-first-try`
+2. **One hare with three eyes.** Three hares running in a ring should share three ears. They were so fat that they ran together into a tyre.
+3. **A shield that sank.** Only its top edge showed above the stone.
+4. **Wood that would not join.** The scenes looked like plaques screwed to the seats. The grain ran upright in one and level in the other. They are cut from one board, so now it runs through both.
