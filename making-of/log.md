@@ -341,3 +341,10 @@ The rest is cloth, mail and plate, made here. A quick program that draws grey pi
 2. **Bald ladies, blunt shoulders, lions inside out.** `48-figures-2-first-three`, `48-figures-3-heads-first`, `48-figures-4-second-try`
 3. **A robe with a hole at the elbow,** seen only from the side, where visitors stand. `48-figures-5-holes-in-the-robe`. The same view showed them floating over the slab. Each now has a plinth of its own, and the shade between them is worked out from how high the figure stands all round.
 4. **Party hats.** The knight's pointed iron shoes. `48-figures-6-party-hats`
+
+### Saints who were never broken
+Until now every saint in the building had lost his head, which suited someone who could not carve a face. With faces to hand, two kinds of whole ones could come in: new Victorian ones in the niches within reach, and one or two old ones in the top row, above the ladder. Sixteen saints share three ways of dressing and are told apart as they were in the Middle Ages, by what they hold: keys, a sword, a tower, a broken wheel. Two in the same dress never have the same folds, and the cloth of a mantle runs to the hand that holds it up.
+- `49-saints-0-first-six`: nearly there at the first try, but for a bald patch like a car bonnet and crowns like broken bottles.
+- `49-saints-1-heads`: curls, locks and beards. The monk's shaved crown is an open lid.
+- `49-saints-2-teeth`: in the building the mantles had an edge like a saw. Each point of the cloth decided by itself which side of it was outside, and where the edge turns under, every other one got it wrong. Now a sheet decides once. The quick drawing program had hidden this, because it drew both sides of everything; it no longer does.
+- `49-saints-3-in-place`

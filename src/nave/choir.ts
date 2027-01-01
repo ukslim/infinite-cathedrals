@@ -20,6 +20,9 @@ export const ALTAR = { half: 4.0, deep: 0.5, middle: 1.42, steps: 3, reach: 2.3,
 /** The face of that wall. In a long eastern arm it stands a bay short of the end, with room behind it; in a short one, against the end wall. */
 export const altarAt = (p: Plan) => p.cross.y + p.cross.half + p.cross.quire * p.bay - (p.cross.quire > 3 ? p.bay + ALTAR.deep / 2 : ALTAR.deep + 0.02);
 
+/** The niches in that wall, three on each side of the middle and two rows of them: how far apart, half the width of each and how deep it is, the floors of both rows, and how tall a figure may be. */
+export const nichesOf = (p: Plan) => { const late = p.history.altar.style === 'perp', pitch = (ALTAR.half - 0.12 - ALTAR.middle) / 3, R = pitch / 2 - 0.075; return { pitch, R, a: late ? R * 0.84 : pitch / 2 - 0.13, deep: late ? 0.22 : 0.26, sills: late ? [1.0, 2.86] : [1.0, 2.72], tall: 0.96, at: (s: number, i: number) => s * (ALTAR.middle + (i + 0.5) * pitch) }; };
+
 /** The organ: its depth, how high its pipes stand over its floor, half its width and its height, in each of the two places it may have. */
 export const ORGAN = { deep: 0.95, foot: 1.3, half: { screen: 2.15, north: 1.72 }, high: { screen: 5.1, north: 4.5 } };
 export const organAt = (p: Plan): [number, number, number] => { const c = p.cross; return p.history.organ.place === 'screen' ? [0, c.y + 5.03, 4.77] : [-4.44 + ORGAN.deep / 2, c.y + c.half + 1.5 * p.bay, 4.86]; };

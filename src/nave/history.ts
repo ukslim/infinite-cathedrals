@@ -2,6 +2,7 @@
  * What happened to the building. The salt picks a founding and a handful of events, in order of date, and everything else follows from them: the style
  * of each arm, how much old glass is left, how worn the monuments are, and which new works have been added.
  */
+import { localSaint, type Saint } from './saintly';
 import { stream, type Rng } from '../rng';
 import { ARTISTS, type Artist } from '../stations/commission';
 
@@ -18,7 +19,7 @@ export interface History {
   /** The year of the new window, if there is one, and of the new work on the floor or in the air. */ window?: number; work: { kind: Work; year: number };
   /** The stone screen before the quire, always later than what stands either side of it, and the year a cross was put back where the Rood had been, if it was. */ screen: { style: 'decorated' | 'perp'; year: number; /** When its niches were painted afresh, if they were. Otherwise they are bare stone. */ painted?: number }; rood?: number;
   /** The oak stalls of the choir, and when the wall behind them was painted with stars, if it was. */ stalls: { style: 'decorated' | 'perp'; year: number; painted?: number };
-  /** The carved wall behind the high altar, and when it was put right, if it was: its niches are painted again then, and it has more candles. */ altar: { style: 'decorated' | 'perp'; year: number; restored?: number };
+  /** The carved wall behind the high altar, and when it was put right, if it was: its niches are painted again then, and it has more candles. */ altar: { style: 'decorated' | 'perp'; year: number; restored?: number; /** Old saints in the upper row that were missed: which side of the middle, how far along, and who. */ spared: Niche[]; /** New ones for the lower row, and when they came. */ saints?: { year: number; who: Niche[] } };
   /** The organ, and where it stands: on the screen, unless a cross has that place. */ organ: { style: 'classical' | 'gothic'; year: number; place: 'screen' | 'north' };
   /** The house where the canons met, beyond the south transept. */ chapter: { style: 'early' | 'decorated' | 'perp'; year: number; /** Whether its vault stands on a pier in the middle. */ pier: boolean; /** Eight, or ten as at Lincoln, or four: a long hall, as most of them were. */ sides: 4 | 8 | 10; /** Over a hall: a vault, or a wagon roof of oak. */ oak: boolean };
   /** The cloister, whether its vault is made of fans, and what lies in the middle of its garden: the stump of a cross, a well, or a labyrinth in the grass. */ cloister: { style: 'early' | 'decorated' | 'perp'; year: number; fan: boolean; garth: 'cross' | 'well' | 'maze' };
@@ -45,6 +46,8 @@ export type Cover = 'none' | 'spire' | 'classical' | 'gothic' | 'modern';
 export type FontKind = 'tournai' | 'tub' | 'lead' | 'early' | 'decorated' | 'perp' | 'classical' | 'gothic' | 'boulder' | 'leaves' | 'stack' | 'table';
 /** Boards, a spire of oak, or a dome with gilding on it. */
 export type Lid = 'none' | 'lid' | 'spire' | 'dome';
+/** A place in the wall behind the high altar, and who stands in it: `s` is -1 or 1, and `i` counts outwards from the middle. */
+export interface Niche { s: 1 | -1; i: number; who: Saint }
 /** Niches on each side of the screen's doorway. */
 export const NICHES = { decorated: 3, perp: 4 };
 export const NAMES: Record<Style, string> = { norman: 'Norman', early: 'Early English', decorated: 'Decorated', perp: 'Perpendicular' };
@@ -58,7 +61,7 @@ const styleAt = (year: number, lag: number): Style => (year < 1175 + lag ? 'norm
 
 /** Two periods should always be in view of each other, so a history that leaves only one is told again. */
 export function historyOf(salt: string): History {
-  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return paved(christened(commissioned(enthroned(blessed(enclosed(housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')), stream(salt, 'history', 'cloister')), stream(salt, 'history', 'lady')), stream(salt, 'history', 'throne')), stream(salt, 'history', 'work')), stream(salt, 'history', 'font')), stream(salt, 'history', 'pavement')); }
+  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return peopled(paved(christened(commissioned(enthroned(blessed(enclosed(housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')), stream(salt, 'history', 'cloister')), stream(salt, 'history', 'lady')), stream(salt, 'history', 'throne')), stream(salt, 'history', 'work')), stream(salt, 'history', 'font')), stream(salt, 'history', 'pavement')), stream(salt, 'history', 'saints')); }
 }
 /** Then the screen went in, and lost its saints. */
 function screened(h: History, g: Rng): History {
@@ -87,10 +90,21 @@ function seated(h: History, g: Rng): History {
   h.events.sort((a, b) => a.year - b.year);
   return h;
 }
+const shuffled = <T>(g: Rng, all: T[]): T[] => all.map((v) => [g.next(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+/** Who stands behind the high altar. One or two of the old saints were too high up to be worth a longer ladder, and the Victorians may have filled the lower niches again. */
+function peopled(h: History, g: Rng): History {
+  const local = localSaint(h.saint), rest = shuffled(g, ['Andrew', 'John', 'James', 'Bartholomew', 'Catherine', 'Barbara', 'Mary', 'Helena', 'Edmund', 'Edward'] as Saint[]), named = (w: Saint) => (w === local ? `St ${h.saint}` : w === 'Mary' ? 'St Mary Magdalene' : `St ${w}`), list = (w: Saint[]) => { const n = w.map(named); return n.length < 2 ? n[0] : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
+  const places = shuffled(g, [-1, 1].flatMap((s) => [0, 1, 2].map((i) => ({ s: s as 1 | -1, i })))), n = g.chance(0.35 + 0.4 * h.broken) ? 1 : 2; h.altar.spared = places.slice(0, n).map((at) => ({ ...at, who: rest.pop()! }));
+  const fall = h.events.find((e) => e.see === 'altar' && e.text.includes('ladder reaches'))!; fall.text += ` ${list(h.altar.spared.map((q) => q.who))} ${n > 1 ? 'are' : 'is'} ${g.pick(['above it, and left', 'missed', 'too high up, and let off'])}.`;
+  if (h.altar.restored === undefined || !g.chance(0.8)) return h;
+  const year = h.altar.restored + g.int(1, 9), who: Niche[] = []; for (const [k, w] of (['Peter', 'Paul'] as const).entries()) who.push({ s: k ? 1 : -1, i: 0, who: w }); const side = g.chance(0.5) ? 1 : -1; who.push({ s: side, i: 1, who: local }, { s: -side as 1 | -1, i: 1, who: rest.pop()! }, { s: -1, i: 2, who: rest.pop()! }, { s: 1, i: 2, who: rest.pop()! });
+  h.altar.saints = { year, who }; const others = list(who.slice(3).map((q) => q.who)); h.events.push({ year, see: 'saints', text: g.pick([`Six new saints are carved for the lower niches behind the altar: St Peter, St Paul, ${named(local)}, and with them ${others}. ${g.pick(['The mason uses his brother-in-law for St Paul.', 'The old ones above look no better for it.', 'A letter to the newspaper calls them idols, and another calls them overdue.'])}`, `The empty niches within reach are filled again, with St Peter, St Paul, ${named(local)}, ${others}. ${g.pick(['Nobody has come for these with a hammer so far.', 'The bishop is asked which is meant to be him.', 'They are paid for by a brewer, who is not among them.'])}`]) });
+  h.events.sort((a, b) => a.year - b.year); return h;
+}
 /** The wall behind the high altar: carved, broken, hidden, and found again. */
 function served(h: History, g: Rng): History {
   const ready = h.arms.quire.year + 5, early = ready < 1338 && g.chance(0.4), year = early ? g.int(Math.max(ready, 1310), 1348) : g.int(Math.max(ready, 1390), Math.max(1508, ready + 9));
-  h.altar = { style: early ? 'decorated' : 'perp', year };
+  h.altar = { style: early ? 'decorated' : 'perp', year, spared: [] };
   h.events.push({ year, see: 'altar', text: g.pick(['A wall of saints goes up behind the high altar, in two rows, with the lesser ones below.', `Twelve saints in white stone are set behind the high altar. ${g.pick(['Several donors ask to be told which is theirs', 'The mason is asked to make one of them smile less'])}.`, 'The high altar is given a carved wall behind it, so that it can be seen from the nave, or at least pointed towards.']) });
   h.events.push({ year: g.int(1548, 1551), see: 'altar', text: 'The high altar is taken out. The saints behind it are broken as far up as the ladder reaches.' });
   if (g.chance(0.55)) { h.altar.restored = g.int(1852, 1897); h.events.push({ year: h.altar.restored, see: 'altar', text: `${g.pick(['Plaster is picked off the wall behind the altar, and the niches are found', 'The niches behind the altar are cleaned out'])}. They are painted, and the altar gets six candles, over the objections of ${g.pick(['a colonel', 'the organist', 'two canons and a colonel'])}.` }); }
@@ -313,5 +327,5 @@ function tell(g: Rng): History {
   if (bombed) say(1942, 'A stick of bombs falls across the close. The church stands, but loses a window.');
   if (window) say(window, bombed ? 'The gap is filled with a window of weather coming in over the sea.' : 'A new window is given in memory of a sailor: weather coming in over the sea.', 'new window');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work: { kind: 'water', year: 0 }, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true, sides: 8, oak: false }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 }, font: { kind: 'perp', year: 0, lid: 'none', raised: 0, west: true }, pavement: { kind: 'plain', year: 0 } }; // these come last: see `screened` and the others after it
+  return { saint, events, arms, broken, window, work: { kind: 'water', year: 0 }, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0, spared: [] }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true, sides: 8, oak: false }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 }, font: { kind: 'perp', year: 0, lid: 'none', raised: 0, west: true }, pavement: { kind: 'plain', year: 0 } }; // these come last: see `screened` and the others after it
 }

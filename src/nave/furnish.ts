@@ -14,8 +14,9 @@ import { ledgerText, tabletText, type Board, type Hatchment, type Lettering } fr
 import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
 import { lay, type Estate } from './effigy';
+import { stand } from './statue';
 import { pavementOf } from './pavement';
-import { ALTAR, altarAt, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
+import { ALTAR, altarAt, nichesOf, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
 import { fontOf } from './font';
@@ -109,6 +110,12 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     cell(y - 0.3).candles = { at: [0, y - 1.0, 2.5], strength: ALTAR.six(p) ? 5 : 3 };
     solid.push({ lo: [-ALTAR.half, y - 0.1, 0], hi: [ALTAR.half, y + ALTAR.deep, 5] }, { lo: [-ALTAR.wide, y - ALTAR.reach, 0], hi: [ALTAR.wide, y - 0.1, 5] }); for (const s of [-1, 1]) solid.push({ lo: [s > 0 ? 0.6 : -ALTAR.railed, y - ALTAR.rail - 0.05, 0], hi: [s > 0 ? ALTAR.railed : -0.6, y - ALTAR.rail + 0.05, 0.8] });
     spots.altar = { from: [-0.7, y - 6.6], at: [0, y, 2.5], zoom: 1 };
+    // Whoever is still whole in its niches, or was put there since. The wall is built facing west along its own x, then turned (`layout.ts`).
+    const { sills, tall, a, at: across } = nichesOf(p), { spared, saints } = history.altar;
+    for (const [row, them] of [saints?.who ?? [], spared].entries()) for (const { s, i, who } of them) {
+      const q = across(s, i), r = stream(p.salt, 'altar', 'statue', s, i, row); thing(`saint ${row}/${s}/${i}`, [-q, y, sills[row] + tall / 2], 0.6, r, (b) => { if (b === blank) return; const own = new Builder(); stand(own, r, who, [0.02, q, sills[row] + 0.02], tall, a, row ? M.dressed : M.alabaster, row ? lerp(0.45, 0.75, history.broken) : 0.08); for (const v of own.verts) v.open = (row ? lerp(0.25, 1, v.open) : v.open) * lerp(0.95, 0.6, Math.min(1, Math.max(0, v.p[0] + 0.1) / 0.24)); b.place(own, 1, [0, y, 0]); });
+    }
+    { const { s, i } = saints ? saints.who[2] : spared[0], x = -across(s, i); spots.saints = saints ? { from: [x * 0.86, y - ALTAR.rail - 0.75], at: [Math.sign(x) * (ALTAR.middle + 1.25), y, 1.7], zoom: 1.5 } : { from: [x * 0.7, y - ALTAR.rail - 1.2], at: [x, y, sills[1] + tall * 0.66], zoom: 3.4 }; }
   }
   { const [x, y, z] = organAt(p), on = p.history.organ.place === 'screen'; spots.organ = on ? { from: [-1.5, y - 8.5], at: [0, y, z + 2.1], zoom: 1.25 } : { from: [1.1, y + 1.6], at: [x, y, z + 1.7], zoom: 1 }; }
   const carpet = pavementOf(p); if (carpet.kind !== 'plain') spots.pavement = { from: [0.35, Math.max(carpet.from + 0.4, carpet.wide - 3.4)], at: [0, carpet.wide + 0.5, 0], zoom: 0.9 };

@@ -6,7 +6,7 @@ import type { V3 } from '../capital';
 import { BARE, Builder, lerp, M, unit } from '../geometry/mesh';
 import { stream } from '../rng';
 import type { Bay } from './build';
-import { ALTAR } from './choir';
+import { ALTAR, nichesOf } from './choir';
 import { heater } from './memorials';
 import { foiled, trefoil } from './parts';
 import type { Plan } from './plan';
@@ -18,10 +18,10 @@ import { buttress, canopy, cresting, dress, flat, flower, follow, hollow, noddin
 
 type P2 = [number, number];
 const { half: W, deep: D, middle: C, steps, table } = ALTAR;
-const COLUMNS = 3, TALL = 0.96;
+const COLUMNS = 3;
 
 function reredos(p: Plan, b: Builder) {
-  const { altar, broken } = p.history, late = altar.style === 'perp', SILLS = late ? [1.0, 2.86] : [1.0, 2.72], g = stream(p.salt, 'altar', 'reredos'), pitch = (W - 0.12 - C) / COLUMNS, R = pitch / 2 - 0.075, a = late ? R * 0.84 : pitch / 2 - 0.13, top = 4.62, coats = [0, 1, 2, 3].map((i) => (i + g.int(0, 3)) % 4), hues = g.pick([[0, 1], [1, 0], [0, 2]]);
+  const { altar, broken } = p.history, late = altar.style === 'perp', { sills: SILLS, pitch, R, a, deep, tall: TALL } = nichesOf(p), g = stream(p.salt, 'altar', 'reredos'), top = 4.62, coats = [0, 1, 2, 3].map((i) => (i + g.int(0, 3)) % 4), hues = g.pick([[0, 1], [1, 0], [0, 2]]);
   const wall = (y0: number, y1: number, z0: number, z1: number) => b.rect([0, y0, z0], [0, y1 - y0, 0], [0, 0, z1 - z0], [-1, 0, 0], M.dressed);
   const moulding = (y0: number, y1: number, z: number, k = 0.6) => b.run(string.map((q) => q.map((v) => ({ ...v, p: [v.p[0] * k, v.p[1] * k] as P2 }))), [0, y0, z], [0, y1, z], [-1, 0, 0], [0, 0, 1]);
   const tabs = late ? [canopy(0.17, false), canopy(0.17)] : undefined;
@@ -31,10 +31,10 @@ function reredos(p: Plan, b: Builder) {
       wheel(b, y, 0.56, Math.min(0.3, pitch / 2 - 0.09)); wall(l, r, 0, SILLS[0]);
       const half = 0.075, z = 0.56; b.grid(11, 7, M.painted, (k, j) => { const v = k / 10, w = half * heater(v), q = (j / 3 - 1) * w; return { p: [-0.012 * (1 - (q / half) ** 2), y + q, z + half * 1.265 - v * half * 2.53], n: unit([-1, (q / half) * 0.3, 0]), u: 0.5 - (q / half) * 0.5, v, open: 0.95, layer: coats[(i + (s > 0 ? 0 : 2)) % 4] }; });
       SILLS.forEach((sill, row) => {
-        const z0 = sill + TALL + 0.12, roof = row ? top : SILLS[1], own = stream(p.salt, 'altar', 'niche', s, i, row), deep = late ? 0.22 : 0.26, hue = hues[(i + row) % 2];
+        const z0 = sill + TALL + 0.12, roof = row ? top : SILLS[1], own = stream(p.salt, 'altar', 'niche', s, i, row), whole = (row ? altar.spared : (altar.saints?.who ?? [])).some((q) => q.s === s && q.i === i), hue = hues[(i + row) % 2];
         hollow(b, y, a, deep, sill, late ? z0 + 0.05 : z0 + 0.5, hue); pedestal(b, [-0.02, y, sill + 0.02], a * 0.6); wall(l, y - a, sill, z0); wall(y + a, r, sill, z0); moulding(l, r, sill - 0.05, 0.45);
-        // Most of those that could be reached are gone.
-        const left = row ? leftOf(own, broken) : own.chance(0.3) ? 'hem' : 'pin', from = b.verts.length, was = b.wear; b.wear = lerp(0.35, 0.7, broken); saint(b, own, [late ? 0.03 : 0.04, y, sill + 0.02], TALL, a, left); b.wear = was; for (let k = from; k < b.verts.length; k++) if (b.mats[k] === M.limned) b.verts[k].layer = BARE;
+        // Most of those that could be reached are gone. Those that are whole are furnishings (`furnish.ts`), carved as finely as they are seen.
+        if (!whole) { const left = row ? leftOf(own, broken) : own.chance(0.3) ? 'hem' : 'pin', from = b.verts.length, was = b.wear; b.wear = lerp(0.35, 0.7, broken); saint(b, own, [late ? 0.03 : 0.04, y, sill + 0.02], TALL, a, left); b.wear = was; for (let k = from; k < b.verts.length; k++) if (b.mats[k] === M.limned) b.verts[k].layer = BARE; }
         if (tabs) {
           wall(l, y - a, z0, roof); wall(y + a, r, z0, roof);
           b.grid(13, 2, M.dressed, (k, j) => { const q = lerp(-a, a, k / 12); return { p: [0, y + q, j ? roof : z0 + R * vaultOver(Math.abs(q) / (0.99 * R)) - 0.012], n: [-1, 0, 0], u: 0, v: 0, open: 0.8 }; }); b.place(tabs[row], 0, [0, y, z0], R);
