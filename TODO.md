@@ -107,4 +107,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 19: a font in every building, of eleven kinds from Norman to now, with covers, or the table of water in its place | `dd1552b` |
 | 27: chapter houses with ten sides, or four: long halls with a vault or an oak wagon roof, and a better seat at the far end | `b17fe04` |
 | 6: patterned floors in the quire: cut stone in the Roman manner, inlaid tiles, Victorian tiles, or a Victorian copy of the first | `a5c7f0f` |
-| 11, first part: effigies of knights, ladies and bishops on the tombs, with faces and hands blended from MakeHuman's public mesh | not committed yet |
+| 11, first part: effigies of knights, ladies and bishops on the tombs, with faces and hands blended from MakeHuman's public mesh | `0f96b90` |
