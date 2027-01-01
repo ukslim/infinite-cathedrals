@@ -106,4 +106,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 10, the last part: the Lady Chapel; and a bishop's throne in the quire, asked for by John | `5565a19` |
 | Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `473edca` |
 | 15: six more modern works; rose windows, modern thrones and the blue window made rarer | `3f0849b` |
-| 13: bosses with beasts, heads, roses, shields and fruit; a scene under every seat of the stalls | not committed yet |
+| 13: bosses with beasts, heads, roses, shields and fruit; a scene under every seat of the stalls | `92decd5` |
