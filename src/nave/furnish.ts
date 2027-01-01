@@ -13,6 +13,7 @@ import { familiesOf, type Family } from './families';
 import { ledgerText, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
 import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
+import { pavementOf } from './pavement';
 import { ALTAR, altarAt, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
@@ -109,6 +110,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     spots.altar = { from: [-0.7, y - 6.6], at: [0, y, 2.5], zoom: 1 };
   }
   { const [x, y, z] = organAt(p), on = p.history.organ.place === 'screen'; spots.organ = on ? { from: [-1.5, y - 8.5], at: [0, y, z + 2.1], zoom: 1.25 } : { from: [1.1, y + 1.6], at: [x, y, z + 1.7], zoom: 1 }; }
+  const carpet = pavementOf(p); if (carpet.kind !== 'plain') spots.pavement = { from: [0.35, Math.max(carpet.from + 0.4, carpet.wide - 3.4)], at: [0, carpet.wide + 0.5, 0], zoom: 0.9 };
   spots.stalls = { from: [-0.5, choir.from - 0.3], at: [BACK, choir.from + 4.4, 1.9], zoom: 1 };
   // Seen over the desks from the middle of the choir, a little to one side so as to look past the edge of the seat's ledge.
   spots.misericords = { from: [-0.1, choir.from + PIECE * 1.5 - 0.25], at: [-(BACK - 0.15), choir.from + PIECE * 1.5, 1.0], zoom: 2.6 };
@@ -133,6 +135,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     // Clear of the piers, the tombs, and anything standing in the middle.
     const nave = bay === 0 || r.chance(0.6), x = nave ? (bay === newBay ? (r.chance(0.5) ? 1 : -1) * r.range(1.7, 2.6) : bay > p.reach ? r.range(-0.9, 0.9) : r.range(-1.8, 1.8)) : (r.chance(0.5) ? 1 : -1) * r.range(7.9, 9.4), y = bayAt(p, bay) + r.range(-0.6, 0.6);
     if (nave && font && !font.side && bay === -p.reach) continue; // under the font's
+    if (nave && carpet.kind !== 'plain' && y + 1.2 > carpet.from && y - 1.2 < carpet.to) continue; // nobody was buried under so costly a floor
     if (nave && y + 1.2 > altarAt(p) - ALTAR.rail && y - 1.2 < altarAt(p) + ALTAR.deep) continue; // under the altar's steps
     at(bay).ledger = { x, y, half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `bay ${bay}`, families), [x, y, 0]), wear: worn(r, nave) };
   }

@@ -27,6 +27,7 @@ for (const job of jobs) {
       zoom: (t) => at([8.5, -12, 1.65], 0.05, 0.12, 6 ** t), // along a dusty shaft in the south aisle
       glass: (t) => at([-3, c.y - 1.6, 1.65], 1.42, 0.3, 6 ** t),
       crossing: (t) => at([-1.4, c.y - 9.5 + 1.7 * t, 1.65], 0.16 + 0.1 * t, 0.46),
+      pavement: (t) => at([0.2, c.y + c.half + 2.5 + 1.4 * t, 1.65], 0.05 * t, -0.42), // over the small stones of the quire's floor
       door: (t) => at([c.gable - 1.2 + 1.7 * t, nave.plan.chapter.y - 0.2, 1.65], 1.5 + 0.1 * t, 0.1), // through the doorway of the chapter house, from one store of light to the next
       cloister: (t) => { const k = nave.plan.cloister; return at([k.x - k.half - k.wide * 0.42, k.y + 5 - 1.7 * t, 1.65], 2.9 + 0.1 * t, 0.06); }, // bars against a bright garden
       garden: (t) => { const k = nave.plan.cloister; return at([k.x + k.half * 0.55, k.y - k.half * 0.6 + 1.7 * t, 1.65], -1.2 + 0.9 * t, 0.3); },

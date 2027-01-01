@@ -6,7 +6,7 @@ Numbers are permanent names: never reuse or renumber them. New items take the ne
 
 26, the Stations of the Cross, came first, and John loves or likes them. The older sets were aged, and John likes or loves those too.
 
-John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, 13, bosses and misericords, 19, the font, and 27, other shapes of chapter house, are done. Next are 6, patterned floors; 11, stone figures; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
+John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, 13, bosses and misericords, 19, the font, 27, other shapes of chapter house, and 6, patterned floors, are done. Next are 11, stone figures; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
 
 ## Waiting for John's opinion
 
@@ -16,6 +16,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Bosses** and **misericords**: beasts, roses, shields and fruit overhead, and scenes under the seats.
 - **Fonts**: eleven kinds, and covers from several centuries.
 - **Chapter houses** with ten sides, and long halls, some under a roof of oak.
+- **The pavement of the quire**: cut stone in circles, old tiles, Victorian tiles, and a Victorian copy of the first.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -49,12 +50,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Faces**: "We can get a collection of face meshes from public sources - fairly low poly would work I think. There must be some that suit a mournful Mary or a solemn saint. Likewise faces for stained glass and artwork." This lifts the old rule for 11, 12, 22 and 29: faces may come from public meshes, though still not from code.
 
 ## To choose from
-
-### The quire
-
-| # | Item | Size | Notes |
-| --- | --- | --- | --- |
-| 6 | **Patterned floor**: inlaid tiles or Cosmati | Small | Would suit the quire. The chapter house has tiles (`tiles` in `nave.wgsl`), which could be used there |
 
 ### The building
 
@@ -110,3 +105,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 13: bosses with beasts, heads, roses, shields and fruit; a scene under every seat of the stalls | `92decd5` |
 | 19: a font in every building, of eleven kinds from Norman to now, with covers, or the table of water in its place | `dd1552b` |
 | 27: chapter houses with ten sides, or four: long halls with a vault or an oak wagon roof, and a better seat at the far end | `b17fe04` |
+| 6: patterned floors in the quire: cut stone in the Roman manner, inlaid tiles, Victorian tiles, or a Victorian copy of the first | not committed yet |

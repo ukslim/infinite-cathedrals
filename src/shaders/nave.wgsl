@@ -82,16 +82,9 @@ fn scarred(p: vec3f, n: vec3f, px: f32, wear: f32) -> vec3f {
   return normalize(n - (g - n * dot(g, n)) / e * wear);
 }
 fn pock(p: vec3f, px: f32) -> f32 { return (noise(p * 11.0) - 0.5) * 0.007 - pow(smoothstep(0.58, 1.0, noise(p * 31.0 + 3.0 + 1.5 * noise(p * 23.0))), 1.5) * 0.0026 * seen(0.03, px) + (noise(p * 130.0) - 0.5) * 0.0006 * seen(0.008, px); }
-/** Clay tiles inlaid with white clay under a yellow glaze, set cornerwise in panels, with borders of plain dark ones. Feet have taken off the glaze, and then the pattern. */
-fn tiles(p: vec3f, n0: vec3f, px: f32) -> Surface {
-  let r = p.xy - F.house.xy; let seed = fract(dot(F.house, vec4f(13.71, 57.31, 91.17, 3.33))); let own = i32(abs(seed) * 9973.0) * 31;
-  // Every chapter bought other tiles, and laid them its own way: square or cornerwise, in larger or smaller panels, of a few patterns or of many.
-  let across = select(8.0, select(6.0, 12.0, hash3(vec3i(own, 2, 1)) > 0.55), hash3(vec3i(own, 1, 1)) > 0.45); let square_ = hash3(vec3i(own, 3, 1)) > 0.6; let few = hash3(vec3i(own, 4, 1)) > 0.4;
-  let g = select(vec2f(r.x + r.y, r.x - r.y) * 0.70711, r, square_) / 0.152 + 0.5; let id = floor(g); let f = fract(g) - 0.5; let blur = px / 0.152 + 0.012;
-  let block = floor((id + 0.5) / (across + 1.0)); let q = id - block * (across + 1.0); let h = hash3(vec3i(vec2i(id), 7 + own)); let first = hash3(vec3i(own, 5, 1)) * 7.99; let which = select(hash3(vec3i(vec2i(block), 11 + own)) * 7.99, first + 3.0 * f32((i32(block.x) + i32(block.y)) & 1), few); let kind = i32(floor(which)) % 8;
-  let border = q.x < 0.5 || q.y < 0.5; let joint_ = (0.5 - max(abs(f.x), abs(f.y))) * 0.152;
-  // Panels are an even number of tiles across, and four tiles together make one figure.
-  let c = (q - 1.0) - 2.0 * floor((q - 1.0) * 0.5) + f + 0.5 - 1.0; let l = length(c); let a = atan2(c.y, c.x); var d = 1.0; let fl = length(f); let fa = atan2(f.y, f.x);
+/** How far it is to the edge of a figure inlaid in clay, one of eight; negative inside it. `c` runs from -1 to 1 over four tiles, and `f` from -0.5 to 0.5 over one. */
+fn inlaid(kind: i32, c: vec2f, f: vec2f) -> f32 {
+  let l = length(c); let a = atan2(c.y, c.x); let fl = length(f); let fa = atan2(f.y, f.x); var d = 1.0;
   switch (kind) {
     case 0: { d = min(abs(l - 0.82) - 0.055, max(l - 0.62 * abs(cos(a * 2.0)), 0.12 - l)); d = min(d, length(abs(c) - 0.86) - 0.09); }        // a flower in a ring
     case 1: { d = min(abs(abs(c.x) + abs(c.y) - 0.86) - 0.05, max(l - 0.3 - 0.24 * cos(a * 8.0), 0.1 - l)); d = min(d, abs(length(abs(c) - 1.0) - 0.36) - 0.045); } // a star in a lozenge
@@ -102,13 +95,38 @@ fn tiles(p: vec3f, n0: vec3f, px: f32) -> Surface {
     case 6: { let w = abs(c); d = min(abs(max(w.x, w.y) - 0.86) - 0.05, max(l - 0.7, 0.5 - l) ); d = min(d, max(min(w.x, w.y) - 0.07, l - 0.52)); d = min(d, length(w - 0.66) - 0.08); }                                                       // a wheel cross
     default: { d = min(abs(l - 0.9) - 0.05, abs(l - 0.68) - 0.03); let fleur = max(abs(c.x) - 0.075 - 0.2 * smoothstep(-0.1, 0.35, c.y) * smoothstep(0.62, 0.3, c.y), abs(c.y) - 0.52); d = min(d, max(fleur, l - 0.58)); d = min(d, max(abs(c.y + 0.12) - 0.05, abs(c.x) - 0.24)); } // a lily
   }
-  let paths = smoothstep(0.95, 0.35, abs(length(r) - 0.62 * F.house.w) / 1.6); let worn = clamp(0.36 + 0.5 * paths + 0.5 * (noise(vec3f(r * 1.3, 3.0)) - 0.5) + 0.3 * (h - 0.5), 0.0, 1.0); let rubbed = smoothstep(0.98 - 0.62 * worn, 1.12 - 0.62 * worn, noise(vec3f(r * 17.0, 1.0)) * 0.62 + noise(vec3f(r * 61.0, 2.0)) * 0.38 + 0.12);
+  return d;
+}
+/** Clay tiles inlaid with white clay under a yellow glaze, set cornerwise in panels, with borders of plain dark ones. Feet have taken off the glaze, and then the pattern. */
+fn tiles(p: vec3f, n0: vec3f, px: f32) -> Surface {
+  let r = p.xy - F.house.xy; return laidTiles(r, fract(dot(F.house, vec4f(13.71, 57.31, 91.17, 3.33))), smoothstep(0.95, 0.35, abs(length(r) - 0.62 * F.house.w) / 1.6), n0, px);
+}
+/** `r` is measured from where the tiler began, and `paths` is how many feet went there, 0 to 1. */
+fn laidTiles(r: vec2f, seed: f32, paths: f32, n0: vec3f, px: f32) -> Surface {
+  let own = i32(abs(seed) * 9973.0) * 31;
+  // Every chapter bought other tiles, and laid them its own way: square or cornerwise, in larger or smaller panels, of a few patterns or of many.
+  let across = select(8.0, select(6.0, 12.0, hash3(vec3i(own, 2, 1)) > 0.55), hash3(vec3i(own, 1, 1)) > 0.45); let square_ = hash3(vec3i(own, 3, 1)) > 0.6; let few = hash3(vec3i(own, 4, 1)) > 0.4;
+  let g = select(vec2f(r.x + r.y, r.x - r.y) * 0.70711, r, square_) / 0.152 + 0.5; let id = floor(g); let f = fract(g) - 0.5; let blur = px / 0.152 + 0.012;
+  let block = floor((id + 0.5) / (across + 1.0)); let q = id - block * (across + 1.0); let h = hash3(vec3i(vec2i(id), 7 + own)); let first = hash3(vec3i(own, 5, 1)) * 7.99; let which = select(hash3(vec3i(vec2i(block), 11 + own)) * 7.99, first + 3.0 * f32((i32(block.x) + i32(block.y)) & 1), few); let kind = i32(floor(which)) % 8;
+  let border = q.x < 0.5 || q.y < 0.5; let joint_ = (0.5 - max(abs(f.x), abs(f.y))) * 0.152;
+  // Panels are an even number of tiles across, and four tiles together make one figure.
+  let c = (q - 1.0) - 2.0 * floor((q - 1.0) * 0.5) + f + 0.5 - 1.0; let d = inlaid(kind, c, f);
+  let worn = clamp(0.36 + 0.5 * paths + 0.5 * (noise(vec3f(r * 1.3, 3.0)) - 0.5) + 0.3 * (h - 0.5), 0.0, 1.0); let rubbed = smoothstep(0.98 - 0.62 * worn, 1.12 - 0.62 * worn, noise(vec3f(r * 17.0, 1.0)) * 0.62 + noise(vec3f(r * 61.0, 2.0)) * 0.38 + 0.12);
   let clay = mix(vec3f(0.2, 0.062, 0.034), vec3f(0.3, 0.115, 0.055), h) * (0.8 + 0.35 * noise(vec3f(r * 23.0, 5.0))); let slip = mix(vec3f(0.58, 0.4, 0.17), vec3f(0.62, 0.52, 0.36), worn);
   var colour = mix(clay, slip, smoothstep(blur, -blur, d) * (1.0 - 0.9 * rubbed) * min(0.09 / px, 1.0)); if (px > 0.09) { colour = mix(clay, slip, 0.3); }
   if (border) { colour = select(select(vec3f(0.032, 0.036, 0.03), vec3f(0.035, 0.07, 0.03), hash3(vec3i(own, 6, 1)) > 0.6), vec3f(0.34, 0.24, 0.1), q.x < 0.5 && q.y < 0.5) * (0.8 + 0.5 * h); colour = mix(colour, clay, rubbed * 0.8); }
   let gap = joint(joint_, px); let tilt = vec3f(hash3(vec3i(vec2i(id), 23)) - 0.5, hash3(vec3i(vec2i(id), 29)) - 0.5, 0.0) * 0.022;
   let dip = (vec3f(noise(vec3f(r * 9.0, 1.0)), noise(vec3f(r * 9.0, 2.0)), 0.5) - 0.5) * 0.02;
   return Surface(mix(colour, vec3f(0.12, 0.1, 0.08), gap * 0.85), mix(0.2 + 0.3 * worn + 0.12 * rubbed, 0.9, gap), normalize(n0 + tilt + dip));
+}
+/** The pavement of the choir, in the kind that the history chose. See pavement.wgsl. */
+fn paved(p: vec3f, n0: vec3f, px: f32) -> Surface {
+  let kind = i32(F.pave[0].w + 0.5); if (kind == 2) {
+    // Two rows of plain dark tiles go round the edge.
+    let before = p.y > F.pave[0].y; let e = min(min(select(F.pave[1].x, F.pave[1].y, before) - abs(p.x), F.pave[0].z - p.y), select(p.y - F.pave[0].x, max(p.y - F.pave[0].y, F.pave[1].x - abs(p.x)), before)); let along = select(p.y, p.x, e == F.pave[0].z - p.y || e == p.y - F.pave[0].x || e == p.y - F.pave[0].y);
+    if (e < 0.16) { let k = floor(along / 0.16); let h = hash3(vec3i(i32(k), i32(p.x > 0.0), 77)); let rub = smoothstep(0.5, 0.72, noise(vec3f(p.xy * 13.0, 4.0)) * 0.6 + noise(vec3f(p.xy * 47.0, 4.0)) * 0.4); let gap = joint(min(min(e, 0.16 - e), (0.5 - abs(along / 0.16 - k - 0.5)) * 0.16), px); return Surface(mix(mix(vec3f(0.034, 0.04, 0.03) * (0.7 + 0.8 * h), vec3f(0.22, 0.085, 0.045), rub * 0.85), vec3f(0.12, 0.1, 0.08), gap * 0.85), mix(0.3 + 0.25 * rub, 0.9, gap), normalize(n0 + vec3f(h - 0.5, fract(h * 7.0) - 0.5, 0.0) * 0.02)); }
+    return laidTiles(vec2f(p.x, p.y - F.pave[0].y), F.pave[1].z, smoothstep(1.0, 0.2, abs(p.x)) * F.pave[1].w, n0, px); }
+  if (kind == 3) { return encaustic(p, n0, px); } return mosaic(p, n0, px, kind == 4);
 }
 /** Flags of the cloister: rows of mixed width, some of them old gravestones, worn hollow and never polished. */
 fn flags(p: vec3f, n0: vec3f, px: f32) -> Surface {
@@ -223,6 +241,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     }
     case 3u: {
       if (WALK) { return flags(p, n, px); }
+      if (EAST && !ASIDE && F.pave[0].w > 0.5 && p.y > F.pave[0].x && p.y < F.pave[0].z && abs(p.x) < select(F.pave[1].x, F.pave[1].y, p.y > F.pave[0].y)) { return paved(p, n, px); }
       // Flagstones: rows across the nave, some of dark stone.
       let row = floor(p.y / 0.64 + 0.27); let r = hash3(vec3i(i32(row), 91, 2));
       let w = 0.62 + 0.36 * r; let t = p.x / w + r * 5.0; let k = floor(t); let id = hash3(vec3i(i32(row), i32(k), 17));

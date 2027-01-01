@@ -14,6 +14,7 @@ import probeCode from '../shaders/probes.wgsl?raw';
 import glassCode from '../shaders/glass.wgsl?raw';
 import naveCode from '../shaders/nave.wgsl?raw';
 import carvedCode from '../shaders/carved.wgsl?raw';
+import pavementCode from '../shaders/pavement.wgsl?raw';
 import postCode from '../shaders/post.wgsl?raw';
 import { END_DEPTH, gableOf, panesOf } from './build';
 import { Carvings, type Placed } from './carvings';
@@ -26,6 +27,7 @@ import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { eastEnd, farFromCrossing, PLACES, turned, type MeshName, type Part, type Room } from './layout';
 import { Pages, PAGES } from './pages';
 import { ERRORS, fieldOf, FINE, LEAN, type Carved, type Cut } from './pieces';
+import { packPavement, pavementOf } from './pavement';
 import type { Plan } from './plan';
 import { apart, meet, onLevel, Sight, type Eye } from './sight';
 import { gridOf, type Shell, type Voxels } from './voxels';
@@ -37,7 +39,7 @@ export interface Sun { dir: V3; colour: V3; day: number }
 
 /** The average colour of plain stone in daylight here, against its brightness. */
 const WARM = [1.25, 0.93, 0.67];
-const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7008, WIDE = 4096, ASIDE = 2048;
+const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7040, WIDE = 4096, ASIDE = 2048;
 const VERTEX: GPUVertexBufferLayout = { arrayStride: VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'unorm16x2' }, { shaderLocation: 2, offset: 16, format: 'uint32' }, { shaderLocation: 3, offset: 20, format: 'float32x2' }] };
 /** Points at which bounced light is gathered: in one bay, in the crossing with its transepts, in the chapter house, in the cloister, and in the Lady chapel. */
 const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54], aside: [44, 36, 28], walk: [52, 68, 12], lady: [26, 56, 28] };
@@ -123,7 +125,7 @@ export class Nave {
   }
   /** Shaders are the same for every salt, so they are made once. */
   static async pipes(d: GPUDevice, l: ReturnType<typeof Nave.layouts>, screen: GPUTextureFormat): Promise<Shaders> {
-    const sources = new Map<GPUShaderModule, string>(), module = (label: string, ...code: string[]) => { const m = d.createShaderModule({ label, code: code.join('\n') }); sources.set(m, code.join('\n')); return m; }, light = module('nave', stoneCode, lightCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
+    const sources = new Map<GPUShaderModule, string>(), module = (label: string, ...code: string[]) => { const m = d.createShaderModule({ label, code: code.join('\n') }); sources.set(m, code.join('\n')); return m; }, light = module('nave', stoneCode, lightCode, pavementCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
     /** Only the switches that an entry point uses: see `overridesOf`. */
     const switches = (m: GPUShaderModule, entryPoint: string, all: Record<string, number>) => { const used = overridesOf(sources.get(m)!, entryPoint); return { module: m, entryPoint, constants: Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k))) }; };
     const lay = (...g: GPUBindGroupLayout[]) => d.createPipelineLayout({ bindGroupLayouts: g }), depth = (format = DEPTH): GPUDepthStencilState => ({ format, depthCompare: 'greater-equal', depthWriteEnabled: true });
@@ -445,7 +447,7 @@ export class Nave {
   }
 
   /** What never changes in a frame: where each piece stands, and what is in each bay. */
-  private standing?: number[]; private get fixed(): number[] { return (this.standing ??= [...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [...turned(q.quarters), ...q.at] : [1, 0, 0, 0]; }).flat(),
+  private standing?: number[]; private get fixed(): number[] { return (this.standing ??= [...packPavement(pavementOf(this.plan)), ...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [...turned(q.quarters), ...q.at] : [1, 0, 0, 0]; }).flat(),
       ...this.furniture.bays.flatMap((b) => [...[0, 1].flatMap((i) => { const q = b.boxes[i]; return q ? [...q.lo, 0, ...q.hi, 0] : [0, 0, -60, 0, 0, 0, -59, 0]; }), ...(b.ledger ? [b.ledger.x, b.ledger.y, b.ledger.half, b.ledger.layer] : [0, 0, 0, -1]), ...(b.candles ? [...b.candles.at, b.candles.strength] : [0, 0, 0, 0]), ...b.windows, b.ledger?.wear ?? 0, 0])]); }
 
   private frameGroup(which: number, apart?: Apart) { return apart ? this.apartGroups[apart]![this.side[apart]][which] : this.groups[this.side.bay][this.side.cross][which]; }

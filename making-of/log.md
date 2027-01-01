@@ -319,3 +319,13 @@ The user had asked whether all chapter houses have eight sides. They do not: Lin
 2. **Squat windows.** Under the oak roof the walls were too low for their windows. `46-chapter-4-oak-roof-too-low`. A metre more does it. `46-chapter-5-oak-roof-higher`
 3. **A buttress in the window.** The hall seen from the garden is a second building, built round the first, and one of its buttresses came through into a window. It showed up as a black strip, only in a test that draws everything at once. `46-chapter-3-buttress-in-the-window`
 4. **Daylight past the edge of the glass.** The same test found that from one side you could look between the glass and the stone. The panes now run on a little way into the wall.
+
+### A floor for the quire
+At Westminster Abbey the floor before the altar is made of some thirty thousand pieces of coloured stone, in circles tied together by bands. That one is the model. The history now decides what the clergy walk on: that, or tiles of red clay with patterns of white let into them, or a Victorian factory's tiles, or a Victorian's copy of the Roman floor, or plain flags. No piece is modelled. Every point of the picture works out for itself which piece it is on, so they are as sharp at ten times the size.
+- `47-pavement-5-four-kinds`: Lincoln, Norwich, Wells and Ely.
+
+The bands look woven: each passes over its neighbour and then under it. That is one rule. Where two meet, draw a line between the middles of the two circles; on one side of it the first band is on top, and on the other side the second.
+
+1. **Too clean.** The first medieval floor could have been laid last week. `47-pavement-1-too-clean`. Smaller pieces, duller stone, cuts made by eye, cracks across the slabs, and mortar where pieces have been pocketed. `47-pavement-2-aged`
+2. **Half a flower.** The border of Victorian tiles cut one in two at each corner, for which the tiler would have been sent home. `47-pavement-3-flower-cut-in-half`. Tiles are now counted from the corners, as a tiler does. `47-pavement-4-corner-tile`
+3. **Porphyry in rows.** The pale specks in the purple stone stood in lines, because they came from a grid. Now they come from two, turned against each other.
