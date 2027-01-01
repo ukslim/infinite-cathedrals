@@ -109,4 +109,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 15: six more modern works; rose windows, modern thrones and the blue window made rarer | `3f0849b` |
 | 13: bosses with beasts, heads, roses, shields and fruit; a scene under every seat of the stalls | `92decd5` |
 | 19: a font in every building, of eleven kinds from Norman to now, with covers, or the table of water in its place | `dd1552b` |
-| 27: chapter houses with ten sides, or four: long halls with a vault or an oak wagon roof, and a better seat at the far end | not committed yet |
+| 27: chapter houses with ten sides, or four: long halls with a vault or an oak wagon roof, and a better seat at the far end | `b17fe04` |
