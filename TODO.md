@@ -107,4 +107,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `473edca` |
 | 15: six more modern works; rose windows, modern thrones and the blue window made rarer | `3f0849b` |
 | 13: bosses with beasts, heads, roses, shields and fruit; a scene under every seat of the stalls | `92decd5` |
-| 19: a font in every building, of eleven kinds from Norman to now, with covers, or the table of water in its place | not committed yet |
+| 19: a font in every building, of eleven kinds from Norman to now, with covers, or the table of water in its place | `dd1552b` |
