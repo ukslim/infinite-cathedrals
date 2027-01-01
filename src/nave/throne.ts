@@ -117,9 +117,9 @@ function fin(b: Builder, y: number, half: number, zs: number[], back: (z: number
   for (const [i, s] of [[0, -1], [zs.length - 1, 1]]) b.rect([-back(zs[i]), y - half, zs[i]], [back(zs[i]) - front(zs[i]), 0, 0], [0, 2 * half, 0], [0, 0, s], m);
 }
 /** Makes one kind of stuff of all that was built with the mason's tools, leaving gold, cloth and paint alone. */
-function clad(b: Builder, { m, layer }: Stuff, wear: number) { b.verts.forEach((v, i) => { if (b.mats[i] === M.dressed) { b.mats[i] = m; v.layer = m === M.oak ? (layer ?? 0) + ((v.layer ?? 0) & 1) : layer; } else if (b.mats[i] === M.limned && m !== M.dressed) v.layer = v.layer === BARE ? BARE : (v.layer ?? 0) | 4; v.wear ??= wear; }); }
+export function clad(b: Builder, { m, layer }: Stuff, wear: number) { b.verts.forEach((v, i) => { if (b.mats[i] === M.dressed) { b.mats[i] = m; v.layer = m === M.oak ? (layer ?? 0) + ((v.layer ?? 0) & 1) : layer; } else if (b.mats[i] === M.limned && m !== M.dressed) v.layer = v.layer === BARE ? BARE : (v.layer ?? 0) | 4; v.wear ??= wear; }); }
 /** A turned piece from points that are its radius and height, smoothed. */
-const spun = (b: Builder, at: V3, pts: P2[], m: Material = M.dressed, n = 20) => b.turn(rounded(pts, 3), at, m, n);
+export const spun = (b: Builder, at: V3, pts: P2[], m: Material = M.dressed, n = 20) => b.turn(rounded(pts, 3), at, m, n);
 function knob(b: Builder, kind: Knob, at: V3, k: number, m: Material = M.dressed) {
   if (kind === 'poppyhead') poppyhead(b, at, k); else if (kind === 'pinnacle') pinnacle(b, at, k * 0.2, k * 0.55, k * 1.1, m, 3); else if (kind === 'leaf') finial(b, [at[0], at[1], at[2] + k * 0.1], k * 0.6, m);
   else if (kind === 'ball') spun(b, at, [[0.1, -0.01], [0.17, 0.03], [0.09, 0.1], [0.12, 0.16], [0.24, 0.3], [0.27, 0.42], [0.2, 0.58], [0.07, 0.68], [0.04, 0.74], [0.001, 0.76]].map(([r, z]) => [r * k, z * k]), m);
@@ -136,7 +136,7 @@ function mitre(b: Builder, at: V3, h: number, m: Material) {
   finial(b, [at[0], at[1], at[2] + h * 0.99], h * 0.07, M.brass);
 }
 /** Fruit and leaves on a string that hangs between two nails. */
-function swag(b: Builder, g: Rng, y0: number, y1: number, z: number, sag: number, r: number, x: number, m: Material = M.dressed) {
+export function swag(b: Builder, g: Rng, y0: number, y1: number, z: number, sag: number, r: number, x: number, m: Material = M.dressed) {
   const n = Math.max(7, Math.round((Math.abs(y1 - y0) + sag) / r / 1.1)); for (let i = 0; i <= n; i++) { const t = i / n, q = 2 * t - 1, k = r * (0.55 + 0.6 * (1 - q * q)) * g.range(0.85, 1.15), c: V3 = [x - k * 0.6, lerp(y0, y1, t), z - sag * (1 - q * q) + g.wobble(r * 0.2)]; if (i % 3 === 2) flower(b, c, k * 1.25, unit([-1, g.wobble(0.4), g.wobble(0.4)]), m, undefined, 4); else { const e = g.range(0.8, 1.25); lump(b, 7, 10, m, () => c, (u, a) => { const s = Math.sin(u * Math.PI), w = 1 + 0.08 * Math.cos(5 * a); return [c[0] + Math.cos(a) * s * k * w, c[1] + Math.sin(a) * s * k * w, c[2] - Math.cos(u * Math.PI) * k * e]; }, () => 0.8); } }
   for (const y of [y0, y1]) { flower(b, [x - r * 0.4, y, z], r * 1.3, [-1, 0, 0], m, undefined, 4); tube(b, [[x - r * 0.4, y, z], [x - r * 0.6, y + g.wobble(r), z - sag * 0.8], [x - r * 0.3, y + g.wobble(r), z - sag * 1.3]], (t) => r * lerp(0.35, 0.12, t), m, 6); }
 }
@@ -433,8 +433,8 @@ function backing(t: Throne, g: Rng, top: number, seat: number): Builder {
 }
 
 /** How shut in each point is, from a few boxes that stand for the whole: looks out from points a hand's breadth apart. */
-function dimmed(b: Builder, boxes: [V3, V3][], high: number) {
-  const N = 0.13, lo: V3 = [-2.5, -1.3, 0], size = [Math.ceil(2.6 / N) + 1, Math.ceil(2.6 / N) + 1, Math.ceil(high / N) + 1], sky = new Float32Array(size[0] * size[1] * size[2]), dirs = range(22).map((i): V3 => { const z = 1 - (2 * i + 1) / 22, a = i * 2.39996, r = Math.sqrt(1 - z * z); return [Math.cos(a) * r, Math.sin(a) * r, z]; });
+export function dimmed(b: Builder, boxes: [V3, V3][], high: number, lo: V3 = [-2.5, -1.3, 0], wide: [number, number] = [2.6, 2.6]) {
+  const N = 0.13, size = [Math.ceil(wide[0] / N) + 1, Math.ceil(wide[1] / N) + 1, Math.ceil(high / N) + 1], sky = new Float32Array(size[0] * size[1] * size[2]), dirs = range(22).map((i): V3 => { const z = 1 - (2 * i + 1) / 22, a = i * 2.39996, r = Math.sqrt(1 - z * z); return [Math.cos(a) * r, Math.sin(a) * r, z]; });
   for (let i = 0; i < size[0]; i++) for (let j = 0; j < size[1]; j++) for (let k = 0; k < size[2]; k++) { const p = [lo[0] + i * N, lo[1] + j * N, k * N]; let free = 0; for (const d of dirs) { let near = d[2] < 0 ? p[2] / -d[2] : 9; for (const [a, c] of boxes) { let t0 = 0, t1 = near; for (let q = 0; q < 3 && t0 < t1; q++) { const u = (a[q] - p[q]) / d[q], v = (c[q] - p[q]) / d[q]; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } if (t0 < t1) near = t0; } free += Math.min(1, near / 1.6) ** 0.7; } sky[i + size[0] * (j + size[1] * k)] = free / dirs.length; }
   for (const v of b.verts) { const at = [0, 1, 2].map((q) => Math.min(size[q] - 1.001, Math.max(0, (v.p[q] + v.n[q] * 0.09 - lo[q]) / N))), f = at.map(Math.floor), u = at.map((x, q) => x - f[q]); let s = 0; for (let c = 0; c < 8; c++) { const e = [c & 1, (c >> 1) & 1, c >> 2]; s += sky[f[0] + e[0] + size[0] * (f[1] + e[1] + size[1] * (f[2] + e[2]))] * e.reduce((w, on, q) => w * (on ? u[q] : 1 - u[q]), 1); } v.open = Math.min(1, v.open * Math.min(1, 0.3 + 1.1 * s)); }
 }

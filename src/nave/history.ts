@@ -25,6 +25,7 @@ export interface History {
   /** The year a spire was put on the tower, if it has one still. */ spire?: number;
   /** The chapel of Our Lady, beyond the east wall: what is in its side windows and in the one over its altar, and whether what stands over the altar is a new work or what was left of the old. */ lady: { style: 'early' | 'decorated' | 'perp'; year: number; glass: 'clear' | 'old' | 'broken'; east: 'star' | 'old' | 'broken'; figure: { kind: 'new' | 'broken'; year: number }; /** Which aisle it opens from, where the altar leaves no way through the middle. */ side: 1 | -1 };
   /** The bishop's throne: a seat, and what is over it, which may be centuries younger. */ throne: { seat: Seat; year: number; over: Cover; raised: number };
+  /** The font: its kind, when it was made, what keeps the dust out of it and since when, and whether it stands in the middle at the west end or under an arch. */ font: { kind: FontKind; year: number; lid: Lid; raised: number; west: boolean };
   /** The stations of the cross: who made them, and when they went up. */ stations: { artist: Artist; year: number };
   /** Round windows in the transepts. */ roses: Partial<Record<Side, Rose>>;
   /** Whether the Victorians scraped the walls and relaid the floor. */ scraped: boolean; tiled: boolean;
@@ -39,6 +40,10 @@ export type Side = 'north' | 'south';
 export type Seat = 'ancient' | 'stone' | 'oak' | 'classical' | 'gothic' | 'modern';
 /** Nothing at all; a spire of oak in storeys; a flat top on columns, a dome, or a shell; a spire again, by a Victorian; or one of the things that are done now. */
 export type Cover = 'none' | 'spire' | 'classical' | 'gothic' | 'modern';
+/** Black stone from Tournai, a round tub or one of lead, all Norman; the three that came after; marble, from after the Civil War; the Victorians' idea of the fifth; then ours: a rock, leaves of bronze, a pile of slabs, or the table of water that is there anyway. */
+export type FontKind = 'tournai' | 'tub' | 'lead' | 'early' | 'decorated' | 'perp' | 'classical' | 'gothic' | 'boulder' | 'leaves' | 'stack' | 'table';
+/** Boards, a spire of oak, or a dome with gilding on it. */
+export type Lid = 'none' | 'lid' | 'spire' | 'dome';
 /** Niches on each side of the screen's doorway. */
 export const NICHES = { decorated: 3, perp: 4 };
 export const NAMES: Record<Style, string> = { norman: 'Norman', early: 'Early English', decorated: 'Decorated', perp: 'Perpendicular' };
@@ -52,7 +57,7 @@ const styleAt = (year: number, lag: number): Style => (year < 1175 + lag ? 'norm
 
 /** Two periods should always be in view of each other, so a history that leaves only one is told again. */
 export function historyOf(salt: string): History {
-  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return commissioned(enthroned(blessed(enclosed(housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')), stream(salt, 'history', 'cloister')), stream(salt, 'history', 'lady')), stream(salt, 'history', 'throne')), stream(salt, 'history', 'work')); }
+  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return christened(commissioned(enthroned(blessed(enclosed(housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')), stream(salt, 'history', 'cloister')), stream(salt, 'history', 'lady')), stream(salt, 'history', 'throne')), stream(salt, 'history', 'work')), stream(salt, 'history', 'font')); }
 }
 /** Then the screen went in, and lost its saints. */
 function screened(h: History, g: Rng): History {
@@ -204,6 +209,34 @@ function commissioned(h: History, g: Rng): History {
   h.events.sort((a, b) => a.year - b.year);
   return h;
 }
+/** Everyone who belonged to the place was carried to the font first, so it is often the oldest thing in the building. */
+function christened(h: History, g: Rng): History {
+  const water = h.work.kind === 'water', lots: [FontKind, number][] = [['tournai', 1.4], ['tub', 1.7], ['lead', 0.8], ['early', 2], ['decorated', 2], ['perp', 4], ['classical', 1.8], ['gothic', 2.4], ...(water ? [['table', 7] as [FontKind, number]] : (['boulder', 'leaves', 'stack'] as const).map((k): [FontKind, number] => [k, 0.5]))];
+  let left = g.range(0, lots.reduce((n, [, w]) => n + w, 0)); const kind = lots.find(([, w]) => (left -= w) < 0)?.[0] ?? 'perp', { nave } = h.arms, say = (year: number, text: string) => h.events.push({ year, see: 'font', text });
+  const year = { tournai: g.int(1138, 1172), tub: g.int(1085, 1160), lead: g.int(1135, 1178), early: g.int(1195, 1258), decorated: g.int(1285, 1346), perp: g.int(1385, 1519), classical: g.int(1662, 1725), gothic: g.int(1847, 1896), boulder: g.int(1968, 2021), leaves: g.int(1972, 2019), stack: g.int(1985, 2022), table: h.work.year }[kind];
+  const old: Lid[] = ['none', 'none', 'none', 'lid', 'lid', 'lid', 'spire', 'spire', 'dome'], lid = g.pick(({ perp: ['none', 'none', 'lid', 'lid', 'spire', 'spire', 'spire', 'spire', 'dome'], classical: ['dome', 'dome', 'dome', 'none'], gothic: ['spire', 'spire', 'spire', 'lid', 'none'], boulder: ['none'], leaves: ['none'], stack: ['none'], table: ['none'] } as Partial<Record<FontKind, Lid[]>>)[kind] ?? old);
+  const late = year > 1600, raised = lid === 'none' ? year : late ? year + g.int(0, 3) : lid === 'lid' ? Math.max(1237, year) + g.int(0, 30) : lid === 'dome' ? g.int(1662, 1710) : g.chance(0.7) ? Math.max(year + g.int(0, 20), g.int(1420, 1520)) : g.int(1850, 1897), feet = g.int(6, 9);
+  h.font = { kind, year, lid, raised, west: g.chance(0.68) };
+  const town = `St ${h.saint}`, told: Record<FontKind, string[]> = {
+    tournai: ['A font of black stone comes from Tournai, by sea and then by ox. The carver had never seen a lion, and had been told about them by someone in a hurry.', 'The bishop buys a font from Tournai, already carved. It is the heaviest thing ever to have come up the river, and for an hour was the heaviest thing in it.'],
+    tub: ['A mason cuts a font out of one block, and is paid in barley.', `A round font is made, deep enough to put a child right under. The first is named after ${town}, and objects.`],
+    lead: ['A font is cast in lead, flat on a bed of sand, and bent round afterwards. The seam is at the back, where the plumber says nobody will look.', 'The plumbers make a font of lead. Two of its arches are upside down in the accounts, but not on the font.'],
+    early: ['A font of Purbeck marble is carried up from the quarry in straw. It is polished until the canons can see their chins in it.', 'The new font has nothing carved on it but arches. The mason calls this restraint, and charges the same.'],
+    decorated: ['A font is made with a different window on each of its sides. Masons come to copy them, and are made to pay.', 'The font is replaced by one with eight little windows round it. People say that it is the only part of the church with no draught.'],
+    perp: ['A new font, with eight sides and something carved on each. The mason was told what to put on seven of them.', `A wool merchant gives a font, on steps, so that the whole parish can see whose child it is. His own is the first, at ${g.int(6, 11)} weeks, and bites the bishop.`],
+    classical: ['The old font having served the garrison as a trough, a new one of marble is given, with black and white steps.', 'A font in the Roman taste is set up. The mason is asked whether it is a font or a vase, and says that it depends on what you put in it.'],
+    gothic: ['The architect finds the font too plain, and designs another, in four kinds of stone. The old one is given to a village, which is very pleased with it.', 'A font is shown at an exhibition in London, wins a medal, and is then bought for the nave by people who had not measured it.'],
+    boulder: ['A boulder is brought down from a hillside to be the new font. The farmer is asked if it will be missed, and says that it was in the way.', 'The new font is a rock with a hollow in it. It is half a million times as old as the church, and looks the newer of the two.'],
+    leaves: ['A font of bronze leaves is set at the west end, filled to the brim. It is emptied for winter once, and nobody does that again.', 'A new font, in bronze, like something about to flower. Bees have been found in it.'],
+    stack: ['A font is built out of slabs, each turned a little further than the last. Children walk round it until they are stopped.', 'The new font is a pile of thin stones, in no danger of falling. Notices to that effect are put up, and make people nervous.'],
+    table: ['The table of water is blessed, and serves as the font. The old one had been lost so long ago that nobody could say what it was like.', 'The first child is christened at the table of water, which turns out to be just the right height for it.'],
+  };
+  say(year, g.pick(told[kind]));
+  if (!late && nave.year > year + 4) say(nave.year, g.pick(['The font is carried into the new nave. Nobody will take the blame for the chip in it.', 'The font is set up again in the new nave, on ground that had been measured for a tomb.']));
+  if (!late && h.broken > 0.65 && lid !== 'spire') say(g.int(1643, 1646), g.pick(['A horse is watered at the font, and a captain who should have known better is heard to laugh.', 'The font is thrown out into the yard, where hens make use of it until the King comes back.']));
+  if (lid !== 'none' && raised !== year) say(raised, { lid: 'The font is given a lid and a lock, by order, in case witches should come for the water.', spire: late ? `The font has a new cover of oak, ${feet} feet high. It takes one person to lift it and two to let it down.` : g.pick([`A spire of oak is made to go over the font, ${feet} feet and ${g.int(1, 11)} inches high. It has to be lifted for every child, so it hangs by a weight.`, 'The font has a cover like the top of a tower. The carpenter had wanted to build a tower.']), dome: 'A cover with gilding on it is made for the font, in the new taste. The font, which is a good deal older, says nothing.', none: '' }[lid]);
+  h.events.sort((a, b) => a.year - b.year); return h;
+}
 /** Round windows. A transept may have been given one when it was built, or later, and the Victorians liked them too. */
 function rounded(h: History, g: Rng): History {
   const { style, year: built } = h.arms.crossing, both = g.chance(0.45), first: Side = g.chance(0.6) ? 'south' : 'north', other: Side = first === 'south' ? 'north' : 'south', works = h.events.find((e) => e.text.startsWith('The architect'))?.year;
@@ -258,5 +291,5 @@ function tell(g: Rng): History {
   if (bombed) say(1942, 'A stick of bombs falls across the close. The church stands, but loses a window.');
   if (window) say(window, bombed ? 'The gap is filled with a window of weather coming in over the sea.' : 'A new window is given in memory of a sailor: weather coming in over the sea.', 'new window');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work: { kind: 'water', year: 0 }, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 } }; // these come last: see `screened` and the others after it
+  return { saint, events, arms, broken, window, work: { kind: 'water', year: 0 }, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0 }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 }, font: { kind: 'perp', year: 0, lid: 'none', raised: 0, west: true } }; // these come last: see `screened` and the others after it
 }

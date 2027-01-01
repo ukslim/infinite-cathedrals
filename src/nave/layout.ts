@@ -4,15 +4,16 @@ import { ALTAR, altarAt, BACK, BACKED, choirOf, ORGAN, organAt, PIECE, REACH, ST
 import type { Arm } from './history';
 import { faces } from './outside';
 import type { Plan } from './plan';
+import { fontOf } from './font';
 import { throneOf } from './throne';
 
 /** `quire` is a bay of the eastern arm, when its style is not the nave's. */
-export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'throne' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle' | 'ladyBay' | 'ladyWest' | 'ladyEast'
+export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle' | 'ladyBay' | 'ladyWest' | 'ladyEast'
   | 'walk' | 'walkDoor' | 'walkPier' | 'corner' | 'gate' | 'slype' | 'garth' | 'outBay' | 'outArm' | 'outJoin' | 'outGable' | 'outTower' | 'outHouse' | 'outWest' | 'sky';
 /** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. The chapter house, with its passage, is seen only through its doorway in the south transept, and the cloister only through another in that passage. The Lady chapel is seen only through its doorway in the east wall. `walk` is all of the cloister and its garden. `outside` is what shows over its roofs: the backs of the same walls that stand round the other rooms, which would stick through them if it were ever drawn from there. */
 export type Room = 'nave' | 'crossing' | 'quire' | 'chapter' | 'lady' | 'walk' | 'outside';
 export interface Part {
-  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'throne' | 'altar' | 'organ' | 'chapter' | 'lady' | 'walk' | 'outside' | 'sky'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
+  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'lady' | 'walk' | 'outside' | 'sky'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
   /** Quarter turns from x to y, then the move. */ quarters: number; at: [number, number];
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
@@ -67,6 +68,7 @@ export function layout(p: Plan): Part[] {
     for (const e of [-1, 1]) seats('stallEnd', `${side} turned stalls end ${e}`, 3, [s * q.beside + e * (w + 0.045), q.turned], 0.2, 0.9);
   }
   { const { y, top } = throneOf(p); add({ mesh: 'throne', kind: 'throne', arm: 'quire', address: 'throne', rooms: ['quire', ...(y < c.y + c.half + 9 ? ['crossing' as const] : [])], quarters: 0, at: [BACK, y], cell: cellOf(p, 0, Math.max(y, c.y + c.half + 0.1)), box: [[BACK - 2.5, y - PIECE / 2 - 0.1, 0], [BACK + 0.15, y + PIECE / 2 + 0.1, top]] }); }
+  { const f = fontOf(p), m = f && f.reach * (f.steps.sides === 8 ? 1.09 : 1) + 0.05; if (f && m) add({ mesh: 'font', kind: 'font', arm: 'nave', address: 'font', rooms: ['nave'], quarters: 0, at: f.at, cell: cellOf(p, ...f.at), box: [[f.at[0] - m, f.at[1] - m, 0], [f.at[0] + m, f.at[1] + m, f.chain ?? f.top]] }); }
   { const at = organAt(p), { place } = p.history.organ, w = ORGAN.half[place] + 0.2, d = ORGAN.deep / 2 + 0.5, on = place === 'screen'; add({ mesh: 'organ', kind: 'organ', arm: on ? 'crossing' : 'quire', address: 'organ', rooms: on ? ['crossing', 'quire'] : ['quire', 'crossing'], quarters: on ? 1 : 2, at: [at[0], at[1]], cell: cellOf(p, 0, at[1]), box: on ? [[-w, at[1] - d, at[2] - 0.1], [w, at[1] + d, at[2] + ORGAN.high[place] + 1.3]] : [[at[0] - d, at[1] - w, at[2] - 0.6], [at[0] + d, at[1] + w, at[2] + ORGAN.high[place] + 1.3]] }); }
   { const y = altarAt(p); add({ mesh: 'altar', kind: 'altar', arm: 'quire', address: 'altar', rooms: ['quire'], quarters: 1, at: [0, y], cell: cellOf(p, 0, y - 0.3), box: [[-ALTAR.half - 0.1, y - ALTAR.rail - 0.2, 0], [ALTAR.half + 0.1, y + ALTAR.deep + 0.1, 6.5]] }); }
   for (const [side, s] of [['north', -1], ['south', 1]] as const) {

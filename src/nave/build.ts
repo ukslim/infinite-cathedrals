@@ -1,5 +1,5 @@
 /** Builds the stone of one bay, and lists the places where carving goes. */
-import type { V3 } from '../capital';
+import type { Shows, V3 } from '../capital';
 import { box, circle, join, trace, type Profile } from '../geometry/profile';
 import { Builder, crownOf, fourCentred, lerp, M, unit, type Arch, type Material } from '../geometry/mesh';
 import { buds, chevron, clustered, cushion, drawTracery, drum, nookShaft, plainCapital, round, traceryOf } from './parts';
@@ -9,7 +9,7 @@ import { highVault, vault } from './vaults';
 import type { Rose, Side } from './history';
 import { drawRose, linesOf, type RoseLines } from './rose';
 
-export interface Site { address: string; kind: 'capital' | 'boss' | /** A boss that looks along `yaw` instead of down. */ 'relief'; at: V3; yaw: number; scale: number; marble: boolean; oak?: boolean; /** Centre and radius of the pier behind, in the capital's own frame; radius 0 for none. */ core: [number, number, number]; slab: number }
+export interface Site { address: string; kind: 'capital' | 'boss' | /** A boss that looks along `yaw` instead of down. */ 'relief'; at: V3; yaw: number; scale: number; marble: boolean; oak?: boolean; /** What is carved there, when that is settled: otherwise the carver chooses. */ shows?: Shows; /** Centre and radius of the pier behind, in the capital's own frame; radius 0 for none. */ core: [number, number, number]; slab: number }
 
 // ---- parts that several places share
 

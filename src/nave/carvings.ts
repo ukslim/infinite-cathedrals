@@ -1,5 +1,5 @@
 /** Capitals and bosses: made when they come near or are zoomed in on, at the detail their size on screen calls for. */
-import { growBoss, growCapital, growMisericord, type Capital } from '../capital';
+import { carve, growBoss, growCapital, growMisericord, type Capital } from '../capital';
 import { free, type Baker, type Made } from '../bake';
 import type { Site } from './build';
 
@@ -51,7 +51,7 @@ export class Carvings {
     return tidy;
   }
   private start(s: Placed): Carving {
-    const { site } = s, capital = site.kind === 'relief' ? growMisericord(this.salt, s.where, site.address) : (site.kind === 'capital' ? growCapital : growBoss)(this.salt, 'nave', s.where, site.address);
+    const { site } = s, capital = site.shows ? carve(site.shows, this.salt, s.where, site.address) : site.kind === 'relief' ? growMisericord(this.salt, s.where, site.address) : (site.kind === 'capital' ? growCapital : growBoss)(this.salt, 'nave', s.where, site.address);
     if (site.kind === 'capital') { capital.core = site.core; capital.slab.r = site.slab || 0.3; capital.slab.sides = 0; }
     const uniform = this.device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     return { ...s, capital, level: -1, uniform };
@@ -60,7 +60,7 @@ export class Carvings {
     const old = c.made, made = (c.made = this.baker.make(enc, c.capital, ...LEVELS[level])), { shade } = made;
     c.level = level;
     const cos = Math.cos(c.yaw), sin = Math.sin(c.yaw), f = c.site.kind === 'boss' ? -1 : 1, turn = c.site.kind === 'relief' ? [-sin, 0, cos, cos, 0, sin, 0, 1, 0] : [cos, -sin * f, 0, sin, cos * f, 0, 0, 0, f]; // a boss is turned over
-    this.device.queue.writeBuffer(c.uniform, 0, Float32Array.from([...turn.slice(0, 3), c.at[0], ...turn.slice(3, 6), c.at[1], ...turn.slice(6), c.at[2], ...shade.lo, (c.at[0] * 7.3 + c.at[1] * 3.1) % 50 + 60, ...shade.size, c.site.scale, c.site.oak ? 1 : 0, 0, 0, 0]));
+    this.device.queue.writeBuffer(c.uniform, 0, Float32Array.from([...turn.slice(0, 3), c.at[0], ...turn.slice(3, 6), c.at[1], ...turn.slice(6), c.at[2], ...shade.lo, (c.at[0] * 7.3 + c.at[1] * 3.1) % 50 + 60, ...shade.size, c.site.scale, c.site.oak ? 1 : c.site.kind === 'relief' && c.site.marble ? 2 : 0, 0, 0, 0]));
     c.bind = this.device.createBindGroup({ layout: this.layout, entries: [{ binding: 0, resource: { buffer: c.uniform } }, { binding: 1, resource: shade.texture.createView() }] });
     return () => { made.tidy(); if (old) free(old); };
   }

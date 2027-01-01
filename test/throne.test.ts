@@ -12,8 +12,8 @@ describe('the throne', () => {
     for (const of of [(t: (typeof all)[0]) => t.chair.form, (t: (typeof all)[0]) => t.cover.form]) { const n = new Map<string, number>(); for (const t of all) n.set(of(t), (n.get(of(t)) ?? 0) + 1); expect(n.size).toBeGreaterThan(7); expect(Math.max(...n.values())).toBeLessThan(120); }
   });
   it('is the same again for the same salt', () => { const [a, b] = [0, 1].map(() => buildThrone(planOf('wells')).stone); expect(a.verts.length).toBe(b.verts.length); expect(a.verts[999].p).toEqual(b.verts[999].p); });
-  it.each([0, 1, 2, 3])('keeps to its place and is sound, group %i', (k) => {
-    for (const salt of salts.filter((_, i) => i % 4 === k)) {
+  it.each([0, 1, 2, 3, 4, 5, 6, 7])('keeps to its place and is sound, group %i', (k) => {
+    for (const salt of salts.filter((_, i) => i % 8 === k)) {
       const p = planOf(salt), t = throneOf(p), { stone } = buildThrone(p), said = `${salt}: ${signature(t)}`; let out = 0, wide = 0, back = 0, low = 0, odd = 0;
       for (const v of stone.verts) { out = Math.max(out, -v.p[0]); back = Math.max(back, v.p[0]); wide = Math.max(wide, Math.abs(v.p[1])); low = Math.min(low, v.p[2]); if (![...v.p, ...v.n, v.open, v.u, v.v].every(Number.isFinite) || Math.abs(Math.hypot(...v.n) - 1) > 0.01) odd++; }
       expect(odd, said).toBe(0); expect(out, said).toBeLessThan(2.6); expect(back, said).toBeLessThan(0.16); expect(wide, said).toBeLessThan(PIECE / 2 + 0.03); expect(low, said).toBeGreaterThan(-0.06); expect(topOf(stone), said).toBeLessThan(t.top);

@@ -301,3 +301,12 @@ Until now every boss in the vaults and every seat in the stalls had the same lea
 2. **One hare with three eyes.** Three hares running in a ring should share three ears. They were so fat that they ran together into a tyre.
 3. **A shield that sank.** Only its top edge showed above the stone.
 4. **Wood that would not join.** The scenes looked like plaques screwed to the seats. The grain ran upright in one and level in the other. They are cut from one board, so now it runs through both.
+
+### A font in every building
+The user wanted every cathedral to have a font, ancient or modern. Everyone who belonged to a place was carried to the font first, so it was often kept when the building round it was not. Here it may be the oldest thing in the nave, with a Georgian dome or a Victorian spire over it. There are eleven kinds, four of them as old as the Normans' time or near it, and in some buildings the table of water serves. The beasts that were carved for the vaults came in useful again, in rings on a black font from Tournai.
+- `45-font-5-twelve`: twelve buildings, finished.
+
+1. **A clay pot.** The boulder was made of soft lumps, and looked thrown on a wheel by somebody in a bad mood. `45-font-1-boulder-like-a-clay-pot`. Rock breaks along flat planes. Cut by seventeen of them, and only then roughened, it is a rock. `45-font-3-boulder-split-along-planes`
+2. **A dark stripe down a tub.** To shade a font, simple boxes stand in for it. The corners of a square box stick out of a round tub, so the tub stood in its own shadow. The first repair was to the wrong box: there were two sets of them. `45-font-2-own-shade-box-before`, `45-font-4-own-shade-box-after`
+3. **Windows taller than the bowl.** The little windows carved on the sides of one font went up past its rim, like a paper crown.
+4. **A lid with no underside.** Lids that hang from the vault are seen from below, which nobody had told the carpenter.

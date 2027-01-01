@@ -16,6 +16,7 @@ import type { Arm } from './history';
 import { ALTAR, altarAt, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
+import { fontOf } from './font';
 import { CANDLES, throneOf } from './throne';
 import { SCREEN } from './screen';
 import { NICHE, standsOf, TABLE } from './lady';
@@ -58,9 +59,17 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   const letter = (l: Lettering, at?: V3) => { if (!at && again) return again.shift()!; written.push(at ?? here); const n = letterings.push(l) - 1; if (!at) given.push(n); return n; }; for (const _ of boards) hung.push(undefined);
 
   // The new work comes first, since it gets the best place.
-  const made = madeFor(p, g.pick([-2, -1, 1])), { pool, bay: newBay, arm: newArm } = made; spots.sculpture = made.spot;
+  const made = madeFor(p, g.pick([-2, -1, 1])), { bay: newBay, arm: newArm } = made; spots.sculpture = made.spot;
   for (const { name, at, reach, carve } of made.parts) thing(name, at, reach, undefined, (b) => { if (b !== blank) carve(b); });
   solid.push(...made.solid); for (const it of made.shade ?? made.solid) bays[cellOf(p, (it.lo[0] + it.hi[0]) / 2, (it.lo[1] + it.hi[1]) / 2)].boxes.push(it);
+
+  // The font, by the west door. Its bowl and whatever is over it throw shade: as boxes inside them, or their corners would stripe the bowl itself. Nobody climbs its steps.
+  const font = fontOf(p); if (!font) spots.font = made.spot; else {
+    const { at: [x, y], reach, half, foot, rim, lifted, lid, side } = font, r = reach + 0.02, wide = half * (font.sides === 4 ? 0.95 : 0.64), low: Box = { lo: [x - wide, y - wide, font.kind === 'tub' || font.pool ? 0 : rim - 0.38], hi: [x + wide, y + wide, rim] }, lid_ = { none: 0, lid: 0, spire: 1.7, dome: 0.8 }[lid], cell = bays[cellOf(p, x, y)];
+    solid.push({ lo: [x - r, y - r, 0], hi: [x + r, y + r, 1.3] }); cell.boxes.push(low); if (lid_ && cell.boxes.length < 2) cell.boxes.push({ lo: [x - half * 0.6, y - half * 0.6, rim + lifted], hi: [x + half * 0.6, y + half * 0.6, rim + lifted + lid_] });
+    const far = lid === 'spire' ? 3.7 : lid === 'dome' ? 3.1 : 2.5, s = side || 1; spots.font = { from: [x - s * far * 0.72, y + far * 0.69], at: [x, y, lid === 'spire' ? foot + 1.55 : lid === 'dome' ? foot + 1.15 : foot + 0.52], zoom: 1 };
+  }
+  const pool = made.pool ?? font?.pool;
 
   // Windows: what is left of the old glass, and perhaps one of the new. The more was broken, the more windows are filled with pieces.
   const modern: [number, 0 | 1] = [pictures.newIn === 'nave' ? g.pick([-3, -2, 1, 2, 3]) : p.reach + g.int(1, p.cross.quire - 1), g.chance(0.5) ? 0 : 1], common = (arm: Arm) => { const { whole, broken } = pictures.lower[arm]; return history.broken > 0.75 ? broken : whole[0]; };
@@ -112,7 +121,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     if (bay === p.reach) continue;
     const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tomb');
     const always = bay === 0 && side === 1;
-    if (!(always || r.chance(0.26)) || bay === newBay || at(bay).boxes.length > 1) continue;
+    if (!(always || r.chance(0.26)) || bay === newBay || at(bay).boxes.length > 1 || (font && font.side === side && bay === 1 - p.reach)) continue;
     const where: V3 = [side * p.pier.x, bayAt(p, bay), 0], first = r.int(0, 3), it = thing(`tomb ${bay}/${side}`, [where[0], where[1], 0.5], 1.6, r, (b) => always || r.chance(0.68) ? chestTomb(b, r, where, [first, (first + r.int(1, 3)) % 4], r.range(0.55, 1)) : copedStone(b, r, where, r.range(0.7, 1)));
     at(bay).boxes.push(it); solid.push(it);
   }
@@ -123,6 +132,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     if (bay !== 0 && !r.chance(0.6)) continue;
     // Clear of the piers, the tombs, and anything standing in the middle.
     const nave = bay === 0 || r.chance(0.6), x = nave ? (bay === newBay ? (r.chance(0.5) ? 1 : -1) * r.range(1.7, 2.6) : bay > p.reach ? r.range(-0.9, 0.9) : r.range(-1.8, 1.8)) : (r.chance(0.5) ? 1 : -1) * r.range(7.9, 9.4), y = bayAt(p, bay) + r.range(-0.6, 0.6);
+    if (nave && font && !font.side && bay === -p.reach) continue; // under the font's
     if (nave && y + 1.2 > altarAt(p) - ALTAR.rail && y - 1.2 < altarAt(p) + ALTAR.deep) continue; // under the altar's steps
     at(bay).ledger = { x, y, half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `bay ${bay}`, families), [x, y, 0]), wear: worn(r, nave) };
   }
