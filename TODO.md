@@ -105,4 +105,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 13: bosses with beasts, heads, roses, shields and fruit; a scene under every seat of the stalls | `92decd5` |
 | 19: a font in every building, of eleven kinds from Norman to now, with covers, or the table of water in its place | `dd1552b` |
 | 27: chapter houses with ten sides, or four: long halls with a vault or an oak wagon roof, and a better seat at the far end | `b17fe04` |
-| 6: patterned floors in the quire: cut stone in the Roman manner, inlaid tiles, Victorian tiles, or a Victorian copy of the first | not committed yet |
+| 6: patterned floors in the quire: cut stone in the Roman manner, inlaid tiles, Victorian tiles, or a Victorian copy of the first | `a5c7f0f` |
