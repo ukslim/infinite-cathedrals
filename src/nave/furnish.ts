@@ -76,15 +76,18 @@ export function furnish(p: Plan, crowd = 0): Furniture {
 
   // Windows: what is left of the old glass, and perhaps one of the new. The more was broken, the more windows are filled with pieces.
   const modern: [number, 0 | 1] = [pictures.newIn === 'nave' ? g.pick([-3, -2, 1, 2, 3]) : p.reach + g.int(1, p.cross.quire - 1), g.chance(0.5) ? 0 : 1], common = (arm: Arm) => { const { whole, broken } = pictures.lower[arm]; return history.broken > 0.75 ? broken : whole[0]; };
-  const old = (arm: Arm, r: number) => { const { whole, broken } = pictures.lower[arm], lost = 0.1 + 0.6 * history.broken; return r < lost ? broken : whole[r < lost + (1 - lost) * 0.6 ? 0 : 1]; };
+  const old = (arm: Arm, r: number, gift: number) => { const { whole, broken, victorian } = pictures.lower[arm]; if (victorian !== undefined && gift < 0.5) return victorian; const lost = 0.1 + 0.6 * history.broken; return r < lost ? broken : whole[r < lost + (1 - lost) * 0.6 ? 0 : 1]; };
   // One bay stands for a whole arm when bounced light is worked out: the middle one of the nave, and the last there could be of the quire. They keep the commonest kind.
   bays.forEach((b, i) => { b.windows = [0, 0].map(() => common(i < 11 ? 'nave' : i < 16 ? 'quire' : 'crossing')) as [number, number]; });
-  for (let bay = -p.reach; bay <= last; bay++) for (const side of [0, 1] as const) if (bay && bay + p.reach !== 15) at(bay).windows[side] = old(armOf(bay), stream(p.salt, 'nave', `bay ${bay}`, side, 'glass').next());
-  for (const s of [-1, 1]) for (let k = 2; k < p.cross.ends.length; k++) for (const side of [0, 1] as const) bays[MIDDLE + s * k].windows[side] = old('crossing', stream(p.salt, 'transept', s, k, side, 'glass').next());
+  for (let bay = -p.reach; bay <= last; bay++) for (const side of [0, 1] as const) if (bay && bay + p.reach !== 15) at(bay).windows[side] = old(armOf(bay), stream(p.salt, 'nave', `bay ${bay}`, side, 'glass').next(), stream(p.salt, 'nave', `bay ${bay}`, side, 'gift').next());
+  for (const s of [-1, 1]) for (let k = 2; k < p.cross.ends.length; k++) for (const side of [0, 1] as const) bays[MIDDLE + s * k].windows[side] = old('crossing', stream(p.salt, 'transept', s, k, side, 'glass').next(), stream(p.salt, 'transept', s, k, side, 'gift').next());
   if (pictures.weather !== undefined) {
     const [bay, side] = modern, s = side ? -1 : 1; at(bay).windows[side] = pictures.weather;
     spots['new window'] = { from: [s * 7.0, bayAt(p, bay) - 1.0], at: [s * p.aisle.glass, bayAt(p, bay), 4.7], zoom: 1.05 };
   }
+
+  { const { victorian } = pictures.lower.nave; if (victorian !== undefined) { const near = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5].filter((bay) => Math.abs(bay) <= p.reach).flatMap((bay) => [0, 1].map((side) => ({ bay, side }))); let it = near.find(({ bay, side }) => at(bay).windows[side] === victorian);
+    if (!it) at((it = near.find(({ bay, side }) => at(bay).windows[side] !== pictures.weather)!).bay).windows[it.side as 0 | 1] = victorian; const s = it.side ? -1 : 1, y = bayAt(p, it.bay); spots['victorian window'] = { from: [s * 6.9, y - 1.1], at: [s * p.aisle.glass, y, 4.7], zoom: 1.05 }; } }
 
   // The window to look at: the nearest filled with broken pieces, if history says there are some.
   { const near = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5].filter((bay) => Math.abs(bay) <= p.reach), bay = history.broken > 0.45 ? (near.find((n) => at(n).windows[0] === pictures.lower.nave.broken) ?? 0) : 0; spots.window = { from: [6.9, bayAt(p, bay) - 1.1], at: [p.aisle.glass, bayAt(p, bay), 4.7], zoom: 1.05 }; }

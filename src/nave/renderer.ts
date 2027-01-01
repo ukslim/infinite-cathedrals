@@ -18,7 +18,7 @@ import pavementCode from '../shaders/pavement.wgsl?raw';
 import postCode from '../shaders/post.wgsl?raw';
 import { END_DEPTH, gableOf, panesOf } from './build';
 import { Carvings, type Placed } from './carvings';
-import { MAP } from './rose';
+import { Glazier } from './glazier';
 import type { Furniture } from './furnish';
 import { studio } from '../stations/studio';
 import { overridesOf } from '../overrides';
@@ -32,14 +32,14 @@ import type { Plan } from './plan';
 import { apart, meet, onLevel, Sight, type Eye } from './sight';
 import { gridOf, type Shell, type Voxels } from './voxels';
 import { APART, eyeOf, plainest, STORES, type Apart, type Item, type Look, type Store, type Survey, type Works } from './works';
-import { chapterPane, glazing, ladyPanes } from './windows';
+import { chapterPane, glazing, ladyPanes, type Pane } from './windows';
 
 export type { Look } from './works';
 export interface Sun { dir: V3; colour: V3; day: number }
 
 /** The average colour of plain stone in daylight here, against its brightness. */
 const WARM = [1.25, 0.93, 0.67];
-const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], GLASS: [number, number] = [1536, 3072], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7040, WIDE = 4096, ASIDE = 2048;
+const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7072, WIDE = 4096, ASIDE = 2048;
 const VERTEX: GPUVertexBufferLayout = { arrayStride: VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'unorm16x2' }, { shaderLocation: 2, offset: 16, format: 'uint32' }, { shaderLocation: 3, offset: 20, format: 'float32x2' }] };
 /** Points at which bounced light is gathered: in one bay, in the crossing with its transepts, in the chapter house, in the cloister, and in the Lady chapel. */
 const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54], aside: [44, 36, 28], walk: [52, 68, 12], lady: [26, 56, 28] };
@@ -90,12 +90,12 @@ export class Nave {
   /** What has come from the yard and not been taken in yet: that is spread over frames. */ private arrived: { size: number; take: () => void }[] = [];
   private gables!: Record<'north' | 'south', ReturnType<typeof gableOf>>;
   private held: Map<string, Held>; private weight = 0; /** Whether something in view is still to come, or to be made finer. */ private lacking = true; private survey?: Survey; private surveyed = '';
-  /** How many stations are still being painted, and how to stop that. */ private wet = 14; private callOff = () => {}; private panes!: Loaded; private paneRuns: Run[] = []; /** Round windows not painted yet. */ private unglazed = 0;
+  /** How many stations are still being painted, and how to stop that. */ private wet = 14; private callOff = () => {}; private panes!: Loaded; private paneRuns: Run[] = []; private sheets: Pane[] = []; private glazier!: Glazier;
   /** Inscriptions and painted boards. */ private pages: Pages[] = []; private pending = true;
   private grids: Record<Store, Pick<Voxels, 'dims' | 'voxel' | 'lo' | 'size'>>;
   private lights = all((): Light => ({ state: 'cold', round: 0 })); private volumes: Partial<Record<Store, GPUTexture>> = {};
   private bounce: Partial<Record<Store, GPUTexture[][]>> = {};
-  private maps: Partial<Record<Store, GPUTexture>> = {}; private glass!: GPUTexture; private lettering!: GPUTexture; private painting!: GPUTexture; private stations!: GPUTexture;
+  private maps: Partial<Record<Store, GPUTexture>> = {}; private lettering!: GPUTexture; private painting!: GPUTexture; private stations!: GPUTexture;
   private samplers!: { wrapY: GPUSampler; compare: GPUSampler; filtered: GPUSampler };
   private frames: GPUBuffer[] = []; /** The same for the Lady chapel, which uses the shaders of the chapter house, with its own numbers in the place of that one's. */ private ladyFrames: GPUBuffer[] = []; /** By which half of each store of light holds the latest, then by frame. */ private groups: GPUBindGroup[][][] = []; /** The same for the wings, whose stores take the place of the crossing's. */ private apartGroups: Partial<Record<Apart, GPUBindGroup[][]>> = {};
   private probeGroups: Partial<Record<Store, GPUBindGroup[]>> = {}; private probeJobs!: Record<Store, GPUBuffer>; private filmSettings!: GPUBuffer;
@@ -119,7 +119,7 @@ export class Nave {
       post: d.createBindGroupLayout({ entries: [tex(0, F), tex(1, F, '2d', 'depth'), tex(2, F), tex(3, F), { binding: 4, visibility: F, buffer: {} }, tex(5, F, '2d', 'unfilterable-float')] }),
       flood: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: {} }, { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } }, { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } }, { binding: 3, visibility: C, buffer: { type: 'storage' } }, { binding: 4, visibility: C, storageTexture: { format: HDR, viewDimension: '3d' } }] }),
       probes: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: C, buffer: {} }, ...[1, 2, 3].map((binding): GPUBindGroupLayoutEntry => ({ binding, visibility: C, storageTexture: { format: HDR, viewDimension: '3d' } }))] }),
-      paint: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, buffer: {} }, { binding: 3, visibility: F, texture: { sampleType: 'unfilterable-float' } }] }),
+      paint: d.createBindGroupLayout({ entries: [{ binding: 0, visibility: F, buffer: {} }, { binding: 2, visibility: F, sampler: {} }, { binding: 3, visibility: F, texture: { sampleType: 'unfilterable-float' } }, tex(4, F, '2d-array')] }),
       shrink: d.createBindGroupLayout({ entries: [tex(1, F), { binding: 2, visibility: F, sampler: {} }] }),
     };
   }
@@ -170,15 +170,15 @@ export class Nave {
     [this.frames, this.ladyFrames] = [0, 1].map(() => [0, 1, 2].map(() => d.createBuffer({ size: FRAME, usage: U }))); this.probeJobs = all(() => d.createBuffer({ size: 48, usage: U })); this.filmSettings = d.createBuffer({ size: 128, usage: U });
     this.samplers = { wrapY: d.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeV: 'repeat' }), compare: d.createSampler({ compare: 'greater-equal', magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat' }), filtered: d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }) };
     this.carvings = new Carvings(d, baker, l.carved, works.salt, lean);
-    const g = glazing(plan, parts, furniture.bays.map((b) => b.windows), furniture.pictures); this.panes = this.load(g.mesh.pack());
-    g.owner.forEach((o, i) => { const last = this.paneRuns.at(-1), part = parts[o]; if (last && last.box === part.box) last.levels[0].count += 6; else this.paneRuns.push({ levels: [{ first: i * 6, count: 6 }], rooms: part.rooms, box: part.box }); });
-    this.windows(); this.write(); this.commission();
+    const g = glazing(plan, parts, furniture.bays.map((b) => b.windows), furniture.pictures); this.panes = this.load(g.mesh.pack()); this.sheets = g.panes;
+    g.panes.forEach(({ owner: o }, i) => { const last = this.paneRuns.at(-1), part = parts[o]; if (last && last.box === part.box) last.levels[0].count += 6; else this.paneRuns.push({ levels: [{ first: i * 6, count: 6 }], rooms: part.rooms, box: part.box }); });
+    this.glazier = new Glazier(d, works, { layout: l.paint, pipe: () => this.p.draw.paint!, shrink: (t, i, n) => this.shrink(t, i, n), changed: () => { this.lastLook = ''; this.idle = false; }, failed: (e) => { this.failed ??= e; } }); this.write(); this.commission();
     this.open('bay'); this.open('cross');
     const { bay, cross } = this.bounce;
     this.groups = bay!.map((b) => cross!.map((x) => this.frames.map((buffer) => this.bound(buffer, b, [this.volumes.cross!, ...x, this.maps.cross!]))));
   }
   private many(first: number, list: GPUTexture[]) { return list.map((t, i) => ({ binding: first + i, resource: t.createView() })); }
-  private bound(buffer: GPUBuffer, b: GPUTexture[], apart: GPUTexture[]) { const { wrapY, compare, filtered } = this.samplers; return this.d.createBindGroup({ layout: this.l.frame, entries: [{ binding: 0, resource: { buffer } }, ...this.many(1, [this.volumes.bay!, ...b]), { binding: 5, resource: wrapY }, ...this.many(6, [this.maps.bay!]), { binding: 7, resource: compare }, ...this.many(8, [this.glass]), { binding: 9, resource: filtered }, ...this.many(10, apart)] }); }
+  private bound(buffer: GPUBuffer, b: GPUTexture[], apart: GPUTexture[]) { const { wrapY, compare, filtered } = this.samplers; return this.d.createBindGroup({ layout: this.l.frame, entries: [{ binding: 0, resource: { buffer } }, ...this.many(1, [this.volumes.bay!, ...b]), { binding: 5, resource: wrapY }, ...this.many(6, [this.maps.bay!]), { binding: 7, resource: compare }, ...this.many(8, [this.glazier.glass]), { binding: 9, resource: filtered }, ...this.many(10, apart)] }); }
   /** Find room for a store of light. Those of the wings come and go. */
   private open(s: Store) {
     const { d, l } = this, { lean } = this.works, [x, y, z] = this.grids[s].dims, A = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING, V = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING;
@@ -226,7 +226,7 @@ export class Nave {
   /** Whether everything that shows from here is there, with light on it. */
   ready(k: Look, w: number, h: number): boolean {
     const { meshes, things, stores } = this.see(k, w, h);
-    return !this.unglazed && [...stores].every((s) => this.lights[s].state === 'lit') && [...meshes].every((n) => this.stones[n]) && [...things.keys()].every((n) => this.held.get(n)!.mesh);
+    return !this.glazier.bare && [...stores].every((s) => this.lights[s].state === 'lit') && [...meshes].every((n) => this.stones[n]) && [...things.keys()].every((n) => this.held.get(n)!.mesh);
   }
   /** Whether somebody may walk into a room yet. */
   opened(room: Room) { const s = APART[room]; return !s || this.lights[s].state === 'lit'; }
@@ -281,7 +281,7 @@ export class Nave {
     // The nearest inscription, a few milliseconds of work each.
     let blank = this.pending;
     if (hurry || !burning) for (const eye = eyeOf(k, w / h); (blank = this.pages.some((q) => q.next(eye))); ) { this.lastLook = ''; if (performance.now() - t0 > time) break; }
-    this.idle = !this.arrived.length && [...wanted].every((n) => this.stones[n]) && [...light].every((s) => this.lights[s].state === 'lit') && !(this.pending = blank) && !this.unglazed && !(short && !lean) && !this.lacking;
+    this.idle = !this.arrived.length && [...wanted].every((n) => this.stones[n]) && [...light].every((s) => this.lights[s].state === 'lit') && !(this.pending = blank) && !this.glazier.bare && !(short && !lean) && !this.lacking;
   }
   /** For the tools: wait until all of it is made, whether it shows or not. */
   async whole(k: Look, sun: Sun, w: number, h: number) { while (this.building) { this.tend(k, sun, w, h, true); await new Promise((r) => setTimeout(r, 4)); } }
@@ -352,20 +352,6 @@ export class Nave {
       pass.end(); d.queue.submit([enc.finish()]);
       temp.forEach((b) => b.destroy());
     });
-  }
-  private windows() {
-    const { d, l, p } = this, { designs, maps } = this.furniture.pictures, levels = 11;
-    this.glass = d.createTexture({ size: [...GLASS.map((n) => (this.works.lean ? n / 2 : n)), designs.length], mipLevelCount: levels, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-    const paint = (i: number, map?: Float32Array<ArrayBuffer>) => {
-      const enc = d.createCommandEncoder(), buffer = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); d.queue.writeBuffer(buffer, 0, Float32Array.from(designs[i]));
-      const side = map ? MAP : 1, cells = d.createTexture({ size: [side, side], format: 'rgba32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-      if (map) d.queue.writeTexture({ texture: cells }, map, { bytesPerRow: side * 16 }, [side, side]);
-      const pass = enc.beginRenderPass({ colorAttachments: [{ view: this.glass.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store' }] });
-      pass.setPipeline(p.draw.paint!); pass.setBindGroup(0, d.createBindGroup({ layout: l.paint, entries: [{ binding: 0, resource: { buffer } }, { binding: 3, resource: cells.createView() }] })); pass.draw(3); pass.end();
-      d.queue.submit([enc.finish()]); this.shrink(this.glass, i, levels); cells.destroy(); buffer.destroy();
-    };
-    // Round windows wait for the map of their openings, which a mason makes.
-    designs.forEach((_, i) => { if (!maps[i]) { paint(i); return; } this.unglazed++; this.works.rose(i).then((map) => { if (this.over) return; paint(i, map); this.unglazed--; this.lastLook = ''; }, (e) => { this.failed ??= e; }); });
   }
   private shrink(t: GPUTexture, layer: number, levels: number, name: Pipes = 'shrink') {
     const { d, l, p } = this, enc = d.createCommandEncoder(), soft = d.createSampler({ magFilter: 'linear', minFilter: 'linear' }), view = (k: number) => t.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1, baseMipLevel: k, mipLevelCount: 1 });
@@ -440,7 +426,7 @@ export class Nave {
     const apart = (s: 'aside' | 'lady', [ax, ay]: [number, number], other: number, house: number[], pane: number[], nook: number[]) => { const { lo, size } = grids[s]; return [lo[0] + ax, lo[1] + ay, lo[2], other, ...size, 0, ...this.aims[s], ...house, ...pane, ...nook]; }, e = plan.lady, panes = ladyPanes(e), aside = h.hall ? apart('aside', [h.x, h.y], pictures.beside, [h.x, h.y, h.hall.half + h.hall.deep, h.wall], [...ladyPanes(h.hall).side, pictures.chapter], [2, h.x - h.wall, h.hall.bay, h.x + h.wall + h.hall.deep, ...ladyPanes(h.hall).east, pictures.head])
       : apart('aside', [h.x, h.y], h.sides, [h.x, h.y, h.glass, h.wall], [...chapterPane(h), pictures.chapter], Array(8).fill(0));
     f.set([...head, ...aside,
-      y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], 0, ...y.size, 0, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.fixed], 44); const from = 44 + head.length;
+      y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], 0, ...y.size, 0, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.glazier.numbers, ...this.fixed], 44); const from = 44 + head.length;
     this.pages.forEach(({ slots }, i) => new Uint8Array(f.buffer).set(slots, FRAME - (2 - i) * PAGES));
     this.d.queue.writeBuffer(this.frames[which], 0, f);
     if (this.volumes.lady) { f.set(apart('lady', [e.x, e.y], pictures.lady.sides[1], [e.x, e.y + e.long / 2, e.half + e.deep, e.half], [...panes.side, pictures.lady.sides[0]], [1, e.y, e.bay, e.y + e.long + e.deep, ...panes.east, pictures.lady.east]), from); this.d.queue.writeBuffer(this.ladyFrames[which], 0, f); }
@@ -487,6 +473,7 @@ export class Nave {
     const turn = (this.count % 1024) + 1, jitter: [number, number] = [halton(turn, 2), halton(turn, 3)];
     for (const which of this.furniture.pool ? [0, 1, 2] : [0, 1]) this.writeFrame(which, k, sun, aspect, film.size, inner, jitter);
     const eye: Eye = eyeOf(k, aspect), b = eye, { plan, parts } = this, sight = new Sight(eye, plan, undefined, this.showAll), dark = (['chapter', 'walk', 'outside', 'lady'] as const).filter((room) => !this.opened(room)); sight.shut(dark);
+    this.glazier.tend(this.sheets, eye, (2 * eye.tanY) / h, (o) => sight.sees(parts[o].rooms, parts[o].box));
     const enc = d.createCommandEncoder(), crossing = sight.rooms.crossing.length > 0, house = sight.rooms.chapter.length > 0, walk = sight.rooms.walk.length > 0, lady = sight.rooms.lady.length > 0, moved = this.castShadows(enc, sun, { bay: true, cross: crossing || sight.rooms.quire.length > 0, aside: house, walk, lady });
     // Bounced light is gathered only where it shows, one store at a time, and only until it has settled after the sun moved.
     if (sun.dir.join() !== this.litFor) { this.litFor = sun.dir.join(); const from = this.last ? 0 : 100; this.rounds = all(() => from); } // `kindle` has done most of it for the first frame
@@ -596,9 +583,9 @@ export class Nave {
   /** Start averaging afresh. */
   again() { this.accumulated = 0; this.last = undefined; }
   /** Nothing in view still to be cut, the eye used to the light, and enough frames averaged to be free of grain. */
-  get settled() { return !this.wet && !this.lacking && !this.pending && this.calm && this.adapted && this.samples > 15 && !this.carvings.waitingInView; }
+  get settled() { return !this.wet && !this.glazier.busy && !this.lacking && !this.pending && this.calm && this.adapted && this.samples > 15 && !this.carvings.waitingInView; }
   /** Drawing more would change nothing worth seeing. */
-  get finished() { return !this.wet && !this.lacking && this.calm && this.adapted && this.samples > 48 && this.accumulated > 60 && !this.carvings.waiting; }
+  get finished() { return !this.wet && !this.glazier.busy && !this.lacking && this.calm && this.adapted && this.samples > 48 && this.accumulated > 60 && !this.carvings.waiting; }
   /** Whether a candle flame shows large enough, in a picture `h` pixels high, for its movement to be seen. */
   flickers(k: Look, h: number): boolean {
     const b = eyeOf(k, 1), scale = (Math.tan(k.fov / 2) * 2) / h;
@@ -608,9 +595,9 @@ export class Nave {
   private get samples() { return this.films.length ? this.accumulated * (this.inner[0] / this.films[this.films.length - 1].size[0]) ** 2 : 0; }
   private over = false;
   destroy() {
-    this.over = true; this.works.stop(); this.callOff(); this.carvings.destroy(); this.arrived = [];
+    this.over = true; this.works.stop(); this.callOff(); this.glazier.destroy(); this.carvings.destroy(); this.arrived = [];
     for (const m of [...Object.values(this.stones), ...Object.values(this.roofs), ...[...this.held.values()].map((h) => h.mesh), this.panes]) { m?.vertices.destroy(); m?.index.destroy(); }
-    for (const t of [...Object.values(this.volumes), ...Object.values(this.maps), this.glass, this.lettering, this.painting, this.stations, ...Object.values(this.bounce).flat(2), ...Object.values(this.t)]) t.destroy();
+    for (const t of [...Object.values(this.volumes), ...Object.values(this.maps), this.lettering, this.painting, this.stations, ...Object.values(this.bounce).flat(2), ...Object.values(this.t)]) t.destroy();
     for (const f of this.films) dropFilm(f);
     for (const b of [...this.frames, ...this.ladyFrames, ...Object.values(this.probeJobs), this.filmSettings]) b.destroy();
   }

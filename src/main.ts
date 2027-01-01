@@ -58,10 +58,11 @@ async function start() {
     tower: () => { const c = works.plan.cross; stand(-1.6, c.y - 2.6, [0.25, c.y + 0.4, c.tower.ridge], 1.1); },
     capital: () => stand(1.6, -0.6, [works.plan.pier.x - 0.4, works.plan.bay / 2, works.plan.pier.capital + 0.1], 4.2),
     boss: () => stand(0.6, -5.2, [0, 0, works.plan.vault.ridge - 0.2], 13),
+    'west window': () => stand(1.2, -works.plan.bay * (works.plan.reach - 2.3), [0, -works.plan.bay * (works.plan.reach + 0.5), 8.6]),
     quire: () => { const c = works.plan.cross; stand(-0.8, c.y + c.half + 1.5, [0.3, c.y + c.half + 30, 7.6]); },
     floor: () => stand(-2.6, -1.2 * works.plan.bay, [1.5, 3, 0.2]),
   };
-  for (const name of ['screen', 'stalls', 'misericords', 'altar', 'saints', 'pavement', 'organ', 'south rose', 'north rose', 'window', 'tomb', 'effigy', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window', 'chapter house', 'cloister', 'garden', 'lady chapel', 'mother and child', 'throne', 'font']) views[name] = () => { const s = works.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
+  for (const name of ['screen', 'stalls', 'misericords', 'altar', 'saints', 'pavement', 'organ', 'south rose', 'north rose', 'window', 'victorian window', 'tomb', 'effigy', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window', 'chapter house', 'cloister', 'garden', 'lady chapel', 'mother and child', 'throne', 'font']) views[name] = () => { const s = works.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
   // Each press goes on to the next station, and from the last to the first.
   let station = 0; const visitStation = (n: number) => { const s = works.furniture.spots[`station ${n}`]; station = n; stand(...s.from, s.at, s.zoom); }; views.stations = () => visitStation((station % 14) + 1);
   for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; b.dataset.view = name; $('views').append(b); }
@@ -73,7 +74,7 @@ async function start() {
       if (see) { const go = make('button', 'See it'); go.setAttribute('aria-label', `See it: ${text}`); go.onclick = views[see]; what.append(' ', go); }
     }
     $('story').replaceChildren(make('h2', `The cathedral church of St ${h.saint}`), make('p', `Today: ${NAMES[arms.nave.style]} nave, ${NAMES[arms.crossing.style]} crossing, ${NAMES[arms.quire.style]} quire.`), list);
-    for (const b of $('views').querySelectorAll('button')) { const name = b.dataset.view!; b.hidden = ['new window', 'pavement', 'south rose', 'north rose', 'hatchment', 'sculpture', 'candles', 'mother and child'].includes(name) && !works.furniture.spots[name]; }
+    for (const b of $('views').querySelectorAll('button')) { const name = b.dataset.view!; b.hidden = ['new window', 'victorian window', 'pavement', 'south rose', 'north rose', 'hatchment', 'sculpture', 'candles', 'mother and child'].includes(name) && !works.furniture.spots[name]; }
   };
   const open = (yes: boolean) => { $('story').hidden = !yes; $('past').setAttribute('aria-expanded', String(yes)); };
   $('past').onclick = () => open(!!$('story').hidden);

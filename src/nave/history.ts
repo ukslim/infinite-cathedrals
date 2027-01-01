@@ -28,6 +28,7 @@ export interface History {
   /** The bishop's throne: a seat, and what is over it, which may be centuries younger. */ throne: { seat: Seat; year: number; over: Cover; raised: number };
   /** The font: its kind, when it was made, what keeps the dust out of it and since when, and whether it stands in the middle at the west end or under an arch. */ font: { kind: FontKind; year: number; lid: Lid; raised: number; west: boolean };
   /** What is underfoot between the stalls and before the high altar: cut stone in the Roman manner, tiles of inlaid clay, a Victorian factory's tiles or a Victorian's copy of the Roman manner, or the same as everywhere else. */ pavement: { kind: 'plain' | 'cosmati' | 'inlaid' | 'encaustic' | 'revived'; year: number };
+  /** What the Victorians put in the windows: in some of those along one or two arms, and perhaps in the great one at the west end. */ glass: { lower: Partial<Record<Arm, NewGlass>>; west?: NewGlass };
   /** The stations of the cross: who made them, and when they went up. */ stations: { artist: Artist; year: number };
   /** Round windows in the transepts. */ roses: Partial<Record<Side, Rose>>;
   /** Whether the Victorians scraped the walls and relaid the floor. */ scraped: boolean; tiled: boolean;
@@ -35,6 +36,8 @@ export interface History {
 
 /** The new works: see modern.ts. */
 export type Work = 'water' | 'birds' | 'boat' | 'rods' | 'pilgrims' | 'strings' | 'cloths' | 'tree';
+/** Windows of the 19th century: stories in large medallions, or saints, each with a name underneath. */
+export interface NewGlass { kind: 'stories' | 'saints'; year: number }
 /** A round window in the gable of a transept, and how much of its glass is still as it was made: pieces put back anyhow, if it was broken. */
 export interface Rose { /** Spokes like a cart's; circles round great petals; pointed petals; or two leaves with their veins. */ kind: 'wheel' | 'eye' | 'petals' | 'leaves'; year: number; glass: 'old' | 'broken' | 'new' }
 export type Side = 'north' | 'south';
@@ -61,7 +64,7 @@ const styleAt = (year: number, lag: number): Style => (year < 1175 + lag ? 'norm
 
 /** Two periods should always be in view of each other, so a history that leaves only one is told again. */
 export function historyOf(salt: string): History {
-  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return peopled(paved(christened(commissioned(enthroned(blessed(enclosed(housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')), stream(salt, 'history', 'cloister')), stream(salt, 'history', 'lady')), stream(salt, 'history', 'throne')), stream(salt, 'history', 'work')), stream(salt, 'history', 'font')), stream(salt, 'history', 'pavement')), stream(salt, 'history', 'saints')); }
+  for (let i = 0; ; i++) { const h = tell(stream(salt, 'history', i)); if (i > 30 || new Set(ARMS.map((a) => h.arms[a].style)).size > 1) return glazed(peopled(paved(christened(commissioned(enthroned(blessed(enclosed(housed(walked(rounded(piped(served(seated(coloured(screened(h, stream(salt, 'history', 'screen')), stream(salt, 'history', 'screen', 'paint')), stream(salt, 'history', 'stalls')), stream(salt, 'history', 'altar')), stream(salt, 'history', 'organ')), stream(salt, 'history', 'rose')), stream(salt, 'history', 'stations')), stream(salt, 'history', 'chapter')), stream(salt, 'history', 'cloister')), stream(salt, 'history', 'lady')), stream(salt, 'history', 'throne')), stream(salt, 'history', 'work')), stream(salt, 'history', 'font')), stream(salt, 'history', 'pavement')), stream(salt, 'history', 'saints')), stream(salt, 'history', 'glass')); }
 }
 /** Then the screen went in, and lost its saints. */
 function screened(h: History, g: Rng): History {
@@ -273,6 +276,18 @@ function paved(h: History, g: Rng): History {
   if (year < 1600 && later) say(when, kind === 'cosmati' ? ['A gentleman on his travels puts a piece of the quire floor in his pocket, and writes of it in his journal as a kindness.', 'The pieces missing from the quire floor are made good with mortar. Some had been found to fit backgammon.'][what] : ['The best of the quire tiles are laid again where people look, and the worst where they kneel.', 'Carpet is laid over the tiles in the quire, to be decent. It is forgotten what is under it for ninety years.'][what]);
   h.events.sort((a, b) => a.year - b.year); return h;
 }
+/** The Victorians could not look at plain glass without thinking of somebody to remember. */
+function glazed(h: History, g: Rng): History {
+  const say = (year: number, see: string, text: string) => h.events.push({ year, see, text }), { arms, broken } = h, lives = shuffled(g, ['a colonel who died of fever in the Crimea', 'a canon who kept bees', 'the inventor of a valve', 'two sisters who taught half the town to read', 'a brewer, by his widow, who chose the saints', 'a dean, by people who had disagreed with him', 'an engineer who had brought the railway within a mile']);
+  const made = (y0: number, y1: number): NewGlass => ({ kind: g.chance(0.5) ? 'stories' : 'saints', year: g.int(y0, y1) });
+  if (g.chance(0.84)) {
+    const arm: Arm = g.chance(0.66) ? 'nave' : 'quire', first = made(1847, 1868); h.glass.lower[arm] = first;
+    say(first.year, arm === 'nave' ? 'victorian window' : 'quire', g.pick([`A window in the ${arm} is filled in memory of ${lives[0]}. Others ask for the same, and by ${first.year + g.int(9, 20)} the firm in Birmingham knows the measurements by heart.`, `New glass for the ${arm}, ${first.kind === 'saints' ? 'with saints in rich colours and their names underneath' : 'with stories in round frames, after the oldest windows in Canterbury'}. The first is for ${lives[0]}.`, `Coloured glass is put in windows of the ${arm}, one family at a time. The first is for ${lives[0]}, and the second is a little larger.`]));
+    const next = (['quire', 'nave', 'crossing'] as Arm[]).filter((a) => a !== arm && arms[a] !== arms[arm])[g.int(0, 1)]; if (g.chance(0.4)) { const more = made(1866, 1893); more.kind = first.kind === 'saints' ? 'stories' : 'saints'; h.glass.lower[next] = more; say(more.year, next === 'nave' ? 'victorian window' : next, `Another firm, from Camden Town, is asked for windows in the ${next === 'crossing' ? 'transepts' : next}, for ${lives[1]}. They are not to look like the others, and do not.`); }
+  }
+  if (g.chance(0.22 + 0.25 * broken)) { h.glass.west = made(1858, 1889); say(h.glass.west.year, 'west window', g.pick([`The great west window is made again, for ${lives[2]}. It takes ${g.int(3, 6)} years and faces the sunset, which the glazier had not been told.`, `New glass for the west window, paid for by ${g.int(212, 960)} people, whose names are in a book in the library.`])); }
+  h.events.sort((a, b) => a.year - b.year); return h;
+}
 /** Round windows. A transept may have been given one when it was built, or later, and the Victorians liked them too. */
 function rounded(h: History, g: Rng): History {
   const { style, year: built } = h.arms.crossing, both = g.chance(0.45), first: Side = g.chance(0.6) ? 'south' : 'north', other: Side = first === 'south' ? 'north' : 'south', works = h.events.find((e) => e.text.startsWith('The architect'))?.year;
@@ -327,5 +342,5 @@ function tell(g: Rng): History {
   if (bombed) say(1942, 'A stick of bombs falls across the close. The church stands, but loses a window.');
   if (window) say(window, bombed ? 'The gap is filled with a window of weather coming in over the sea.' : 'A new window is given in memory of a sailor: weather coming in over the sea.', 'new window');
   events.sort((a, b) => a.year - b.year);
-  return { saint, events, arms, broken, window, work: { kind: 'water', year: 0 }, scraped, tiled, roses: {}, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0, spared: [] }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true, sides: 8, oak: false }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 }, font: { kind: 'perp', year: 0, lid: 'none', raised: 0, west: true }, pavement: { kind: 'plain', year: 0 } }; // these come last: see `screened` and the others after it
+  return { saint, events, arms, broken, window, work: { kind: 'water', year: 0 }, scraped, tiled, roses: {}, glass: { lower: {} }, screen: { style: 'perp', year: 0 }, stalls: { style: 'perp', year: 0 }, altar: { style: 'perp', year: 0, spared: [] }, organ: { style: 'gothic', year: 0, place: 'screen' }, stations: { artist: 'stone', year: 0 }, chapter: { style: 'decorated', year: 0, pier: true, sides: 8, oak: false }, cloister: { style: 'perp', year: 0, fan: false, garth: 'cross' }, lady: { style: 'perp', year: 0, glass: 'clear', east: 'old', figure: { kind: 'broken', year: 0 }, side: 1 }, throne: { seat: 'oak', year: 0, over: 'spire', raised: 0 }, font: { kind: 'perp', year: 0, lid: 'none', raised: 0, west: true }, pavement: { kind: 'plain', year: 0 } }; // these come last: see `screened` and the others after it
 }

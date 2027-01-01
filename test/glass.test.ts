@@ -1,0 +1,49 @@
+import { expect, test } from 'vitest';
+import { GLASS, layersOf, saintly, SCENE, sheetOf, story, TALL } from '../src/glass/cartoon';
+import { closest, holds, wider } from '../src/nave/glazier';
+import { furnish } from '../src/nave/furnish';
+import { historyOf } from '../src/nave/history';
+import { planOf } from '../src/nave/plan';
+import { SAINTS, type Saint } from '../src/nave/saintly';
+import { eyeOf } from '../src/nave/works';
+import { picturesOf, type Pane } from '../src/nave/windows';
+import { stream } from '../src/rng';
+
+const count = (data: Uint8Array, what: number) => { let n = 0; for (let o = 0; o < data.length; o += 4) if (data[o] === what) n++; return n; };
+const SALTS = ['wells', 'lincoln', 'ely', '3', 'york', 'durham', 'truro', 'c', 'e', 'j'];
+
+test('every saint makes a cartoon that fits, with a face, hands and cloth', () => {
+  for (const name of Object.keys(SAINTS) as Saint[]) {
+    const { w, h, data } = saintly(stream('glass', name), name); expect([w, h], name).toEqual([TALL.w, TALL.h]);
+    expect(count(data, GLASS.skin), name).toBeGreaterThan(2500); expect(count(data, GLASS.robe) + count(data, GLASS.mantle), name).toBeGreaterThan(60000);
+    for (let y = 0; y < h; y++) for (const x of [0, w - 1]) expect(data[(y * w + x) * 4], `${name} at the edge`).toBe(0);
+  }
+}, 30000);
+test('every scene stands on grass with all its people in it', () => {
+  for (let n = 0; n < 14; n++) {
+    const { data } = story(stream('glass', n), n), feet = Array.from({ length: SCENE }, (_, x) => data[((SCENE - 2) * SCENE + x) * 4]);
+    expect(feet.filter((q) => q === GLASS.grass).length, `scene ${n}`).toBeGreaterThan(SCENE * 0.4); expect(count(data, GLASS.skin), `scene ${n}`).toBeGreaterThan(700); expect(count(data, GLASS.halo), `scene ${n}`).toBeGreaterThan(700);
+    for (let x = 0; x < SCENE; x++) expect([0, GLASS.blue], `scene ${n}, top`).toContain(data[x * 4]);
+  }
+});
+test('the sheets that go to the chip have the size it expects', () => {
+  const { saints } = picturesOf(planOf('wells')); expect(new Set(saints).size).toBe(saints.length);
+  for (const n of [0, saints.length, layersOf(saints.length) - 1]) { expect(sheetOf('wells', saints, n, false).length).toBe(TALL.w * TALL.h * 4); expect(sheetOf('wells', saints, n, true).length).toBe(TALL.w * TALL.h); }
+});
+test('each picture has all its numbers, and each Victorian window can be found', () => {
+  let some = 0;
+  for (const salt of SALTS) {
+    const p = planOf(salt), f = furnish(p), { glass } = historyOf(salt); for (const d of f.pictures.designs) { expect(d.length, salt).toBe(18); expect(d.every(Number.isFinite), salt).toBe(true); }
+    for (const { year } of [...Object.values(glass.lower), ...(glass.west ? [glass.west] : [])]) { some++; expect(year).toBeGreaterThan(1840); expect(year).toBeLessThan(1900); }
+    expect(!!f.spots['victorian window'], salt).toBe(!!glass.lower.nave);
+    if (glass.lower.nave) expect(f.bays.some((b) => b.windows.includes(f.pictures.lower.nave.victorian!)), salt).toBe(true);
+  }
+  expect(some).toBeGreaterThan(5);
+});
+test('the lens takes in what shows of the window in front, and only when it is close', () => {
+  const pane: Pane = { owner: 0, mid: [0, 10], along: [1, 0], n: [0, -1], a: 1.5, z0: 2, z1: 8, layer: 4 }, look = (fov: number, yaw = 0) => eyeOf({ eye: [0, 0, 1.7], yaw, pitch: 0.32, fov }, 1.5), at = (fov: number, yaw = 0) => closest([pane], look(fov, yaw), 1536, (2 * Math.tan(fov / 2)) / 900, () => true);
+  expect(at(1.1)).toBeUndefined(); expect(at(0.15, Math.PI)).toBeUndefined();
+  const near = at(0.1)!; expect(near.layer).toBe(4); const [u, v, w, h] = near.cut; expect(u).toBeGreaterThanOrEqual(0); expect(u + w).toBeLessThanOrEqual(1); expect(u + w / 2).toBeCloseTo(0.5, 1); expect(h).toBeLessThan(0.45); expect(v).toBeGreaterThan(0);
+  expect(holds(wider(near.cut), near.cut)).toBe(true); expect(holds(near.cut, wider(near.cut))).toBe(false);
+  expect(closest([pane], look(0.1), 1536, 0.0002, () => false)).toBeUndefined();
+});

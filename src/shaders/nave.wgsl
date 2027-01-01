@@ -519,8 +519,11 @@ fn behindGlass(d: vec3f, p: vec3f) -> vec3f {
 }
 @fragment fn fsGlass(in: Out) -> @location(0) vec4f {
   let foot = fwidth(in.uv) * vec2f(textureDimensions(glass)) * F.mirror.y; let n = normalize(in.n);
-  let c = textureSampleLevel(glass, filtered, in.uv, in.layer, log2(max(0.8 * sqrt(foot.x * foot.y), 1.0))).rgb;
-  let l = c * behindGlass(normalize(in.p - F.eye), in.p);
+  var c = textureSampleLevel(glass, filtered, in.uv, in.layer, log2(max(0.8 * sqrt(foot.x * foot.y), 1.0))).rgb;
+  let near = (in.uv - F.lens.xy) / F.lens.zw;
+  if (f32(in.layer) == F.lensOf.x && all(near > vec2f(0.001)) && all(near < vec2f(0.999))) { let f = foot / F.lens.zw; c = textureSampleLevel(glass, filtered, near, i32(F.lensOf.y), clamp(log2(max(0.8 * sqrt(f.x * f.y), 1.0)), 0.0, 2.0)).rgb; }
+  // The eye is used to the dark of the room, so plain sky would dazzle it and bleach every colour. Old glass is seen best by those who shade their eyes, as is done here: darker, and deeper in colour.
+  let l = pow(c, vec3f(1.18)) * behindGlass(normalize(in.p - F.eye), in.p) * 0.4;
   return hold(l + vec3f(0.012) * along(bounceAt(in.p + n * 0.4), n, 0.6667) * 3.0);
 }
 

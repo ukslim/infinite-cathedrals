@@ -75,6 +75,9 @@ export class Works {
   air(name: Air, shells: Partial<Record<MeshName, Shell>>): Promise<Voxels> { return this.yard.ask<'air'>({ ...this.whose, kind: 'air', name, shells }, () => (this.seen?.stores.has(name === 'quire' ? 'bay' : name) ? -10 : 9)); }
   rose(name: number): Promise<Float32Array<ArrayBuffer>> { return this.yard.ask<'rose'>({ ...this.whose, kind: 'rose', name }, () => 0); }
 
+  /** The glaziers' drawings. Windows are glazed without their people first, so these wait until what shows has been built. */
+  cartoon(name: number): Promise<Uint8Array<ArrayBuffer>> { return this.yard.ask<'cartoon'>({ ...this.whose, kind: 'cartoon', name }, () => 1.5 + name / 100); }
+
   /** The pieces whose stone a store's map takes in. */
   needs(s: Store): MeshName[] { return [...new Set((s === 'bay' ? (['bay', ...(this.stores > 1 ? ['quire'] : [])] as Air[]) : [s]).flatMap((a) => around(this.plan, this.parts, a).map((q) => q.mesh)))]; }
   /** Set the masons to work on what will be seen first. */

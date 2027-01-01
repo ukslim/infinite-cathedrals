@@ -1,12 +1,12 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **31**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **32**. Sizes compare items with each other.
 
 ## Order of work
 
 26, the Stations of the Cross, came first, and John loves or likes them. The older sets were aged, and John likes or loves those too.
 
-John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, 13, bosses and misericords, 19, the font, 27, other shapes of chapter house, and 6, patterned floors, are done. 11, stone figures, is done too. Next are 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
+John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, 13, bosses and misericords, 19, the font, 27, other shapes of chapter house, and 6, patterned floors, are done. 11, stone figures, is done too, and so are 23, better windows, 22, faces in the glass, and with them 28, older and Victorian glass, which John wanted "soon". Next is 29, older figures of Mary, which he asked for with it. Each is to be committed and pushed when it is ready, without asking.
 
 ## Waiting for John's opinion
 
@@ -19,6 +19,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **The pavement of the quire**: cut stone in circles, old tiles, Victorian tiles, and a Victorian copy of the first.
 - **Saints** behind the high altar: new ones in the lower niches, where the Victorians put it right, and one or two old ones that were never broken above.
 - **Effigies** on the tombs: knights, ladies and bishops, with faces from a public mesh.
+- **Windows**: old stories and saints in the manner of each century, Victorian ones, and broken glass made of pieces of them.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -64,9 +65,9 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 12 | **Flat figures**: saints in glass, wall paintings, brasses | Large | Paintings were in the first brief; only painted vaults exist so far |
+| 12 | **Flat figures**: wall paintings, brasses | Large | Paintings were in the first brief; only painted vaults exist so far. The cartoons made for the glass (`glass/cartoon.ts`) have saints and scenes ready to be painted or engraved |
+| 31 | **More stories for the glass** | Medium | The windows tell only the fourteen scenes of the Stations of the Cross. Old windows had Noah, the Magi, miracles, and the life of the saint of the place. Also glass cut to fit the small openings of the stonework at the head of a window, as the rose windows have |
 | 14 | **Grander tombs**: canopied tombs, a chantry chapel | Medium | `tabernacle.ts` has the parts |
-| 28 | **Older and Victorian glass** | Large | John wants it soon. Figures and stories in the manner of each century, and the Victorians' own. Goes with 12, 22 and 23 |
 | 29 | **Older figures of Mary** | Medium | John asked for "classic" ones beside the modern mother and child. Needs a face: see what he said of faces |
 
 ### Polish
@@ -78,8 +79,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (865 since the cloister), but only an imitation phone had confirmed it. It runs there now, but twice the stations were black squares; they are now painted again when a worker is lost, which only an imitation phone has confirmed. On John's iPad, Safari and Chrome both stopped at "Fragment library could not be created": older WebKit refuses a shader that is given a switch it does not use. Fixed: John says it works on the iPad now. The cloister has been tried on neither. Unknown: how long phones load, how fast they draw. WebKit takes about 0.4 s to compile each of some 80 shaders even on the Mac, so a first visit on an iPad may be slow |
 | 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung, when the chapter house was built, and when the cloister was. Measure the aisles, the chapter house and the cloister too. Compare with `e9a14c0`. The aisles, transepts, cloister and garden are measured now, 6 to 9 ms; the quire, the chapter house, the Lady Chapel and the throne are not, because another film was using the GPU |
-| 23 | **Better windows** | Large | John sees the great windows as placeholders. Includes 22. The rose windows fit glass to every opening of the stonework (`cellsOf` in `rose.ts`), which would work for the others too |
-| 22 | **Faces in the glass** | Small | A few strokes each, all alike. They hold up from the floor, less well through the binoculars |
 
 ## Done
 
@@ -109,3 +108,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 6: patterned floors in the quire: cut stone in the Roman manner, inlaid tiles, Victorian tiles, or a Victorian copy of the first | `a5c7f0f` |
 | 11, first part: effigies of knights, ladies and bishops on the tombs, with faces and hands blended from MakeHuman's public mesh | `0f96b90` |
 | 11, second part: whole saints in the niches behind the high altar, known by what they hold | `0c91d55` |
+| 22, 23 and 28: windows with saints and stories drawn from our own figures, in the manner of 1200, 1320, 1420 and the Victorians; sharp at any zoom; deeper colour | not committed yet |

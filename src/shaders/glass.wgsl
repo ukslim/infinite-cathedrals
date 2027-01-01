@@ -4,11 +4,17 @@ struct Design {
   arch: vec4f,        // half-width, radius, springing, sill
   sub: vec4f,         // the same for each light under it (aisle), or: number of lights, gap, extra height of the middle one, 1 for a red ground (great windows)
   eye: vec4f,         // height and radius of the circle; seed; how much colour
+  more: vec4f,        // when it was made: 0 about 1200, 1 about 1320, 2 about 1420, 3 by the Victorians; the saint or scene it begins with; how many saints have been drawn, 0 until they have; samples to a point, each way
+  part: vec4f,        // the part of the picture that is wanted: where it starts, and its size, as fractions
   // From 6 on, the stone in front hides whatever is outside the lights. Then arch is: half-width, half the width of a light, springing, sill;
   // and sub: number of lights, distance between them, height of the lowest bar across, 1 to start with a red ground. eye starts with the height of the second bar.
 }
 @group(0) @binding(0) var<uniform> D: Design;
 @group(0) @binding(3) var openings: texture_2d<f32>; // see `cellsOf` in rose.ts
+/** Cartoons of saints, one to a layer, and after them those of the fourteen scenes, two to a layer (`glass/cartoon.ts`). */
+@group(0) @binding(4) var cartoons: texture_2d_array<f32>;
+/** Distance to the nearest iron bar. Windows told in panels have theirs between the panels. */
+var<private> iron: f32 = 9.0;
 struct Out { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
 @vertex fn vs(@builtin(vertex_index) i: u32) -> Out { let q = vec2f(f32((i << 1u) & 2u), f32(i & 2u)); return Out(vec4f(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.0, 1.0), q); }
 
@@ -56,12 +62,19 @@ fn mosaic(p: vec2f) -> vec3f {
   // Some pieces have cracked again and been leaded across.
   let a = rnd(id, 5.0) * 3.14159; let split = dot(s - at, vec2f(cos(a), sin(a))) - (rnd(id, 6.0) - 0.5) * 0.3;
   if (rnd(id, 4.0) < 0.5) { edge = min(edge, abs(split)); piece += step(0.0, split); }
-  let c = potMetal(rnd(piece, 7.0), rnd(piece, 8.0));
   let local = turnBy((s - at) * size, rnd(piece, 9.0) * 6.283);
+  // Most pieces were part of somebody: a sleeve, a hand, now and then a whole face.
+  var c = potMetal(rnd(piece, 7.0) * 0.86, rnd(piece, 8.0)); var drawing = 1.0;
+  if (D.more.z > 0.5 && rnd(piece, 14.0) < 0.7) {
+    let face = rnd(piece, 15.0) < 0.07; let from_ = select(vec2f(0.3 + 0.4 * rnd(piece, 16.0), 0.14 + 0.78 * rnd(piece, 17.0)), vec2f(0.5, 0.168), face);
+    let d = cartoon(from_ + local * select(1.0, 1.7, face) * vec2f(1.0, -0.5), i32(rnd(piece, 18.0) * 0.999 * D.more.z), 0.0, 1.0, 1.0); drawing = drawn(d, 1.0);
+    if (d.code == 1u) { c = vec3f(0.66, 0.5, 0.38); } else if (d.code == 2u) { c = vec3f(0.5, 0.3, 0.08); }
+    if (d.code == 0u) { drawing = 1.0; } drawing *= smoothstep(0.001, 0.003, d.edge + 0.0006);
+  } else { drawing = painted(local, rnd(piece, 11.0), vec2f(rnd(piece, 12.0), rnd(piece, 13.0))); }
   let streak = 0.84 + 0.32 * noise(vec3f(local.x * 55.0, local.y * 9.0, rnd(piece, 10.0) * 50.0));
   let seed = 1.0 - 0.25 * smoothstep(0.78, 0.9, noise(vec3f(local * 420.0, 4.0)));
   let old = 0.78 + 0.22 * smoothstep(0.0, 0.16, edge) ;
-  return c * streak * seed * old * painted(local, rnd(piece, 11.0), vec2f(rnd(piece, 12.0), rnd(piece, 13.0))) * leadLine(edge * size, 0.0033);
+  return pow(c, vec3f(1.15)) * streak * seed * old * drawing * leadLine(edge * size, 0.0033);
 }
 /** Pale quarries with a painted sprig, a coloured border, and a small boss of colour here and there. */
 fn grisaille(p: vec2f, inside: f32, c: vec2f) -> vec3f {
@@ -90,111 +103,111 @@ fn grisaille(p: vec2f, inside: f32, c: vec2f) -> vec3f {
   }
   return colour * 0.62 * leadLine(min(edge, r - 0.105), 0.0028) * (0.88 + 0.2 * noise(vec3f(p * 40.0, 5.0)));
 }
-/** One figure of a scene, standing at x = 0 with its feet at y = 0: robe, mantle, face, halo. w is the distance to the nearest lead. */
-fn figure(p: vec2f, high: f32, k: vec2f) -> vec4f {
-  let head = p - vec2f(0.0, high * 0.87);
-  let lean = p.x - 0.05 * (rnd(k, 1.0) - 0.5) * p.y / high;
-  let t = clamp(p.y / (high * 0.8), 0.0, 1.0);
-  let wide = high * mix(0.21, 0.115, smoothstep(0.0, 1.0, t)) * (1.0 + 0.12 * sin(p.y * 40.0 + k.x));
-  let body = max(abs(lean) - wide, max(-p.y, p.y - high * 0.79));
-  let face = length(head * vec2f(1.15, 1.0)) - high * 0.075; let halo = length(head) - high * 0.135;
-  let mantle = lean - high * 0.14 * (rnd(k, 2.0) - 0.4) - (p.y - high * 0.45) * (rnd(k, 3.0) - 0.5) * 1.4;
-  if (face < 0.0) {
-    let f = head / (high * 0.075); // eyes, nose and mouth in a few strokes
-    let eyes = min(length((abs(f.x) - 0.38) * vec2f(1.0, 0.0) + vec2f(0.0, (f.y - 0.15) * 1.8)), 9.0);
-    let lines = step(0.17, eyes) * step(0.1, abs(f.x) + step(0.12, f.y) * 9.0 + step(f.y, -0.3) * 9.0) * step(0.09, abs(f.y + 0.52) + step(0.32, abs(f.x)) * 9.0);
-    return vec4f(vec3f(0.78, 0.6, 0.5) * mix(0.3, 1.0, lines), -face);
-  }
-  if (halo < 0.0) { return vec4f(select(vec3f(0.92, 0.66, 0.14), vec3f(0.62, 0.03, 0.03), rnd(k, 4.0) < 0.3), min(-halo, face)); }
-  if (body < 0.0) {
-    let fold = ink(sin(lean * 210.0 / (0.6 + high) + 2.5 * sin(p.y * 14.0 + k.x * 3.0)) * 0.004, 0.0008);
-    let dye = rnd(k + step(0.0, mantle), 5.0); let c = potMetal(select(0.62 + 0.37 * dye, 0.0, dye < 0.22), rnd(k, 6.0)); // never blue, which is what stands behind them
-    return vec4f(c * mix(0.45, 1.0, fold), min(-body, abs(mantle)));
-  }
-  return vec4f(0.0, 0.0, 0.0, min(body, halo));
+/** What a cartoon says of one place: the glass (`GLASS` in cartoon.ts, 0 for what is behind everybody), how light, how much paint, and how many metres to the nearest lead. */
+struct Drawn { code: u32, light: f32, line: f32, edge: f32 }
+/** Looks in the part of a layer between `lo` and `hi`; `metre` is how many metres of window one point of the cartoon covers. */
+fn cartoon(uv: vec2f, layer: i32, lo: f32, hi: f32, metre: f32) -> Drawn {
+  let n = vec2f(textureDimensions(cartoons)); let q = clamp(vec2f(uv.x, mix(lo, hi, uv.y)), vec2f(0.5, lo * n.y + 0.5) / n, vec2f(n.x - 0.5, hi * n.y - 0.5) / n);
+  let t = textureSampleLevel(cartoons, soft, q, layer, 0.0); let c = textureLoad(cartoons, vec2i(q * n), layer, 0);
+  return Drawn(u32(c.r * 255.0 + 0.5), t.g, t.b, t.a * 31.9 * metre);
 }
-/** A tall saint for a canopy, swaying a little: a robe seen between the edges of a mantle, and something held. Same terms as `figure`. */
-fn saint(p0: vec2f, high: f32, k: vec2f) -> vec4f {
-  let side = select(-1.0, 1.0, rnd(k, 1.0) > 0.5); let t = p0.y / high; let p = vec2f((p0.x - side * high * 0.022 * sin(t * 5.2)) * side, p0.y) / high; let u = abs(p.x);
-  let head = p - vec2f(0.008, 0.875); let face = (length(head * vec2f(1.22, 1.0)) - 0.056) * high; let halo = (length(head) - 0.102) * high;
-  if (face < 0.0) {
-    let f = head / 0.056; let eyes = length(vec2f(abs(f.x + 0.1) - 0.33, (f.y - 0.12) * 1.9)); let beard = rnd(k, 14.0) > 0.4 && f.y < -0.28 - 0.5 * (0.5 - abs(f.x)) * step(abs(f.x), 0.5) + 0.2 * abs(f.x);
-    let lines = step(0.15, eyes) * step(0.07, abs(f.x + 0.12) + step(0.1, f.y) * 9.0 + step(f.y, -0.25) * 9.0) * step(0.08, abs(f.y + 0.45) + step(0.28, abs(f.x)) * 9.0) * step(0.07, abs(f.y - 0.36) + step(0.62, abs(f.x)) * 9.0 + step(abs(f.x), 0.14) * 9.0);
-    let hair = f.y > 0.52 - 0.35 * f.x * f.x || abs(f.x) > 0.68; let skin = vec3f(0.74, 0.58, 0.47);
-    return vec4f(select(select(skin, skin * 0.42 * ink(fract(f.x * 3.0 + 0.4 * f.y) - 0.5, 0.12), beard), vec3f(0.5, 0.3, 0.1) * (0.6 + 0.4 * ink(fract(f.x * 3.5) - 0.5, 0.14)), hair) * mix(0.25, 1.0, lines), -face);
-  }
-  // What they carry: a book, or a staff with a cross, a key or a sword's hilt at its head.
-  let staff = rnd(k, 15.0) > 0.45; let hand = length((p - vec2f(select(0.03, 0.135, staff), 0.575)) * vec2f(1.0, 1.25)) - 0.024;
-  if (hand < 0.0) { return vec4f(vec3f(0.74, 0.58, 0.47) * ink(fract((p.y - 0.575) / 0.012) * 0.012 * high - 0.006 * high, 0.0007), -hand * high); }
-  if (staff) {
-    let rod = max(abs(p.x - 0.15) - 0.008, abs(p.y - 0.48) - 0.45); let top = min(max(abs(p.x - 0.15) - 0.036, abs(p.y - 0.865) - 0.009), abs(length(p - vec2f(0.15, 0.93)) - 0.02) - 0.008);
-    let d = select(rod, min(rod, top), true); if (d < 0.0) { return vec4f(vec3f(0.9, 0.66, 0.16), -d * high * 1.6); }
-  } else {
-    let q = turnBy(p - vec2f(-0.035, 0.6), 0.2); let d = max(abs(q.x) - 0.042, abs(q.y) - 0.056); if (d < 0.0) { return vec4f(mix(vec3f(0.62, 0.05, 0.03), vec3f(0.9, 0.66, 0.16), step(-0.012, d) + step(length(q), 0.014)), -d * high); }
-  }
-  if (halo < 0.0) { return vec4f(select(vec3f(0.9, 0.62, 0.12), vec3f(0.6, 0.04, 0.03), rnd(k, 4.0) < 0.25) * mix(0.6, 1.0, ink(abs(halo) - 0.016 * high, 0.0012)), min(-halo, face)); }
-  // Shoulders, waist and a hem that spreads on the ground.
-  let wide = 0.125 + 0.05 * smoothstep(0.42, 0.0, t) + 0.018 * exp(-pow((t - 0.56) / 0.09, 2.0)) - 0.115 * pow(clamp((t - 0.68) / 0.13, 0.0, 1.0), 2.2) + 0.005 * sin(t * 70.0 + k.x * 9.0) * smoothstep(0.5, 0.1, t);
-  let body = max(u - wide, max(0.022 - t, t - 0.81)) * high;
-  if (body < 0.0) {
-    let open = 0.024 + 0.06 * smoothstep(0.74, 0.1, t) + 0.012 * sin(t * 24.0 + k.y); let within = p.x + 0.02 - 0.07 * smoothstep(0.5, 0.2, t);
-    let robe = abs(within) < open && t < 0.76; let border = abs(abs(within) - open); let c = potMetal(0.38 + 0.58 * fract(rnd(k, 5.0) + select(0.0, 0.41, robe)), rnd(k, 6.0));
-    // Folds hang straight in the robe, and swing across from the raised arm in the mantle.
-    let s = select(p.x * 46.0 - side * 3.0 * t + 9.0 * p.x * smoothstep(0.65, 0.0, t) + 13.0 * pow(abs(t - 0.56), 1.4) * sign(p.x), within * 62.0 + 0.5 * sin(t * 13.0 + k.x), robe);
-    let f = abs(fract(s) - 0.5) * 2.0; let shade = 0.5 + 0.5 * smoothstep(0.0, 0.75, f); let line = smoothstep(0.05, 0.14, f);
-    if (!robe && border < 0.013 && t < 0.77) { return vec4f(vec3f(0.9, 0.66, 0.16) * mix(0.35, 1.0, ink((fract(t * 60.0) - 0.5) * 0.016 * high, 0.0016)), min(-body, abs(border - 0.013) * high)); }
-    return vec4f(c * shade * mix(0.3, 1.0, line), min(-body, select(9.0, border * high, robe)));
-  }
-  return vec4f(0.0, 0.0, 0.0, min(body, halo));
+/** How much light the paint lets through. Early painters drew lines, and later ones shaded. */
+fn drawn(d: Drawn, when: f32) -> f32 { let soft_ = smoothstep(0.32, 0.78, d.light); return mix(select(mix(0.6, 1.0, soft_), mix(0.24, 1.0, soft_), when > 0.5), 0.05, smoothstep(0.25, 0.75, d.line)); }
+fn blueGlass(r: f32) -> vec3f { return mix(vec3f(0.016, 0.06, 0.46), vec3f(0.06, 0.2, 0.7), r); }
+fn rubyGlass(r: f32) -> vec3f { return mix(vec3f(0.42, 0.010, 0.010), vec3f(0.66, 0.045, 0.025), r); }
+/** Cloth that stands out from both blue and ruby, from among the dyes a glazier had. */
+fn cloth(r: f32, when: f32) -> vec3f {
+  if (when > 1.5 && when < 2.5 && r < 0.55) { return vec3f(0.66, 0.7, 0.6); }
+  let k = fract(r * 5.999); let n = i32(r * 5.999);
+  if (n == 0) { return vec3f(0.05, 0.3, 0.09) * (0.9 + 0.5 * k); } if (n == 1) { return vec3f(0.86, 0.55, 0.09); } if (n == 2) { return vec3f(0.34, 0.09, 0.26) * (0.9 + 0.5 * k); } if (n == 3) { return rubyGlass(k); } if (n == 4) { return blueGlass(k); }
+  return vec3f(0.74, 0.76, 0.62);
 }
-/** Early medieval window: roundels with small scenes on deep blue, a red trellis between, leafy borders. */
-fn medallions(p: vec2f, inside: f32, light: f32) -> vec3f {
-  let lead = 0.0042; let grain = 0.8 + 0.35 * noise(vec3f(p * 30.0, light)); let border = 0.115;
-  if (-inside < border) {
-    let y = p.y / 0.15; let t = (-inside) / border; let q = vec2f(t - 0.5, fract(y) - 0.5); let r = length(q * vec2f(0.75, 1.0));
-    if (t < 0.12 || t > 0.88) { return vec3f(0.86, 0.84, 0.7) * grain * leadLine(min(abs(t - 0.12), abs(t - 0.88)) * border, lead); }
-    let leaf = r - 0.27 - 0.07 * cos(atan2(q.y, q.x) * 4.0);
-    var c = select(vec3f(0.03, 0.09, 0.5), vec3f(0.55, 0.02, 0.02), fract(floor(y) * 0.5) < 0.25);
-    if (leaf < 0.0) { c = select(vec3f(0.85, 0.6, 0.14), vec3f(0.14, 0.42, 0.13), fract(floor(y) / 3.0) < 0.34); }
-    return c * grain * leadLine(min(abs(leaf) * 0.13, (0.5 - abs(fract(y) - 0.5)) * 0.15), lead);
+/** The colour of a piece of a figure. */
+fn stuff(code: u32, robe: vec3f, mantle: vec3f, id: vec2f, when: f32) -> vec3f {
+  let late = when > 1.5 && when < 2.5; let stain = vec3f(0.9, 0.62, 0.12); let white = vec3f(0.74, 0.77, 0.66);
+  switch (code) {
+    case 1u: { return select(vec3f(0.74, 0.42, 0.26), select(vec3f(0.86, 0.53, 0.36), vec3f(0.78, 0.68, 0.53), late), when > 0.5); }
+    case 2u: { return select(vec3f(0.42, 0.2, 0.05), stain * 0.85, late); } case 3u: { return robe; } case 4u: { return mantle; } case 5u, 17u: { return white; } case 6u, 11u: { return stain; }
+    case 7u: { return select(vec3f(0.46, 0.22, 0.07), stain * 0.6, late); } case 8u: { return select(vec3f(0.42, 0.56, 0.68), white * 0.85, late); } case 9u, 13u: { return rubyGlass(0.7); } case 10u, 14u: { return vec3f(0.05, 0.28, 0.07); }
+    case 15u: { return vec3f(0.88, 0.58, 0.08); } case 16u: { return vec3f(0.36, 0.09, 0.27); } case 18u: { return vec3f(0.03, 0.025, 0.03); } case 19u: { return vec3f(0.2, 0.42, 0.76); } default: { return blueGlass(0.4); }
   }
-  let every = 1.42; let k = floor(p.y / every); let m = vec2f(p.x, p.y - (k + 0.5) * every); let id = vec2f(k, light * 7.0 + 1.0);
-  let square = fract(k * 0.5) > 0.25; // roundels take turns with quatrefoils
-  let R = 0.62;
-  let shape = select(length(m) - R, min(length(abs(m) - vec2f(0.27, 0.0)) - 0.35, length(abs(m) - vec2f(0.0, 0.27)) - 0.35), square);
-  if (shape > 0.0) {
-    let g = vec2f(p.x + p.y, p.x - p.y) / 0.21; let f = abs(fract(g) - 0.5); let bar = 0.5 - max(f.x, f.y);
-    let dot_ = length(fract(g) - 0.5) - 0.1;
-    let red = D.sub.w > 0.5;
-    var c = mix(vec3f(0.02, 0.07, 0.46), vec3f(0.07, 0.2, 0.66), rnd(floor(g), 3.0));
-    if (red) { c = mix(vec3f(0.42, 0.012, 0.012), vec3f(0.66, 0.05, 0.03), rnd(floor(g), 3.0)); }
-    if (bar < 0.045) { c = select(vec3f(0.55, 0.02, 0.02), vec3f(0.04, 0.12, 0.55), red); } // thin, or the red and blue mix to purple from afar
-    if (dot_ < 0.0) { c = vec3f(0.85, 0.8, 0.6); }
-    return c * grain * leadLine(min(min(abs(bar - 0.045) * 0.15, abs(dot_) * 0.15), shape), lead);
-  }
-  return roundel(p, m, shape, id, grain, 1.0);
 }
-/** What fills a shape round m = 0, a little over a metre across: a beaded border, a red one, and a scene. `size` is how large it will be, so that lead stays as wide as lead is. */
-fn roundel(p: vec2f, m: vec2f, shape: f32, id: vec2f, grain: f32, size: f32) -> vec3f {
-  let lead = 0.0042 / size;
-  if (shape > -0.03) { return vec3f(0.88, 0.86, 0.72) * grain * smoothstep(0.004, 0.006, length(vec2f(fract(atan2(m.y, m.x) * 22.0) * 0.028 - 0.014, shape + 0.015))) * leadLine(min(-shape, shape + 0.03), lead * 0.7); }
-  if (shape > -0.075) { return vec3f(0.6, 0.02, 0.02) * grain * leadLine(min(-shape - 0.03, shape + 0.075), lead); }
-  // The scene: two to four people, on a strip of ground, against blue.
-  var c = mix(vec3f(0.025, 0.08, 0.5), vec3f(0.08, 0.24, 0.7), noise(vec3f(p * 9.0, 7.0))); var edge = shape + 0.075; edge = -edge;
-  let ground = -0.33;
-  if (m.y < ground) { c = select(vec3f(0.12, 0.38, 0.12), vec3f(0.8, 0.55, 0.14), m.y < ground - 0.09); edge = min(edge, min(abs(m.y - ground), abs(m.y - ground + 0.09))); }
-  let n = 2.0 + floor(rnd(id, 8.0) * 2.99);
-  for (var i = 0.0; i < n; i += 1.0) {
-    let who = id + vec2f(i * 13.0, i * 5.0 + 2.0);
-    let x = (i - (n - 1.0) * 0.5) * 0.72 / n + (rnd(who, 9.0) - 0.5) * 0.05;
-    let high = 0.6 + 0.16 * rnd(who, 10.0) - 0.05 * n * abs(i - (n - 1.0) * 0.5) * 0.6;
-    let f = figure(vec2f(m.x - x, m.y - ground + 0.03), high, who);
-    if (any(f.rgb > vec3f(0.0))) { c = f.rgb; edge = min(f.w, -(shape + 0.075)); } else { edge = min(edge, f.w); }
+/** A saint on a pedestal, `high` metres tall, with the feet at y = 0. Gives the colour, or nothing outside the figure, and the distance to the nearest lead. */
+fn saint(p: vec2f, high: f32, which: f32, id: vec2f, red: bool, when: f32) -> vec4f {
+  if (D.more.z < 0.5) { return vec4f(0.0, 0.0, 0.0, 9.0); }
+  let s = high / 1.78; var q = p / s; let side = select(-1.0, 1.0, rnd(id, 31.0) > 0.5);
+  // Everybody leaned into a long curve about 1320.
+  if (when > 0.5 && when < 1.5) { q.x -= side * 0.05 * sin(q.y * 3.3); } q.x *= side;
+  let uv = vec2f((q.x + 0.49) / 0.98, 1.0 - (q.y + 0.03) / 1.96); var d = Drawn(0u, 1.0, 0.0, 9.0);
+  if (all(uv > vec2f(0.0)) && all(uv < vec2f(1.0))) { d = cartoon(uv, i32(which) % i32(D.more.z), 0.0, 1.0, s * 0.001914); }
+  if (d.code == 0u) {
+    let r = length(q - vec2f(0.0, 1.6)) - 0.155; if (r > 0.0) { return vec4f(0.0, 0.0, 0.0, min(d.edge, r * s)); }
+    let rim = ink((r + 0.022) * s, 0.0016); let c = select(vec3f(0.9, 0.6, 0.1), select(rubyGlass(0.5), blueGlass(0.6), red), when < 0.5 && rnd(id, 4.0) < 0.5);
+    return vec4f(c * mix(0.3, 1.0, rim * ink(abs(fract(atan2(q.x, q.y - 1.6) * 3.183) - 0.5) * 0.04 * s * step(r, -0.03) + step(-0.03, r), 0.001)), min(d.edge, -r * s));
   }
-  // Bigger areas are made of several pieces.
-  let cell = abs(fract(vec2f(m.x * 3.1 + 0.3 * sin(m.y * 9.0), m.y * 2.7)) - 0.5);
-  if (c.b > c.r * 2.0 && m.y > ground) { edge = min(edge, (0.5 - max(cell.x, cell.y)) * 0.34); }
-  return c * grain * leadLine(edge, lead);
+  // Never the colour of what is behind. The mantle and the robe differ.
+  let a = rnd(id, 5.0); var robe = cloth(a, when); var mantle = cloth(fract(a + 0.2 + 0.55 * rnd(id, 6.0)), when); let ground = select(blueGlass(0.5), rubyGlass(0.5), red); let other = select(rubyGlass(0.6), blueGlass(0.6), red);
+  if (distance(normalize(robe), normalize(ground)) < 0.35) { robe = other; } if (distance(normalize(mantle), normalize(ground)) < 0.35) { mantle = vec3f(0.74, 0.76, 0.62); } if (distance(mantle, robe) < 0.12) { mantle = select(vec3f(0.86, 0.55, 0.09), other, distance(other, robe) > 0.2); }
+  var edge = d.edge;
+  // Cloth is too large for one piece of glass.
+  if (d.code == 3u || d.code == 4u) { let j = select(0.3, 0.37, d.code == 4u); edge = min(edge, abs(fract(q.y / j + 0.35 * sin(q.x * 5.0 + id.x) * 0.3 + rnd(id, 33.0) + f32(d.code) * 0.4) - 0.5) * j * s); }
+  var c = stuff(d.code, robe, mantle, id, when) * drawn(d, when) * (0.86 + 0.26 * noise(vec3f(q * 9.0, id.x + f32(d.code))));
+  if (when > 1.5 && d.code == 4u && d.edge < 0.022 * s) { c = mix(c, vec3f(0.9, 0.62, 0.12) * drawn(d, when), 0.75); } // a hem of yellow stain
+  return vec4f(max(c, vec3f(0.0005)), edge);
+}
+/** A scene of a story. m runs from -1 to 1 over its square, `half` metres each way. What is beyond the square goes on as it was at its edge. */
+fn scene(m: vec2f, half: f32, which: f32, when: f32) -> vec4f {
+  var d = Drawn(0u, 1.0, 0.0, 9.0); let n = i32(which) % 14;
+  if (D.more.z > 0.5) { let lower = f32(n & 1) * 0.5; d = cartoon(m * vec2f(0.5, -0.5) + 0.5, i32(D.more.z) + n / 2, lower, lower + 0.5, half / 256.0); }
+  let id = vec2f(f32(n), 5.0); var c = stuff(d.code, vec3f(0.5), vec3f(0.5), id, select(0.0, 3.0, when > 2.5)); var edge = d.edge;
+  if (d.code == 0u || d.code == 12u) {
+    // Bigger areas are made of several pieces.
+    let g = vec2f(m.x * 1.15 + 0.2 * sin(m.y * 2.6 + id.x), m.y * 1.05 + 0.2 * sin(m.x * 2.1 + id.x)); let f = abs(fract(g) - 0.5); edge = min(edge, (0.5 - max(f.x, f.y)) * 0.9 * half);
+    c = blueGlass(rnd(floor(g) + id, 3.0) * 0.8 + select(0.0, 0.3, d.code == 12u)); if (when > 2.5) { c = mix(c, vec3f(0.22, 0.3, 0.74), 0.5); }
+  }
+  // Faces, hair and haloes this small are painted on one piece of glass: a line round them, and no lead.
+  if (d.code == 1u || d.code == 2u || d.code == 11u) { edge = edge * 2.6 + 0.0008; }
+  return vec4f(c * drawn(d, when), edge);
+}
+/** A scene in its frame: beads, a strip of colour, then the story. p is in metres from its middle, `shape` metres from its outline (negative inside), R half its width. */
+fn medal(p: vec2f, shape: f32, R: f32, which: f32, round_: bool, red: bool, when: f32) -> vec3f {
+  let bead = min(0.024, R * 0.075); let strip = bead + min(0.032, R * 0.09); let grain = 0.82 + 0.32 * noise(vec3f(p * 30.0, which)); let lead = 0.0038;
+  if (shape > -bead) { let along_ = select(select(p.x, p.y, abs(p.x) > abs(p.y)), atan2(p.y, p.x) * R, round_) / (bead * 1.15); return vec3f(0.8, 0.79, 0.62) * grain * mix(0.14, 1.0, smoothstep(0.46, 0.36, length(vec2f(fract(along_) - 0.5, (shape + bead * 0.5) / bead)))) * leadLine(min(-shape, shape + bead), lead * 0.6); }
+  if (shape > -strip) { return select(rubyGlass(0.6), vec3f(0.05, 0.28, 0.08), red) * grain * leadLine(min(-shape - bead, shape + strip), lead * 0.7); }
+  let half = (R - strip) * select(0.97, 0.86, round_); let c = scene((p + vec2f(0.0, select(0.0, 0.03 * R, round_))) / half, half, which, when);
+  return c.rgb * grain * leadLine(min(c.w, -shape - strip), lead);
+}
+/** A border of leaves on a winding stem. t runs across it, y along it, both in metres, and b is its width. */
+fn leafage(t: f32, y: f32, b: f32, when: f32) -> vec3f {
+  let fillet = b * 0.13; let side = min(t, b - t); let grain = 0.8 + 0.35 * noise(vec3f(t * 30.0, y * 30.0, 2.0));
+  if (side < fillet) { return vec3f(0.8, 0.79, 0.62) * grain * mix(0.2, 1.0, smoothstep(0.46, 0.36, length(vec2f(fract(y / (fillet * 1.2)) - 0.5, side / fillet - 0.5)))) * leadLine(min(side, fillet - side), 0.0022); }
+  let wide = b * 0.37; let long = b * 1.9; let u = (t - b * 0.5) / wide; let v = y / long; let k = floor(v * 2.0); let odd = fract(k * 0.5) > 0.25; let sgn = select(-1.0, 1.0, odd);
+  let ground = select(blueGlass(0.5), rubyGlass(0.5), (i32(k) & 3) < 2); let stem = abs(u - 0.82 * sin(v * 6.2832)) * wide * 0.66;
+  // One leaf of five lobes in every bend, and a bud across from it.
+  let q = vec2f((u + sgn * 0.16) * wide, (fract(v * 2.0) - 0.5) * long * 0.5) / (b * 0.5); let a = atan2(q.x * sgn, q.y); let r = length(q); let leaf = (r - 0.47 - 0.13 * cos(a * 5.0)) * b * 0.5; let heart = (r - 0.14) * b * 0.5;
+  let vein = ink(abs(fract(a * 0.7958 + 0.5) - 0.5) * r * b * 0.5, 0.0011);
+  var c = ground; var edge = min(stem - b * 0.035, side - fillet); 
+  if (stem < b * 0.045) { c = vec3f(0.78, 0.78, 0.62); edge = b * 0.045 - stem; }
+  if (leaf < 0.0) { let n = (i32(k) + 64) % 4; c = select(select(select(vec3f(0.05, 0.3, 0.08), vec3f(0.88, 0.56, 0.08), n == 1), vec3f(0.06, 0.34, 0.14), n == 2), vec3f(0.36, 0.09, 0.27), n == 3) * mix(0.35, 1.0, vein); edge = -leaf; if (heart < 0.0) { c = select(rubyGlass(0.7), vec3f(0.9, 0.62, 0.12), n == 3 || n == 0); edge = -heart; } else { edge = min(edge, heart); } } else { edge = min(abs(edge), leaf); }
+  let bar = min(fract(v), 1.0 - fract(v)) * long; if (leaf > 0.0) { edge = min(edge, bar); }
+  return c * grain * leadLine(edge, 0.0026);
+}
+/** A window told in panels, to be read from the bottom up. q is in metres from the middle of its foot, `inside` from its edge (negative inside), and `half` its half-width. */
+fn storied(q: vec2f, inside: f32, half: f32, i: f32) -> vec3f {
+  let when = D.more.x; let modern = when > 2.5; let b = clamp(half * select(0.24, 0.34, modern), 0.05, select(0.2, 0.3, modern)); let around = D.sub.w > 0.5;
+  if (-inside < b) { iron = abs(fract(q.y / 0.8) - 0.5) * 0.8; return leafage(-inside, select(q.y, q.x, q.y < b && -inside > q.y - 0.001), b, when); }
+  let h = half - b; let cols = max(1.0, round(2.0 * h / select(0.86, 1.3, modern))); let w = 2.0 * h / cols; let tall = w * select(1.0, 1.12, cols < 1.5); let g = vec2f((q.x + h) / w, (q.y - b) / tall); let cell = floor(g); let m = (fract(g) - 0.5) * vec2f(w, tall);
+  iron = (0.5 - abs(fract(g.y) - 0.5)) * tall; if (cols > 1.5) { iron = min(iron, (0.5 - abs(fract(g.x) - 0.5)) * w + step(h - 0.01, abs(q.x))); }
+  let kind = i32(floor(rnd(vec2f(3.0, 3.0), 51.0) * 2.999)); let odd = ((i32(cell.x) + i32(cell.y) + i32(i)) & 1) == 1; let R = w * 0.475; let rows = max(1.0, floor((D.rect.z - D.arch.w) / tall));
+  // Circles all the way, circles by turns with squares, or with shapes of four lobes.
+  let circle = kind == 0 || !odd || modern; let lobed = !circle && kind == 2; let lobes = min(length(abs(m) - vec2f(R * 0.44, 0.0)), length(abs(m) - vec2f(0.0, R * 0.44))) - R * 0.56;
+  let shape = select(select(max(abs(m.x), abs(m.y)) - R * 0.96, lobes, lobed), length(m) - R, circle);
+  if (shape < 0.0) { return medal(m, shape, R, D.more.y + cell.y * cols + cell.x + i * rows * cols, circle || lobed, around != odd, when); }
+  // What is left over: leaves that grow from the corners, and a flower where four panels meet.
+  let v = vec2f(w, tall) * 0.5 - abs(m); let r = length(v); let a = atan2(v.y, v.x); let grain = 0.8 + 0.35 * noise(vec3f(q * 30.0, i)); let ground = select(blueGlass(0.3 + 0.4 * rnd(cell, 3.0)), rubyGlass(0.3 + 0.5 * rnd(cell, 3.0)), around);
+  let boss = w * 0.075; let petals = boss * (1.0 + 0.28 * cos(a * 8.0)); if (r < boss * 0.4) { return rubyGlass(0.7) * grain * leadLine(boss * 0.4 - r, 0.002); } if (r < petals) { return vec3f(0.9, 0.62, 0.12) * grain * leadLine(min(petals - r, r - boss * 0.4), 0.0028); }
+  let n = vec2f(cos(a), sin(a)) * r - vec2f(w * 0.115); let spray = length(n * mat2x2f(0.707, -0.707, 0.707, 0.707) * vec2f(1.0, 0.62)) - w * 0.045; if (spray < 0.0) { return select(vec3f(0.06, 0.32, 0.09), vec3f(0.78, 0.78, 0.62), (i32(cell.y) & 1) == 1) * grain * mix(0.4, 1.0, ink(n.x - n.y, 0.0014)) * leadLine(-spray, 0.0028); }
+  return ground * grain * mix(0.72, 1.0, painted(q, 0.5, cell)) * leadLine(min(min(shape, spray), min(r - petals, min(v.x, v.y) + 0.004)), 0.0036);
 }
 /** One opening of a round window: `d` from its nearest stone, q from its middle, r the radius that fits in it. Large ones hold scenes, and small ones flowers. */
 fn opening(p: vec2f, q: vec2f, d: f32, r: f32, code: f32) -> vec3f {
@@ -208,8 +221,8 @@ fn opening(p: vec2f, q: vec2f, d: f32, r: f32, code: f32) -> vec3f {
   let w = r - strip;
   if (r > 0.27) {
     // One scene, or four in the largest.
-    let four = r > 0.62; let R = select(w * 0.97, w * 0.43, four); let o = select(q, abs(q) - vec2f(w * 0.47), four); let m = select(q, q - sign(q) * w * 0.47, four); let k = 0.62 / R; let shape = length(o) - R; let which = id + select(vec2f(0.0), vec2f(17.0, 29.0) * step(vec2f(0.0), q) + 1.0, four);
-    if (shape < 0.0) { return roundel(m * k, m * k, shape * k, which, grain, 1.0 / k); }
+    let four = r > 0.62; let R = select(w * 0.97, w * 0.43, four); let o = select(q, abs(q) - vec2f(w * 0.47), four); let m = select(q, q - sign(q) * w * 0.47, four); let shape = length(o) - R; let which = D.more.y + code + select(0.0, dot(step(vec2f(0.0), q), vec2f(1.0, 2.0)), four);
+    if (shape < 0.0) { return medal(m, shape, R, which, true, odd, D.more.x); }
     // Between scene and border, leaves on the ground colour.
     // Lozenges on edge, every other one with a leaf in it, and a thin line of the other colour along the leads between.
     let g = vec2f(p.x + p.y, p.x - p.y) / 0.19; let f = fract(g) - 0.5; let e = 0.5 - max(abs(f.x), abs(f.y)); let v = vec2f(f.x + f.y, f.x - f.y); let k2 = floor(g); let leafy = ((i32(k2.x) + i32(k2.y)) & 1) == 0; let leaf = min(min(length(v * vec2f(1.6, 1.0) - vec2f(0.0, 0.12)) - 0.13, length(vec2f(abs(v.x), v.y) * vec2f(1.0, 1.5) - vec2f(0.16, -0.02)) - 0.1), max(abs(v.x) - 0.02, abs(v.y + 0.18) - 0.14));
@@ -236,7 +249,7 @@ fn rose(p: vec2f) -> vec3f {
     let q = vec2f(p.x - (i - (D.sub.x - 1.0) * 0.5) * D.sub.y, p.y); let d = pointed(q, D.arch.x, D.arch.y, D.arch.z, D.arch.w); if (d >= 0.0) { continue; }
     if (broken && rnd(vec2f(i, 2.0), 31.0) < 0.6) { return mosaic(p) * leadLine(-d, 0.004); }
     if (fract(D.sub.z * 0.5) > 0.25) { return grisaille(q, d, vec2f(i, 0.0)); }
-    let k = 0.76 / D.arch.x; return medallions((q - vec2f(0.0, D.arch.w)) * k, d * k, i);
+    return storied(q - vec2f(0.0, D.arch.w), d, D.arch.x, i);
   }
   return vec3f(0.0);
 }
@@ -261,17 +274,18 @@ fn weather(p: vec2f) -> vec3f {
   return mix(c * (0.8 + 0.35 * rnd(id, 9.0)), vec3f(0.75, 0.85, 0.88), etched * 0.35) * leadLine(edge, 0.0035);
 }
 /** A saint under a canopy, in a panel `half` wide each way from the middle and `high` tall. `pale` glass is mostly silvery white with yellow stain; before that it was all colour. */
-fn niche(q: vec2f, half: f32, high: f32, id: vec2f, red: bool, pale: bool) -> vec3f {
+fn niche(q: vec2f, half: f32, high: f32, id: vec2f, which: f32, red: bool, pale: bool) -> vec3f {
+  let when = D.more.x; let rich = when > 2.5;
   let lead = 0.0036; let grain = 0.84 + 0.28 * noise(vec3f(q * 35.0, id.y)); let white = mix(vec3f(0.44, 0.5, 0.45), vec3f(0.56, 0.56, 0.45), rnd(floor(q * 9.0), 3.0)) * (0.75 + 0.4 * noise(vec3f(q * 11.0, id.x))); let gold = vec3f(0.92, 0.7, 0.2);
   let ground = select(mix(vec3f(0.03, 0.09, 0.5), vec3f(0.08, 0.22, 0.68), rnd(floor(q * 7.0), 4.0)), mix(vec3f(0.42, 0.012, 0.012), vec3f(0.64, 0.05, 0.03), rnd(floor(q * 7.0), 4.0)), red);
   let edge = half - abs(q.x); let t = q.y / high;
   // Side shafts.
-  let shaft = min(half * 0.17, 0.055);
+  let shaft = select(min(half * 0.17, 0.055), min(half * 0.24, 0.11), pale);
   if (edge < shaft) { let y = q.y / 0.21; return select(gold, white, pale) * grain * (0.72 + 0.28 * step(0.25, fract(y))) * leadLine(min(edge, shaft - edge), lead * 0.6) * leadLine(abs(fract(y) - 0.5) * 0.21, 0.002); }
   let w = half - shaft; let x = abs(q.x);
   // A stepped gable, with a pinnacle over it.
-  let spring = high * 0.6; let arch = q.y - spring - sqrt(max(0.0, 1.0 - (x / w) * (x / w))) * w * 0.75; let gable = q.y - (high * 0.93 - x / w * high * 0.17);
-  if (arch > 0.0 && pale) {
+  let spring = high * select(0.6, 0.55, pale || rich); let arch = q.y - spring - sqrt(max(0.0, 1.0 - (x / w) * (x / w))) * w * 0.75; let gable = q.y - (high * 0.93 - x / w * high * 0.17);
+  if (arch > 0.0 && (pale || rich)) {
     // A tabernacle: a tall turret between two shorter ones, each with a gable, crockets, a finial, and rows of tiny windows.
     let y0 = spring; let room = high * 0.985 - y0; let middle = x < w * 0.44; let mid = select(w * 0.72, 0.0, middle); let u = abs(x - mid); let wide = select(w * 0.19, w * 0.36, middle); let top = y0 + room * select(0.66, 0.78, middle); let peak = wide * 1.7;
     let slope = q.y - top + (u / wide) * peak * 0.75; let turret = max(u - wide, slope); let beads = length(vec2f(u - wide * clamp((top - q.y) / (peak * 0.75), 0.0, 1.0) - 0.008, (fract((q.y - top) / 0.055) - 0.5) * 0.055)) - 0.013;
@@ -297,37 +311,52 @@ fn niche(q: vec2f, half: f32, high: f32, id: vec2f, red: bool, pale: bool) -> ve
     if (side < 0.0) { return select(gold, white, pale) * grain * leadLine(-side, lead) * ink(fract(q.y / 0.05) * 0.05 - 0.025, 0.0012); }
     return select(ground, white * 0.85, pale) * grain * painted(q, 0.5, id) * leadLine(min(min(spire, side), gable), lead);
   }
+  // The Victorians wrote under each who it was.
+  if (t < 0.075 && rich) { return select(vec3f(0.84, 0.8, 0.6), vec3f(0.9, 0.62, 0.12), abs(t - 0.0375) > 0.03) * grain * mix(0.1, 1.0, select(1.0, painted(vec2f(q.x, q.y - high * 0.0375) * 0.5, 0.6, id), x < w * 0.86 && abs(t - 0.0375) < 0.03)) * leadLine(min(min(t, 0.075 - t) * high, w - x), lead); }
   if (t < 0.09) { let k = vec2f(q.x, q.y) / 0.075; let f = abs(fract(k) - 0.5); return select(select(vec3f(0.12, 0.36, 0.13), gold, (i32(floor(k.x)) + i32(floor(k.y))) % 2 == 0), white, pale) * grain * leadLine((0.5 - max(f.x, f.y)) * 0.075, lead * 0.6); }
-  let f = saint(vec2f(q.x, q.y - high * 0.085), min(high * 0.6, w * 4.6), id);
-  if (any(f.rgb > vec3f(0.0))) { let c = select(f.rgb, mix(f.rgb, white * max(f.r, max(f.g, f.b)) * 1.15, 0.45), pale); return c * grain * leadLine(f.w, lead); }
+  let f = saint(vec2f(q.x, q.y - high * 0.088), min(high * select(0.62, 0.56, pale || rich), w * 5.0), which, id, red, when);
+  if (any(f.rgb > vec3f(0.0))) { return f.rgb * grain * leadLine(f.w, lead); }
+  // A hanging behind the saint, with a pattern and a fringe.
+  if (when > 1.5) { let u = q / 0.11; let j = floor(u.x); let v = vec2f(fract(u.x) - 0.5, fract(u.y * 0.7 + 0.5 * (j - 2.0 * floor(j * 0.5))) - 0.5); let pome = min(abs(abs(v.x) - 0.25 * (1.0 + cos(6.2832 * v.y))) * 0.8, min(max(abs(length(v * vec2f(2.4, 1.0) - vec2f(0.0, 0.04)) - 0.2), 0.0), length(vec2f(abs(v.x) - 0.14, v.y + 0.08) * vec2f(1.0, 0.7)) - 0.02)); let cut_ = abs(fract(q.y / 0.42 + id.y * 0.3) - 0.5) * 0.42;
+    return ground * grain * mix(select(0.66, 1.45, rich), 1.0, smoothstep(0.03, 0.06, pome)) * leadLine(min(min(f.w, cut_), min(abs(arch), min(abs(t - 0.09) * high, w - x))), lead); }
   return ground * grain * mix(1.0, painted(q, 0.5, id), 0.5) * leadLine(min(f.w, min(abs(arch), min(abs(t - 0.09) * high, w - x))), lead);
 }
 /** Above the lights: small panes round roundels, in all the colours. */
 fn tracery(p: vec2f) -> vec3f {
-  let size = D.sub.y * 0.5; let g = p / size; let id = floor(g); let f = (fract(g) - 0.5) * size; let r = length(f); let petal = size * (0.27 + 0.08 * cos(atan2(f.y, f.x) * 4.0)); let grain = 0.8 + 0.3 * noise(vec3f(p * 40.0, 3.0));
-  let red = (i32(id.x) + i32(id.y)) % 2 == 0; let deep = select(vec3f(0.05, 0.14, 0.6), vec3f(0.56, 0.03, 0.03), red);
+  let late = D.more.x > 1.5 && D.more.x < 2.5; let size = D.sub.y * select(0.34, 0.5, late); let g = p / size; let id = floor(g); let f = (fract(g) - 0.5) * size; let r = length(f); let petal = size * (0.27 + 0.08 * cos(atan2(f.y, f.x) * 4.0)); let grain = 0.8 + 0.3 * noise(vec3f(p * 40.0, 3.0));
+  let red = (i32(id.x) + i32(id.y)) % 2 == 0; var deep = select(vec3f(0.03, 0.1, 0.55), vec3f(0.52, 0.02, 0.02), red);
+  // By 1400 it was mostly white, with yellow stain and a little colour.
+  let pale = late && rnd(id, 6.0) < 0.72; if (pale) { deep = vec3f(0.6, 0.64, 0.56) * ink(abs(fract((f.x + f.y) / 0.05) - 0.5) * 0.05, 0.0012) * ink(abs(fract((f.x - f.y) / 0.05) - 0.5) * 0.05, 0.0012); }
   if (r < size * 0.1) { return vec3f(0.92, 0.7, 0.2) * grain * leadLine(size * 0.1 - r, 0.003); }
-  if (r < petal) { return mix(vec3f(0.8, 0.83, 0.7), deep, 0.25 + 0.5 * D.eye.w * step(0.5, rnd(id, 5.0))) * grain * leadLine(min(petal - r, r - size * 0.1), 0.003); }
+  if (r < petal) { return select(mix(vec3f(0.74, 0.77, 0.64), deep, 0.1), vec3f(0.9, 0.64, 0.14), pale || rnd(id, 5.0) < 0.25) * mix(0.35, 1.0, ink(min(abs(f.x), abs(f.y)), 0.0014)) * grain * leadLine(min(petal - r, r - size * 0.1), 0.003); }
   return deep * grain * leadLine(min(r - petal, (0.5 - max(abs(fract(g.x) - 0.5), abs(fract(g.y) - 0.5))) * size), 0.003);
 }
 /** Windows of any number of lights. */
 fn lights(p: vec2f) -> vec3f {
   let n = D.sub.x; let i = clamp(floor(p.x / D.sub.y + n * 0.5), 0.0, n - 1.0); let q = vec2f(p.x - (i - (n - 1.0) * 0.5) * D.sub.y, p.y - D.arch.w); let half = D.arch.y; let k = D.rect.w; let red0 = D.sub.w > 0.5;
-  if (k > 9.5 && k < 10.5) { return medallions(q * (0.76 / half), (abs(q.x) - half) * (0.76 / half), i); }
+  // A single light has no stone to round off its head.
+  let single = n < 1.5; let inside = select(abs(q.x) - half, pointed(p, D.arch.x, half, D.arch.z, D.arch.w), single && D.arch.z < 90.0);
+  if (k > 9.5 && k < 10.5) { return storied(q, inside, half, i); }
   if (k > 10.5) { return grisaille(q, abs(q.x) - half, vec2f(i, 0.0)); }
-  if (p.y > D.arch.z - half * 0.2) { return tracery(p); }
-  let tall = D.arch.z - half * 0.2 - D.arch.w;
+  if (p.y > D.arch.z - half * 0.2 && !single) { return tracery(p); }
+  let tall = select(D.arch.z - half * 0.2, D.rect.z, single) - D.arch.w;
+  if (single && half > 0.55) {
+    // As wide as it is, it holds several saints side by side, in a border of leaves.
+    let b = clamp(half * 0.16, 0.08, 0.2); if (-inside < b) { return leafage(-inside, select(q.y, q.x, q.y < b && -inside > q.y - 0.001), b, D.more.x); }
+    let h = half - b; let many = max(2.0, round(h / 0.46)); let w = h / many; let j = clamp(floor((q.x + h) / (2.0 * w)), 0.0, many - 1.0); let tiers = max(1.0, round((tall - b) / (w * 6.6))); let high = (tall - b) / tiers; let t = floor((q.y - b) / high);
+    return niche(vec2f(q.x + h - (2.0 * j + 1.0) * w, q.y - b - t * high), w, high, vec2f(j + 3.0, t * 5.0 + 1.0), D.more.y + j + t * many, (i32(j) + i32(t)) % 2 == select(1, 0, red0), D.more.x > 1.5 && D.more.x < 2.5);
+  }
   if (k > 6.5) {
     // Tiers of saints, filling the window.
     // Each tier starts at a bar of stone, or halfway between two that are far apart.
     let b1 = select(0.0, D.sub.z - D.arch.w + 0.1, D.sub.z > 0.0); let b2 = select(0.0, D.eye.x - D.arch.w + 0.1, D.eye.x > 0.0);
     var lo = 0.0; var hi = tall; var t = 0.0; if (b1 > 0.0) { if (q.y >= b1) { lo = b1; t = 2.0; } else { hi = b1; } } if (b2 > 0.0) { if (q.y >= b2) { lo = b2; t = 4.0; } else { hi = min(hi, b2); } }
     let parts = max(1.0, round((hi - lo) / (half * 9.0))); let high = (hi - lo) / parts; let k_ = floor((q.y - lo) / high); t += k_;
-    return niche(vec2f(q.x, q.y - lo - k_ * high), half, high, vec2f(i + 3.0, t * 5.0 + 1.0), (i32(i) + i32(t)) % 2 == select(1, 0, red0), true);
+    return niche(vec2f(q.x, q.y - lo - k_ * high), half, high, vec2f(i + 3.0, t * 5.0 + 1.0), D.more.y + i + t * n, (i32(i) + i32(t)) % 2 == select(1, 0, red0), D.more.x < 2.5);
   }
   // Bands of saints in strong colour, with pale patterned glass between to let in the day.
   let tiers = max(1.0, round(tall / 3.3)); let every = tall / tiers; let t = floor(q.y / every); let y = q.y - t * every; let high = min(every * 0.68, half * 8.0);
-  if (y > every * 0.14 && y < every * 0.14 + high) { return niche(vec2f(q.x, y - every * 0.14), half, high, vec2f(i + 2.0, t * 5.0 + 2.0), (i32(i) + i32(t)) % 2 == select(1, 0, red0), false); }
+  if (y > every * 0.14 && y < every * 0.14 + high) { return niche(vec2f(q.x, y - every * 0.14), half, high, vec2f(i + 2.0, t * 5.0 + 2.0), D.more.y + i + t * n, (i32(i) + i32(t)) % 2 == select(1, 0, red0), false); }
   return grisaille(q, abs(q.x) - half, vec2f(i, 0.0)) * leadLine(min(abs(y - every * 0.14), abs(y - every * 0.14 - high)), 0.004);
 }
 /**
@@ -362,8 +391,9 @@ fn star(p: vec2f) -> vec3f {
   if (r < 0.2) { c = vec3f(0.95, 0.93, 0.84); lead = abs(r - 0.2); }
   return c * leadLine(lead, 0.0045) * (0.82 + 0.3 * noise(vec3f(p * 13.0, seed)));
 }
-@fragment fn fs(in: Out) -> @location(0) vec4f {
-  let p = vec2f((in.uv.x * 2.0 - 1.0) * D.rect.x, mix(D.rect.z, D.rect.y, in.uv.y));
+/** The whole window, at a place given in metres. */
+fn window(p: vec2f) -> vec3f {
+  iron = 9.0;
   var c = vec3f(0.0);
   if (D.rect.w > 12.5) { c = star(p); } else if (D.rect.w > 11.5) { c = rose(p); } else if (D.rect.w > 5.5) {
     if (D.rect.w > 7.5 && D.rect.w < 8.5) { c = mosaic(p); } else if (D.rect.w > 8.5 && D.rect.w < 9.5) { c = weather(p); } else { c = lights(p); }
@@ -371,7 +401,7 @@ fn star(p: vec2f) -> vec3f {
     for (var i = 0.0; i < D.sub.x; i += 1.0) {
       let q = vec2f(p.x - (i - (D.sub.x - 1.0) * 0.5) * D.sub.y, p.y);
       let d = pointed(q, D.arch.x, D.arch.y, D.arch.z + select(0.0, D.sub.z, i == 1.0 && D.sub.x > 2.5), D.arch.w);
-      if (d < 0.0) { if (D.rect.w > 1.5) { c = medallions(q, d, i); } else { c = grisaille(q, d, vec2f(i, 0.0)); } }
+      if (d < 0.0) { if (D.rect.w > 1.5) { c = storied(q - vec2f(0.0, D.arch.w), d, D.arch.x, i); } else { c = grisaille(q, d, vec2f(i, 0.0)); } }
     }
   } else {
     let d = pointed(p, D.arch.x, D.arch.y, D.arch.z, D.arch.w);
@@ -387,14 +417,19 @@ fn star(p: vec2f) -> vec3f {
           c = select(vec3f(0.05, 0.15, 0.6), select(vec3f(0.62, 0.03, 0.03), vec3f(0.88, 0.7, 0.22), r < 0.2), r < petal) * leadLine(min(abs(r - petal), abs(r - 0.2)) * D.eye.y, 0.0035) * (0.75 + 0.4 * noise(vec3f(o * 40.0, 1.0))); }
       } else if (D.rect.w > 3.5) {
         c = mosaic(p);
-        if (light < 0.0) { c = medallions((q - vec2f(0.0, D.arch.w)) * 1.42, light * 1.42, side + 3.0); }
+        if (light < 0.0) { c = storied(q - vec2f(0.0, D.arch.w), light, D.sub.x, side * 0.5 + 0.5); }
       } else if (D.rect.w > 2.5) { c = weather(p); } else { c = mosaic(p); }
       c *= smoothstep(0.03, 0.034, bars) * smoothstep(0.03, 0.034, mullion);
     }
   }
   // Iron bars that hold the panels.
-  c *= smoothstep(0.007, 0.009, abs(fract(p.y / 0.56) - 0.5) * 0.56);
-  return vec4f(c, 1.0);
+  if (iron > 8.0) { iron = abs(fract(p.y / 0.56) - 0.5) * 0.56; }
+  return c * smoothstep(0.007, 0.009, iron);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4f {
+  let step_ = vec2f(dpdx(in.uv.x), dpdy(in.uv.y)); let n = i32(D.more.w); var c = vec3f(0.0);
+  for (var i = 0; i < n * n; i++) { let uv = D.part.xy + (in.uv + (vec2f(f32(i % n), f32(i / n)) + 0.5 - 0.5 * f32(n)) / f32(n) * step_) * D.part.zw; c += window(vec2f((uv.x * 2.0 - 1.0) * D.rect.x, mix(D.rect.z, D.rect.y, uv.y))); }
+  return vec4f(c / f32(n * n), 1.0);
 }
 
 @group(0) @binding(1) var above: texture_2d<f32>;

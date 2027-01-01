@@ -17,6 +17,8 @@ export const line = (pts: [number, ...number[]][]) => (x: number): number[] => {
   let i = 0; while (i < pts.length - 2 && x > pts[i + 1][0]) i++; const q = (k: number) => pts[Math.min(pts.length - 1, Math.max(0, k))], [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)], h = c[0] - b[0], t = clamp((x - b[0]) / h);
   return b.slice(1).map((v, n) => { const w = c[n + 1], m0 = ((w - a[n + 1]) / (c[0] - a[0])) * h, m1 = ((d[n + 1] - v) / (d[0] - b[0])) * h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * v + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * w + (t3 - t2) * m1; });
 };
+/** What something is made of in a picture. */
+export type Part = 'skin' | 'hair' | 'robe' | 'mantle' | 'white' | 'gold' | 'wood' | 'steel' | 'book' | 'green' | 'halo';
 export type Sheet = (u: number, v: number) => V3;
 
 
@@ -25,9 +27,13 @@ export const SLAB = -0.092;
 /** Shapes stone, in the sitter's own frame. */
 export class Carver {
   readonly b = new Builder();
-  constructor(readonly m: Material, readonly g: Rng, readonly wear: number) { this.b.wear = wear; }
+  /** What each run of points is part of, from which point on, and the finer strokes of a face. Only those who draw from the carving ask. */ readonly parts: [number, Part][] = []; readonly strokes: { pts: V3[]; wide: number }[] = [];
+  constructor(readonly m: Material, readonly g: Rng, readonly wear: number, /** How finely sheets are made, against the usual. */ readonly grain = 1) { this.b.wear = wear; }
+  /** What is made from here on is part of this. */
+  mark(p: Part) { this.parts.push([this.b.verts.length, p]); }
   /** A sheet, u and v from 0 to 1. `core` gives a point it faces away from, `valley` how open each point is. */
   sheet(nu: number, nv: number, f: Sheet, core: Sheet, valley: (u: number, v: number) => number = () => 1) {
+    if (this.grain < 1) { if (nu > 12) nu = Math.ceil(nu * this.grain); if (nv > 12) nv = Math.ceil(nv * this.grain); }
     const rows = nu + 1, cols = nv + 1, p = Array.from({ length: rows * cols }, (_, n) => f(Math.floor(n / cols) / nu, (n % cols) / nv)), near = (i: number, j: number) => p[Math.min(nu, Math.max(0, i)) * cols + Math.min(nv, Math.max(0, j))];
 // Which side is out is settled once for the whole sheet. Point by point, an edge that turns under would be taken for the other side, and leave holes.
     let out = 0; const ways = p.map((q, k) => { const i = Math.floor(k / cols), j = k % cols, n = unit(cross(sub(near(i + 1, j), near(i - 1, j)), sub(near(i, j + 1), near(i, j - 1)))), from = unit(sub(q, core(i / nu, j / nv))), good = Math.hypot(...n) > 0.5; if (good) out += dot(n, from); return good ? { n, good } : { n: from, good }; }), turn = out < 0 ? -1 : 1;

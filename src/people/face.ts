@@ -26,6 +26,16 @@ export function headOf(blend: Blend): Skin {
   for (const [k, w] of Object.entries(blend)) { const d = shapes[k], s = INDEX.shapes[k as Shape] * 0.1 * w!; for (let i = 0; i < p.length; i++) p[i] += d[i] * s; }
   return { p, faces: head.faces };
 }
+/** Where the strokes go when somebody draws this face: lids, pupils, brows, nose and mouth. `s` must come from `headOf`; each point is found on the plain head, and goes where that went. */
+const STROKES: { at: [number, number][]; wide: number; twice: boolean }[] = [
+  { at: [[0.0165, -0.001], [0.022, 0.0045], [0.03, 0.0075], [0.038, 0.006], [0.0455, 0.0005]], wide: 0.0032, twice: true }, { at: [[0.021, -0.004], [0.03, -0.007], [0.04, -0.0045]], wide: 0.0014, twice: true }, { at: [[0.0305, 0.0035], [0.0305, -0.0025]], wide: 0.0072, twice: true },
+  { at: [[0.012, 0.0175], [0.022, 0.0225], [0.036, 0.0225], [0.05, 0.0145]], wide: 0.0034, twice: true }, { at: [[0.0095, 0.012], [0.0085, -0.006], [0.0105, -0.026]], wide: 0.0014, twice: false }, { at: [[0.017, -0.034], [0.012, -0.0385], [0.005, -0.0395], [0, -0.0415]], wide: 0.0026, twice: true },
+  { at: [[-0.0235, -0.064], [-0.012, -0.0615], [0, -0.0635], [0.012, -0.0615], [0.0235, -0.064]], wide: 0.0028, twice: false }, { at: [[-0.011, -0.0735], [0, -0.0755], [0.011, -0.0735]], wide: 0.0018, twice: false },
+];
+export function strokesOf(s: Skin): { pts: V3[]; wide: number }[] {
+  const { p } = unpacked().head, near = (x: number, y: number): V3 => { let best = 0, least = Infinity; for (let i = 0; i < p.length; i += 3) { if (p[i + 2] < -0.03) continue; const d = (p[i] - x) ** 2 + (p[i + 1] - y) ** 2; if (d < least) { least = d; best = i; } } return [s.p[best] + x - p[best], s.p[best + 1] + y - p[best + 1], s.p[best + 2] + 0.002]; };
+  return STROKES.flatMap(({ at, wide, twice }) => (twice ? [1, -1] : [1]).map((e) => ({ wide, pts: at.map(([x, y]) => near(x * e, y)) })));
+}
 /** How a hand is held. Angles are in radians. */
 export interface Pose { /** How far each finger is bent, from the thumb: at its knuckle, and at each of the two joints beyond. */ bend: [number, number][]; /** Turns each finger towards the thumb, in the plane of the palm. */ lean: number[] }
 /** Flat and closed, as in prayer; or with two fingers raised and two folded, as in blessing. */

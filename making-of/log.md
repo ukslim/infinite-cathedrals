@@ -348,3 +348,15 @@ Until now every saint in the building had lost his head, which suited someone wh
 - `49-saints-1-heads`: curls, locks and beards. The monk's shaved crown is an open lid.
 - `49-saints-2-teeth`: in the building the mantles had an edge like a saw. Each point of the cloth decided by itself which side of it was outside, and where the edge turns under, every other one got it wrong. Now a sheet decides once. The quick drawing program had hidden this, because it drew both sides of everything; it no longer does.
 - `49-saints-3-in-place`
+
+### Glass with people in it
+The user called the windows "good placeholders", and through the binoculars one could see why: saints like skittles, with three strokes for a face, and colours bleached by the sky behind them. `50-glass-0-before`
+
+There were two sets of people in the building already who could be drawn: the saints behind the altar, and everybody in the Stations of the Cross. A medieval glazier worked from a full-size drawing, called a cartoon, that said where each piece of glass went and where the lead ran. So does this one. Each statue is looked at from in front and turned into a flat drawing: which part is skin, hair or cloth, where folds are deep, where a line should be painted, and how far every point is from the lead. `50-glass-1-first-cartoons`. It takes a fifth of a second for a saint and a fortieth for a scene, in the background. The same drawing then serves every century. Painted with bare lines on deep blue it is of 1200; bent into a curve, of 1320; in white glass with yellow stain, of 1420; shaded, and with a patterned hanging behind, Victorian.
+- `50-glass-2-drawn-from-the-statues`: broken glass put back in any order, and close up; stories of about 1200; saints by the Victorians, of about 1420, and of about 1320.
+
+1. **Pieces of what?** Windows broken in the Civil War were filled with coloured scraps that had never been part of anything. Now each scrap is cut from one of the cartoons, so there are sleeves, hands, and here and there an eye or half a face. It was a few lines of work, and may be the best thing in the building.
+2. **The sky bleaches everything.** A camera set for a dark room sees a window as white. People standing in one do not, since they look at the window and their eyes adjust. Glass is now shown at two fifths of its brightness, and somewhat deeper in colour. The light it throws on the floor is as it was.
+3. **Blurred through the binoculars.** One picture of a window has 1,500 points across, which is not enough at ten times. Rather than larger pictures, there is now a lens: the part that is being looked at is painted again, as sharp as the screen, whenever someone looks closely.
+4. **Dark faces.** Lead as wide as lead really is covered the faces of people a hand high. Glaziers painted small heads on a single piece of glass, and now so do we.
+5. **One saint in a barn door.** A Norman window is over two metres wide. It now holds two saints side by side, or its stories in two columns.

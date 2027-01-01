@@ -39,6 +39,7 @@ struct Frame {
   walkLo: vec4f, walkSize: vec4f,  // box of the cloister's light and distances
   walkWide: array<vec4f, 3>, walkScale: vec4f, // as `wide`, for the map that covers the cloister and what shows over it
   garth: vec4f,                    // middle of the garden, how far it reaches from there, and what is in it: 0 a cross, 1 a well, 2 a labyrinth
+  lens: vec4f, lensOf: vec4f,      // the part of a window that has been painted again, as fractions of its picture; which picture, and the layer where that part is
   pave: array<vec4f, 2>,           // the pavement of the eastern arm: where it starts between the stalls, where it widens, where it ends, and its kind (PAVINGS in pavement.ts, 0 none); half its width before and after it widens, its seed, and how worn it is
   places: array<vec4f, 160>,       // where each piece stands: cos and sin of its turn, then the move
   bays: array<Things, 23>,         // eleven of the nave, five of the eastern arm, seven across the transepts from north to south
