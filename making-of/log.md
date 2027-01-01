@@ -282,3 +282,13 @@ The user asked for "a cathedral chair, to go in the quire. This must be super pr
 2. **Hidden by its own posts.** A canopy with eight sides had a post on every corner, two of them in front of the bishop. Those corners now hang free, as many real ones do.
 3. **Pale oak that was not.** The modern chairs were meant to be of pale wood, and came out as dark as the stalls.
 4. **Too many at once.** Three browsers building cathedrals side by side, to save time, brought the user's computer to its knees. No picture.
+
+### Six more modern works
+The user asked for more works of our own time, and, of the last ones, that they be rare. So each building still has one, but now it may be any of eight.
+- `43-modern-4-threads-boats-tree`, `43-modern-5-finished`
+
+1. **Grim reapers.** People in cloaks, walking up the nave, came out in pointed hoods. `43-modern-1-first-try`
+2. **Ghosts.** With round heads and white stone they were ghosts, or skittles. `43-modern-2-ghosts-and-cloths`. Smooth shapes were the trouble both times. Hewn from a square baulk of oak with flat cuts, they are people at once. `43-modern-3-hewn-with-holes`, with slivers of daylight at the shoulders, where the surface turned to look up and the code thought it looked sideways.
+3. **Flags seen from the edge.** Nine woven cloths hung in the arches, where a visitor in the nave saw nine lines. They now stand out from the piers.
+4. **A shape nobody could read.** The lost shrine, drawn in gold on hanging rods, had arches and a crest. Without them it is a shrine.
+5. **Gold that should have been red.** All the threads came out gold, because of a flower. Damask has one exactly where the threads asked for their colour.

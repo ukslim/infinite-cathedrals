@@ -64,3 +64,16 @@ All original, and all suited to code:
 | **Unfinished**: a niche holding a block with the figure only roughed out, tool marks showing | Pulpitum | Stop a statue generator halfway | Low once statues exist |
 
 "Unfinished" is a small joke on the project, and an honest use of the generator.
+
+### What was built
+
+One to a building, in `src/nave/modern.ts`: **Level** and **Murmuration** as above, and six more.
+
+| Piece | Place | What it is |
+| --- | --- | --- |
+| **Vessel** | Nave | The ribs and some of the planks of a boat, hung up. Nave means ship |
+| **Where he lay** | Behind the altar, or the north transept | "Absence" turned round: the rods are whole, and gilded only where the shrine stood. Gaps could not be seen from more than one spot |
+| **One place left** | Nave | A file of figures hewn from oak, with room for one more |
+| **Chord** | Under the tower | Straight threads between two rings, which make a curve |
+| **Hours** | Piers of the nave | Nine woven cloths, from midnight to evening |
+| **Jesse** | North transept | A tree made of one bundle of wires, with gold leaves |

@@ -192,10 +192,14 @@
       13,
       19,
       27,
-      6
+      6,
+      11,
+      23,
+      22
     ],
+    "note": "We currently always have rose windows - they should vary.\n\nWe can get a collection of face meshes from public sources - fairly low poly would work I think. There must be some that suit a mournful Mary or a solemn saint.\n\nLikewise faces for stained glass and artwork.",
     "seen": "?x=-0.90&y=-20.47&yaw=2.1&pitch=6.2&zoom=1.00&hour=10.40#wells",
-    "at": "2026-12-30T22:05:53.733Z"
+    "at": "2027-01-01T21:29:13.587Z"
   },
   "organ-gothic": {
     "answer": "Love it",
@@ -318,5 +322,43 @@
     "note": "It was actually nice and smooth already on my phone. Stuttery at first, but settles down after a few seconds. This is more to preempt more detail.",
     "seen": "?x=-0.90&y=-22.64&yaw=2.0&pitch=5.8&zoom=1.00&hour=10.40#york",
     "at": "2026-12-30T22:10:15.433Z"
+  },
+  "lady-1": {
+    "answer": "Like it",
+    "seen": "?x=-1.10&y=65.47&yaw=4.3&pitch=7.7&zoom=1.00&hour=10.40#t12",
+    "at": "2027-01-01T21:23:23.416Z"
+  },
+  "lady-way-1": {
+    "answer": "Like it",
+    "seen": "?x=0.40&y=57.80&yaw=0.0&pitch=4.0&zoom=1.00&hour=10.40#york",
+    "at": "2027-01-01T21:23:33.984Z"
+  },
+  "lady-star-1": {
+    "answer": "Like it",
+    "note": "I think we need to add Victorian and older glass soon. These are lovely for now, and for occasional use.",
+    "seen": "?x=-1.10&y=61.62&yaw=4.6&pitch=16.0&zoom=1.60&hour=10.40#wells",
+    "at": "2027-01-01T21:24:14.785Z"
+  },
+  "lady-mother-1": {
+    "answer": "Like it",
+    "note": "These are good, though they do look very CG at the moment.\n\nAs with the windows, we need some more \"Classic\" variants.",
+    "seen": "?x=-0.90&y=76.96&yaw=14.0&pitch=11.3&zoom=3.00&hour=10.40#t126",
+    "at": "2027-01-01T21:25:20.893Z"
+  },
+  "throne-1": {
+    "answer": "Love it",
+    "seen": "?x=-1.20&y=47.59&yaw=96.0&pitch=17.4&zoom=0.85&hour=10.40#ely",
+    "at": "2027-01-01T21:25:45.867Z"
+  },
+  "throne-modern-1": {
+    "answer": "Like it",
+    "note": "I love them, but I think they are rare so they should roll up seldom. Most cathedrals have an old cathedra.",
+    "seen": "?x=-1.20&y=48.31&yaw=96.0&pitch=7.7&zoom=1.15&hour=10.40#t12",
+    "at": "2027-01-01T21:26:31.140Z"
+  },
+  "throne-candles-1": {
+    "answer": "Love it",
+    "seen": "?x=-1.20&y=48.74&yaw=96.0&pitch=-5.7&zoom=1.15&hour=10.40#york",
+    "at": "2027-01-01T21:26:41.436Z"
   }
 }

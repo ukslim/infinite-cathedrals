@@ -1,19 +1,18 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **28**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **30**. Sizes compare items with each other.
 
 ## Order of work
 
 26, the Stations of the Cross, came first, and John loves or likes them. The older sets were aged, and John likes or loves those too.
 
-After it, John's earlier choice stands: 10, 15, 13, 19. 10, the side spaces, is finished with the Lady Chapel. Next are 15, more modern works; 13, bosses and misericords; and 19, the font.
+John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, is done. Next are 13, bosses and misericords; 19, the font; 27, other shapes of chapter house; 6, patterned floors; 11, stone figures; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
 
 ## Waiting for John's opinion
 
 Answer these at `/review` while `npm run dev` is running. Answers are kept in `review/answers.json`.
 
-- **The Lady Chapel**: the room, the way there, the blue window, the mother and child.
-- **The bishop's throne**: whether they are good, and different enough; the modern ones; the candles.
+- **The six new modern works**: boat, gilded rods, figures in file, threads, cloths, tree.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -41,6 +40,11 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Speed**: "Consider any and all performance hacks. We want speed now, and potential to add hundreds of procedurally generated items, many different." Done. On a real phone: "It was actually nice and smooth already on my phone. Stuttery at first, but settles down after a few seconds. This is more to preempt more detail."
 - **Choir stalls** and **organs**, both kinds of each, and the **high altar**: loves them all.
 
+- **Lady Chapel**: likes the room, the way there and the blue window. Of the window: "I think we need to add Victorian and older glass soon. These are lovely for now, and for occasional use." So the blue window is now in about one building in five. Of the mother and child: "These are good, though they do look very CG at the moment. As with the windows, we need some more \"Classic\" variants." See 28 and 29.
+- **Bishop's throne**: loves them, and the candles. Of the modern ones: "I love them, but I think they are rare so they should roll up seldom. Most cathedrals have an old cathedra." Now about one in twenty has anything modern about it.
+- **Rose windows**, again: "We currently always have rose windows - they should vary." Now just under half the buildings have one.
+- **Faces**: "We can get a collection of face meshes from public sources - fairly low poly would work I think. There must be some that suit a mournful Mary or a solemn saint. Likewise faces for stained glass and artwork." This lifts the old rule for 11, 12, 22 and 29: faces may come from public meshes, though still not from code.
+
 ## To choose from
 
 ### The quire
@@ -64,7 +68,8 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 12 | **Flat figures**: saints in glass, wall paintings, brasses | Large | Paintings were in the first brief; only painted vaults exist so far |
 | 13 | **Carved bosses and misericords**: green men, beasts, jokes | Medium | Rewards the binoculars. The seats of the stalls have only leaves under them so far (`stalls.ts`) |
 | 14 | **Grander tombs**: canopied tombs, a chantry chapel | Medium | `tabernacle.ts` has the parts |
-| 15 | **More modern works** | Small to medium | John likes all three so far |
+| 28 | **Older and Victorian glass** | Large | John wants it soon. Figures and stories in the manner of each century, and the Victorians' own. Goes with 12, 22 and 23 |
+| 29 | **Older figures of Mary** | Medium | John asked for "classic" ones beside the modern mother and child. Needs a face: see what he said of faces |
 | 19 | **Font**, ancient or modern, in every building | Medium | Asked for by John. The history should decide its age. The water table could become one |
 
 ### Polish
@@ -100,3 +105,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 21: speed. Workers make each piece when it is nearly needed; first picture in about 2 s, was 9 to 10; a third less memory on phones; room for hundreds of things | `ef56f3d` |
 | 10, the last part: the Lady Chapel; and a bishop's throne in the quire, asked for by John | `5565a19` |
 | Stations painted again when a phone drops a worker; messages while building; the name shown at once; a History button | `473edca` |
+| 15: six more modern works; rose windows, modern thrones and the blue window made rarer | not committed yet |

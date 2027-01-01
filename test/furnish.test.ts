@@ -17,7 +17,7 @@ describe('furnishing', () => {
       if (!v.p.every(Number.isFinite) || Math.abs(Math.hypot(...v.n) - 1) > 0.02) throw new Error(`${s}: bad vertex ${JSON.stringify(v)}`);
       const m = f.mesh.mats[i], stack = m === M.painted ? f.boards : m === M.lettered || m === M.gilded ? f.letterings : undefined, [x, y, z] = v.p;
       if (stack && !(v.layer! < stack.length && v.u >= -1e-6 && v.u <= 1 + 1e-6 && v.v >= -1e-6 && v.v <= 1 + 1e-6)) throw new Error(`${s}: picture out of range ${JSON.stringify(v)}`);
-      if (z < 4) for (const q of solid) if (x > q.lo[0] && x < q.hi[0] && y > q.lo[1] && y < q.hi[1] && z > q.hi[2] + 0.03) throw new Error(`${s}: ${v.p} over ${q.hi[2]}`);
+      if (z < 2.2) for (const q of solid) /* higher up, a branch may reach over a tomb */ if (x > q.lo[0] && x < q.hi[0] && y > q.lo[1] && y < q.hi[1] && z > q.hi[2] + 0.03) throw new Error(`${s}: ${v.p} over ${q.hi[2]}`);
       if (y > last) { if (Math.abs(x - lx) > half + 0.1) throw new Error(`${s}: ${v.p} is outside the Lady chapel`); return; }
       if (Math.abs(x) < plan.aisle.outer - 0.2 || Math.abs(y - plan.cross.y) < plan.cross.half) return;
       const from = y > plan.cross.y ? y - 2 * plan.cross.half : y;

@@ -15,6 +15,8 @@ export class Rng {
   }
   /** Remembers how far it has got. Call what this returns to go back there. */
   mark(): () => void { const { a, b, c, d } = this; return () => { Object.assign(this, { a, b, c, d }); }; }
+  /** Draws something extra without moving on, so that whatever is drawn afterwards is what it would have been. */
+  aside<T>(f: (r: Rng) => T): T { return f(new Rng(this.a ^ 0x5bd1e995, this.b, this.c ^ 0x2545f491, this.d)); }
   range(lo: number, hi: number) { return lo + (hi - lo) * this.next(); }
   int(lo: number, hi: number) { return Math.floor(this.range(lo, hi + 1)); }
   chance(p: number) { return this.next() < p; }

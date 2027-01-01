@@ -162,6 +162,26 @@ fn heavens(d: vec3f, sharp: bool) -> vec3f {
   c = mix(c, cloud, body * 0.92); c += F.sunColour * (0.02 * pow(g, 8.0) + 0.12 * pow(g, 90.0) + 25.0 * smoothstep(0.99995, 0.99998, g)) * (1.0 - body * 0.8);
   return c;
 }
+/** One hour of nine, woven: bands of weather that run on from each cloth to the next, a sun or a moon that climbs and sinks along the row, and its light broken on the water below. */
+fn woven(in: Out, n: vec3f, px: f32) -> Surface {
+  let k = f32(in.layer & 15); let hue = (in.layer >> 4) & 3; let seed = f32(in.layer >> 6) * 7.3; let t = (k + 0.5) / 9.0; let u = in.uv.x; let v = in.uv.y; let along = u + k * 1.72;
+  // The weaver works in rows a few millimetres high, so every edge is a flight of small steps.
+  let row = select(0.006, px, px > 0.006); let vq = (floor(v / row) + 0.5) * row; let uq = (floor(along / (row * 0.6)) + 0.5) * row * 0.6;
+  let day = smoothstep(0.08, 0.5, t) * smoothstep(1.06, 0.8, t); let dusk = smoothstep(0.62, 0.95, t); let dawn = smoothstep(0.1, 0.24, t) * smoothstep(0.48, 0.3, t);
+  let sea = 1.15 + 0.1 * noise(vec3f(along * 0.5, seed, 2.0)); let high = (vq - sea) / 3.2;
+  let drift = noise(vec3f(uq * 0.55 + seed, vq * 0.5, 3.0)) * 0.7 + noise(vec3f(uq * 1.7, vq * 1.6 + seed, 5.0)) * 0.3; let f = select(high * 7.0, (vq / sea) * 6.0, high < 0.0) + (drift - 0.5) * 3.4; let band = floor(f); let pick = hash3(vec3i(i32(band) + 40, in.layer >> 4, select(1, 2, high < 0.0)));
+  let nights = array<vec3f, 4>(vec3f(0.012, 0.022, 0.075), vec3f(0.03, 0.014, 0.06), vec3f(0.008, 0.035, 0.05), vec3f(0.02, 0.02, 0.03)); let days = array<vec3f, 4>(vec3f(0.3, 0.45, 0.58), vec3f(0.62, 0.5, 0.36), vec3f(0.34, 0.5, 0.42), vec3f(0.58, 0.55, 0.48)); let fires = array<vec3f, 4>(vec3f(0.62, 0.15, 0.05), vec3f(0.55, 0.08, 0.12), vec3f(0.66, 0.3, 0.07), vec3f(0.5, 0.07, 0.03));
+  var c = mix(nights[hue], days[hue], day); c = mix(c, fires[hue], clamp((0.75 * dawn + 0.9 * dusk) * smoothstep(1.0, 0.0, abs(high) * 1.1 + 0.35 * (pick - 0.5)), 0.0, 1.0));
+  c *= 0.55 + 0.9 * pick; if (pick > 0.82) { c = mix(c, fires[(hue + 1) & 3] * 0.8, 0.5 * (day + dusk)); } if (high < 0.0) { c = mix(c * 0.55, nights[hue] * 1.6, 0.35); }
+  // Sun or moon.
+  let up = sin(t * PI); let middle = vec2f(0.28 * cos(t * PI * 1.1 + seed), sea + 0.25 + 2.0 * up); let q = vec2f(u, vq) - middle; let size = mix(0.3, 0.42, day); let disc = select(vec3f(0.95, 0.66, 0.2), vec3f(0.8, 0.78, 0.68), t < 0.2); let edge = length(q) - size + 0.01 * (noise(vec3f(uq * 22.0, vq * 22.0, seed)) - 0.5);
+  if (edge < 0.0) { c = mix(disc, disc * vec3f(0.85, 0.6, 0.5), f32((i32(floor((q.y + 4.0) / 0.055)) & 1)) * smoothstep(0.1, -0.4, q.y)); } else if (edge < 0.035) { c = mix(c, nights[hue], 0.6); }
+  if (high < 0.0) { let wide = size * (0.35 + 0.9 * hash3(vec3i(i32(floor(vq / 0.06)), in.layer, 8))) * smoothstep(-0.1, sea * 0.9, vq); if (abs(u - middle.x + 0.08 * (noise(vec3f(vq * 9.0, seed, 1.0)) - 0.5)) < wide && hash3(vec3i(i32(floor(vq / 0.06)), 3, in.layer)) > 0.35) { c = mix(c, disc, 0.8); } }
+  // Hems, and the thread itself: each row a little different from the last, ribbed over the warp.
+  let yarn = hash3(vec3i(i32(floor(v / 0.006)), i32(floor(along / 0.35 + 3.0 * hash3(vec3i(i32(floor(v / 0.006)), 1, 1)))), 4)); c *= mix(1.0, 0.72 + 0.56 * yarn, seen(0.02, px)); c *= 0.82 + 0.36 * noise(vec3f(along * 3.0, v * 40.0, 6.0));
+  let rib = seen(0.0024, px); let warp = sin(along / 0.0048 * 2.0 * PI + select(0.0, PI, (i32(floor(v / 0.003)) & 1) == 1)); c *= 1.0 + 0.22 * rib * warp;
+  return Surface(c, 0.95, normalize(n + vec3f(0.0, 0.35 * rib * cos(along / 0.0048 * 2.0 * PI), 0.25 * rib * sin(v / 0.003 * 2.0 * PI))));
+}
 fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   let p = in.p; let warmth = F.planes.w;
   let shift = 13.7; // so that noise cells do not line up with the axes
@@ -388,6 +408,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       return Surface(mix(vec3f(0.012, 0.015, 0.017) * (0.6 + 0.9 * hash3(vec3i(vec2i(id), 14))), vec3f(0.05, 0.052, 0.055), lead), mix(0.12, 0.7, lead), normalize(n0 + bend));
     }
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
+    case 30u: { return woven(in, n, px); }
     default: {}
   }
   s.colour = calm(s.colour) * F.stone.rgb;
