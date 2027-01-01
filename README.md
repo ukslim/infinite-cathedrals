@@ -72,4 +72,4 @@ The published site counts page views with [GoatCounter](https://www.goatcounter.
 
 ## Licence
 
-[The Unlicense](LICENSE): the code, the text and the pictures of the cathedrals are in the public domain. That does not cover the photographs that `research/gallery.html` points to. They belong to the people named there, and are not in this repository.
+[The Unlicense](LICENSE): the code, the text and the pictures of the cathedrals are in the public domain. That does not cover the photographs that `research/gallery.html` points to. They belong to the people named there, and are not in this repository. The faces and hands of the stone figures (`src/people/shapes.ts`) are made from the base mesh of [MakeHuman](https://github.com/makehumancommunity/makehuman), which its makers have placed in the public domain too (CC0).

@@ -329,3 +329,15 @@ The bands look woven: each passes over its neighbour and then under it. That is 
 1. **Too clean.** The first medieval floor could have been laid last week. `47-pavement-1-too-clean`. Smaller pieces, duller stone, cuts made by eye, cracks across the slabs, and mortar where pieces have been pocketed. `47-pavement-2-aged`
 2. **Half a flower.** The border of Victorian tiles cut one in two at each corner, for which the tiler would have been sent home. `47-pavement-3-flower-cut-in-half`. Tiles are now counted from the corners, as a tiler does. `47-pavement-4-corner-tile`
 3. **Porphyry in rows.** The pale specks in the purple stone stood in lines, because they came from a grid. Now they come from two, turned against each other.
+
+### People on the tombs
+For weeks the tombs had nobody on them. Stone figures were the riskiest item on the list, since faces modelled from code had always come out as masks. The user's suggestion settled it: take the faces from a public mesh. MakeHuman's makers gave theirs away for any use, and with it some hundreds of ways to change it: older, thinner, a broken nose, a sad brow, eyes shut. Thirty of those and one pair of hands fit in a file the size of a small photograph. Each face is a mixture, so there are as many as there are buildings. Then comes the part that makes it stone: every point is drawn towards its neighbours, a few times over, so that what sticks out goes first.
+- `48-figures-0-faces-and-hands`: new, asleep, and worn. The hand prays, blesses or grips.
+- `48-figures-7-in-place`: a knight, another seen from his lion, a bishop and a lady.
+
+The rest is cloth, mail and plate, made here. A quick program that draws grey pictures in under a second helped more than anything: most of these mistakes were found before the building was ever opened.
+
+1. **Faces full of holes.** Parts that nobody can see, such as the inside of the mouth, are left out. The test for that was too strict, and so they looked moth-eaten. `48-figures-1-faces-with-holes`
+2. **Bald ladies, blunt shoulders, lions inside out.** `48-figures-2-first-three`, `48-figures-3-heads-first`, `48-figures-4-second-try`
+3. **A robe with a hole at the elbow,** seen only from the side, where visitors stand. `48-figures-5-holes-in-the-robe`. The same view showed them floating over the slab. Each now has a plinth of its own, and the shade between them is worked out from how high the figure stands all round.
+4. **Party hats.** The knight's pointed iron shoes. `48-figures-6-party-hats`

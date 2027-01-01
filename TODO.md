@@ -6,7 +6,7 @@ Numbers are permanent names: never reuse or renumber them. New items take the ne
 
 26, the Stations of the Cross, came first, and John loves or likes them. The older sets were aged, and John likes or loves those too.
 
-John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, 13, bosses and misericords, 19, the font, 27, other shapes of chapter house, and 6, patterned floors, are done. Next are 11, stone figures; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
+John's order since 1 January 2027: 15, 13, 19, 27, 6, 11, 23, 22. 15, more modern works, 13, bosses and misericords, 19, the font, 27, other shapes of chapter house, and 6, patterned floors, are done. Of 11, stone figures, the effigies are done. Next are the statues; 23, better windows; and 22, faces in the glass. John also said that 28, older and Victorian glass, should come "soon". Each is to be committed and pushed when it is ready, without asking.
 
 ## Waiting for John's opinion
 
@@ -17,6 +17,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Fonts**: eleven kinds, and covers from several centuries.
 - **Chapter houses** with ten sides, and long halls, some under a roof of oak.
 - **The pavement of the quire**: cut stone in circles, old tiles, Victorian tiles, and a Victorian copy of the first.
+- **Effigies** on the tombs: knights, ladies and bishops, with faces from a public mesh.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -62,7 +63,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 11 | **Stone figures**: worn effigies and niche statues | Large | The riskiest item. No human faces modelled from code, so worn, headless or pre-made meshes. Headless saints now stand on the screen (`saints.ts`); effigies could be made the same way |
+| 11 | **Statues**: whole saints in niches | Medium | Effigies are done. The same faces, hands and cloth (`people/`, `effigy.ts`) could stand up: Victorian saints in niches that the reformers emptied, or one on a pier |
 | 12 | **Flat figures**: saints in glass, wall paintings, brasses | Large | Paintings were in the first brief; only painted vaults exist so far |
 | 14 | **Grander tombs**: canopied tombs, a chantry chapel | Medium | `tabernacle.ts` has the parts |
 | 28 | **Older and Victorian glass** | Large | John wants it soon. Figures and stories in the manner of each century, and the Victorians' own. Goes with 12, 22 and 23 |
@@ -106,3 +107,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 19: a font in every building, of eleven kinds from Norman to now, with covers, or the table of water in its place | `dd1552b` |
 | 27: chapter houses with ten sides, or four: long halls with a vault or an oak wagon roof, and a better seat at the far end | `b17fe04` |
 | 6: patterned floors in the quire: cut stone in the Roman manner, inlaid tiles, Victorian tiles, or a Victorian copy of the first | `a5c7f0f` |
+| 11, first part: effigies of knights, ladies and bishops on the tombs, with faces and hands blended from MakeHuman's public mesh | not committed yet |
