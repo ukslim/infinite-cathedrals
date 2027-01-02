@@ -500,3 +500,12 @@ Each of these churches was built over the grave of a saint, and the history has 
 - `68-shrine-0-black-marble`: the first marble base had gables, leaves and flowers all over, and none of it could be seen. Polished Purbeck is nearly black. After three hundred years in a damp wall it is grey and brown, and the carving shows. The plain pale strip is a piece that was never found.
 - `68-shrine-1-altar-from-behind`: looking back from the Lady Chapel showed a hole in the back of the high altar, under its pediment, that had been there since it was built. Nobody had had a reason to go round and look.
 - `68-shrine-2-five-kinds`, `68-shrine-3-from-the-lady-chapel`
+
+### Monuments on the walls
+After the Reformation nobody asked for prayers any more, and the rich were remembered by what they had looked like. Every building now has one to three marble monuments in its aisles: a couple on their knees at one desk, as from about 1600; a bust in a Roman cloak before an obelisk; or a woman weeping at an urn, with an epitaph to read under each.
+- `69-monuments-0-ruffs-like-mats`: the first ruffs were flat mats, and the hanging sleeve and the veil were planks. A ruff is a thick ring of pleats. The next ones covered their mouths, and went down by three centimetres.
+- `69-monuments-1-stepped-cloth`: the cloth on the urn followed every groove of the urn, and came out in steps. Cloth lies on the lid and the rim, and then hangs clear. The string under the window also ran through the dark slab.
+- The epitaphs were a blur. A wide, low panel had squeezed its picture eight times as much one way as the other, as the brasses had once done.
+- `69-monuments-2-spaniel-wig`: a wig made of a few ringlets at each side looked like a spaniel's ears. One sheet of hair was no better. `69-monuments-3-wig-dressed`: it is now made as it was worn, from a parting, in 76 locks that curl as they hang.
+- A test found that candle stands had moved: they look for a tomb to stand by, and had taken the monuments for tombs.
+- `69-monuments-4-three-kinds`

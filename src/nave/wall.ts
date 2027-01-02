@@ -28,10 +28,10 @@ export class Wall {
   ring(profile: Profile, rs: number, rz: number, z: number, m: Material) {
     this.b.sweep(profile, 72, m, (i, q) => { const a = (i / 72) * 2 * Math.PI, l = Math.hypot(Math.cos(a) / rs, Math.sin(a) / rz), ns = Math.cos(a) / rs / l, nz = Math.sin(a) / rz / l; return { p: this.p(q.p[1], rs * Math.cos(a) + ns * q.p[0], z + rz * Math.sin(a) + nz * q.p[0]), n: this.n(q.n[1], ns * q.n[0], nz * q.n[0]), u: 0 }; });
   }
-  page(hs: number, hz: number, z: number, d: number, m: Material, layer: number, oval = false) {
+  page(hs: number, hz: number, z: number, d: number, m: Material, layer: number, oval = false, /** How much of the picture it has, from the top. */ part = 1) {
     const n = this.n(1, 0, 0);
     if (oval) this.b.grid(2, 73, m, (i, j) => { const a = (j / 72) * 2 * Math.PI, s = i * Math.cos(a), t = i * Math.sin(a); return { p: this.p(d, s * hs, z + t * hz), n, u: 0.5 + s / 2, v: 0.5 - t / 2, open: 1, layer }; });
-    else this.b.grid(2, 2, m, (i, j) => ({ p: this.p(d, (i * 2 - 1) * hs, z + (1 - j * 2) * hz), n, u: i, v: j, open: 1, layer }));
+    else this.b.grid(2, 2, m, (i, j) => ({ p: this.p(d, (i * 2 - 1) * hs, z + (1 - j * 2) * hz), n, u: i, v: j * part, open: 1, layer }));
   }
   /** A shelf with its moulding carried round both ends. Profile x is how far it stands out, y is height. */
   shelf(profile: Profile, hs: number, z: number, deep: number, m: Material) {

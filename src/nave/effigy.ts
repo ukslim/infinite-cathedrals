@@ -29,7 +29,7 @@ function face(c: Carver, kind: Kind, harm: Harm, keep: (p: V3) => boolean) {
 }
 /** Two hands, joined at the breast and pointing up from it; or the stumps of them. */
 const WRIST: V3 = [0.021, 1.19, 0.185], UP = unit([0, 0.5, 0.87]);
-function praying(c: Carver, harm: Harm) {
+export function praying(c: Carver, harm: Harm) {
   c.mark('skin'); const s = handOf(PRAYING), thumb: V3 = [0, UP[2], -UP[1]], left = harm.hands ? c.g.range(0.012, 0.05) : 1; weather(s, Math.round(1 + c.wear * 3));
   for (const e of [1, -1]) { c.skin(s, ([f, t, n]) => [e * (WRIST[0] + 0.001 - n * 0.92 - 0.004), WRIST[1] + UP[1] * f + thumb[1] * t, WRIST[2] + UP[2] * f + thumb[2] * t], e < 0, (p) => p[0] > -0.045 && p[0] < left); if (left < 1) c.break_([e * (WRIST[0] - 0.005), WRIST[1] + UP[1] * (left - 0.004), WRIST[2] + UP[2] * (left - 0.004)], UP, 0.03, 0.044); }
 }

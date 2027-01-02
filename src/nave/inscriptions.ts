@@ -3,10 +3,11 @@ import type { History } from './history';
 import { stream, type Rng } from '../rng';
 import { inscribe, lengthOf } from './blackletter';
 import type { Estate } from './effigy';
+import type { MonumentKind } from './monument';
 import { impaled, shield, type Family } from './families';
 
 export interface Line { size: number; text: string; gap?: number; italic?: boolean }
-export interface Lettering { form: 'ledger' | 'tablet' | 'oval' | 'brass' | 'book' | 'figures'; /** Height over width. */ tall: number; lines: Line[]; family: Family }
+export interface Lettering { form: 'ledger' | 'tablet' | /** A wide panel, which has only the top of the picture. */ 'low' | 'oval' | 'brass' | 'book' | 'figures'; /** Height over width. */ tall: number; lines: Line[]; family: Family }
 export interface Board { kind: 'arms'; family: Family }
 export interface Hatchment { kind: 'hatchment'; man: Family; wife: Family; died: 'husband' | 'wife'; seed: number }
 /** Sizes of the pictures the lettering and the painted boards are drawn into. */
@@ -40,6 +41,17 @@ export function tabletText(salt: string, address: string, families: Family[], fo
   return { form, tall, lines, family };
 }
 
+/** What is on a monument: longer than on a tablet, and less to the point. */
+export function monumentText(salt: string, families: Family[], kind: MonumentKind, year: number, tall: number): Lettering {
+  const g = stream(salt, 'monument', kind, 'text'), i = g.int(0, families.length - 1), family = families[i], other = families[(i + g.int(1, families.length - 1)) % families.length], last = family.name, man = g.pick(MEN), wife = g.pick(WOMEN), age = g.int(44, 79), small = (text: string, gap = 0, italic = false): Line => ({ size: 50, text, gap, italic });
+  const lines: Line[] = kind === 'couple'
+    ? [small('HERE KNEELETH IN HOPE'), { size: 78, text: `${man} ${last}`.toUpperCase(), gap: 8 }, small(`Alderman of this Citie, & ${wife} his Wife, Daughter of ${g.pick(MEN)} ${other.name}, Gent.`, 8), small(`by whom he had ${NUMBERS[g.int(1, 4)]} Sonnes & ${NUMBERS[g.int(2, 7)]} Daughters, & very little Peace.`), small(`He dyed the ${date(g)} ${year}, being of the Age of ${age} Yeares.`), ...g.pick([['Goe, Reader, & be quick about thy Prayers:', 'We had more Time than thou, & all is theirs.'], ['Our Knees are Stone that once were stiff with Cold:', 'So may all Christians kneel, & not grow old.'], ['Two Candles once did light one little Room:', 'One Draught put out the both, & made this Gloom.'], ['She had the last Word ever, all agree:', 'Here it is cut, & here it still shall be.'], ['In Life we seldome of one Mind were found:', 'Now see us both agreed, & on one Ground.']]).map((t, n) => small(t, n ? 0 : 20, true))]
+    : kind === 'bust'
+      ? [small('Near this Marble lies', 0, true), { size: 84, text: `${man} ${last}, ${g.pick(['M.D.', 'Esq.', 'D.D.', 'LL.D.'])}`, gap: 10 }, ...g.pick([['whose Learning was equalled only by his Readiness to part with it;', 'who was consulted by three Bishops, and contradicted two;'], ['who travelled through Italy, and lived to describe it;', 'whose Library was open to his Friends, and was the smaller for it;'], ['who read Greek before he was seven, and little else afterwards;', 'whose Table was open to all Parties, and quieted most of them;'], ['who drained the lower Meadows, and was drained by them;', 'whose Patience was tried by four Sons, and acquitted;'], ['who never altered an Opinion, nor held one in Secret;', 'whose Charities were large, and whose Letters were longer;']]).map((t, n) => small(t, n ? 0 : 10)), small(g.pick(['as a Father just, as a Neighbour punctual, as a Singer sincere.', 'in Argument invincible, in Debt never, in Church always.', 'an Ornament to his Profession, and a Warning to his Horses.', 'moderate in Wine, constant in Snuff, and never known to hurry.', 'loved by his Tenants, who have been asked to say so.'])), small(`He died the ${date(g)}, ${year}, in the ${nth(age)} Year of his Age.`, 10), small(g.pick(['This he composed himself, that it might be accurate.', `${wife}, his Relict, caused this to be made, and then had it made smaller.`, 'His Nephew, to whom he left the Whole, has erected this with Part.']), 10, true)]
+      : [small('Sacred to the Memory of', 0, true), { size: 84, text: `${man} ${last}`.toUpperCase(), gap: 8 }, small(`${g.pick(['Banker, of this City', 'Captain in the Royal Navy', 'of the Honourable East India Company', 'for many Years Member for this Borough'])}, who died the ${date(g)}, ${year}, aged ${age}.`, 8), ...g.pick([['She who weeps here was not acquainted with him.', 'Those who were are inconsolable.'], ['His Virtues were such as Marble can record,', 'and his Friends such as will read it.'], ['Mild at Home, resolute Abroad, and seldom at either,', 'he was everywhere spoken of.'], ['His Widow, who cannot be comforted,', 'will be at Bath until the Spring.'], ['After forty Years of Usefulness he sat down,', 'and did not get up.'], ['He wished for no Monument. His Family,', 'who never agreed with him, have raised this.']]).map((t, n) => small(t, n ? 0 : 8, true))];
+  return { form: 'low', tall, lines, family };
+}
+
 const ROMAN: [number, string][] = [[100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
 /** As clerks wrote it: 1438 is m cccc xxxviii. */
 export const numeral = (year: number) => { let n = year % 100, tens = ''; for (const [v, s] of ROMAN.slice(1)) while (n >= v) { tens += s; n -= v; } return `m ${'c'.repeat(Math.floor((year % 1000) / 100))}${tens && ` ${tens}`}`; };
@@ -69,7 +81,8 @@ export function drawLettering(c: HTMLCanvasElement, l: Lettering) {
   x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, ...PAGE); x.setTransform(PAGE[0] / W, 0, 0, PAGE[1] / H, 0, 0);
   x.fillStyle = x.strokeStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   // So low a plate takes only the top of the picture, or it would be drawn eight times as sharp one way as the other, and smear.
-  if (l.form === 'brass') { x.setTransform(PAGE[0] / W, 0, 0, PAGE[0] / W, 0, 0); const n = l.lines.length, step = (H - 22) / n, pen = Math.min(step / 9.6, 940 / Math.max(...l.lines.map((q) => lengthOf(q.text)))); l.lines.forEach((q, i) => inscribe(x, q.text, 30, 11 + step * (i + 0.5) + pen * 2.7, 940, pen)); return; }
+  if (l.form === 'brass' || l.form === 'low') x.setTransform(PAGE[0] / W, 0, 0, PAGE[0] / W, 0, 0);
+  if (l.form === 'brass') { const n = l.lines.length, step = (H - 22) / n, pen = Math.min(step / 9.6, 940 / Math.max(...l.lines.map((q) => lengthOf(q.text)))); l.lines.forEach((q, i) => inscribe(x, q.text, 30, 11 + step * (i + 0.5) + pen * 2.7, 940, pen)); return; }
   if (l.form === 'figures') { figures(x, l.lines[0].text); return; }
   if (l.form === 'book') { printed(x, l.lines[0].text, l.lines[1].text); return; }
   let top = H * 0.05, bottom = H * 0.95, room = (_: number) => W * 0.88;

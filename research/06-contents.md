@@ -13,9 +13,9 @@
 | Brass indent | After the theft | Shape without the metal | `brass-indents-lincoln` |
 | [Cadaver tomb](https://en.wikipedia.org/wiki/Cadaver_monument) | 15th c. | Decaying body below, robed figure above | |
 | [Chantry chapel](https://en.wikipedia.org/wiki/Chantry) | 14th to 16th c. | A stone cage between piers, with altar and vault | `chantry-winchester-beaufort` |
-| Kneeling family | 1550 to 1650 † | Painted wall monument, columns, rows of children | |
+| Kneeling family (built, without the children) | 1550 to 1650 † | Painted wall monument, columns, rows of children | |
 | Reclining figure | 1650 to 1720 | On one elbow, wig or lawn sleeves | `tomb-gunning-ely` |
-| Neoclassical | 1720 to 1840 | White marble, urns, mourners | `monument-york-rockingham` |
+| Neoclassical (built) | 1720 to 1840 | White marble, urns, mourners | `monument-york-rockingham` |
 | Wall tablet | 1650 on | Inscription in a frame | Dozens per aisle |
 | [Ledger stone](https://en.wikipedia.org/wiki/Ledger_stone) | 1600 to 1850 | Dark floor slab, coat of arms in a roundel, capitals | `ledger-brecon` |
 | Mortuary chest | 16th c. | Painted box of royal bones on a screen | `mortuary-chest-winchester` |

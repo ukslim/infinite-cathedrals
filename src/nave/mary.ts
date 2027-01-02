@@ -9,7 +9,7 @@ import { BLESSING, type Pose } from '../people/face';
 import type { Rng } from '../rng';
 import { add, box, by, CARRY, type Frame, frame, hairy, hand, opened, pot, ROBE, shoe } from './statue';
 
-const LIMP: Pose = { bend: [[0.3, 0.2], [0.35, 0.3], [0.4, 0.32], [0.45, 0.35], [0.5, 0.35]], lean: [-0.35, -0.04, 0, 0.05, 0.1] }, FLAT: Pose = { bend: [[0.1, 0.15], [0.1, 0.16], [0.1, 0.16], [0.12, 0.18], [0.16, 0.2]], lean: [-0.45, -0.06, 0, 0.06, 0.14] };
+export const LIMP: Pose = { bend: [[0.3, 0.2], [0.35, 0.3], [0.4, 0.32], [0.45, 0.35], [0.5, 0.35]], lean: [-0.35, -0.04, 0, 0.05, 0.1] }, FLAT: Pose = { bend: [[0.1, 0.15], [0.1, 0.16], [0.1, 0.16], [0.12, 0.18], [0.16, 0.2]], lean: [-0.45, -0.06, 0, 0.06, 0.14] };
 /** A child of about a year, who sits at the origin of `f` in a long shirt, looking along its z. `e` is the side of the hand that blesses; the other holds an apple. */
 export function infant(c: Carver, f: Frame, e: number, size = 1) {
   const { g } = c, seed = g.range(0, 90), F: Frame = (p) => f(by(p, size)), limb = (pts: [V3, number, number?][], nu: number, nv: number, bump?: (t: number, a: number) => number, front?: V3) => c.limb(pts.map(([p, r, s]): [V3, number, number] => [F(p), r * size, (s ?? r) * size]), nu, nv, bump && ((t, a) => size * bump(t, a)), front);
@@ -29,12 +29,12 @@ export function infant(c: Carver, f: Frame, e: number, size = 1) {
 }
 
 /** How far lower somebody is who sits. */
-const DOWN = 0.42;
+export const DOWN = 0.42;
 const SEAT = DOWN + 0.5;
 /** Where the cloth over her knees runs, from the waist to the ground: height, how far in front, which way it faces there (height, front), and half its width. */
 const LAP = line([[0, 0.6, 0.11, 0.55, 0.8, 0.16], [0.16, 0.565, 0.16, 0.97, 0.22, 0.2], [0.42, 0.575, 0.36, 0.95, 0.3, 0.225], [0.54, 0.53, 0.435, 0.55, 0.83, 0.23], [0.66, 0.4, 0.43, 0.06, 1, 0.225], [0.86, 0.17, 0.425, -0.03, 1, 0.24], [1, 0.012, 0.45, -0.1, 1, 0.262]]);
 /** Somebody in robes, a mantle and a veil, sitting. `apart` is how far her knees are from each other, and `old` has the folds lie in rings, as they did in the 12th century. */
-function sitting(c: Carver, seed: number, head: Frame, crowned: boolean, mood: Parameters<typeof hairy>[4], apart: number, old: boolean) {
+export function sitting(c: Carver, seed: number, head: Frame, crowned: boolean, mood: Parameters<typeof hairy>[4], apart: number, old: boolean) {
   const { g } = c, n = g.range(3.2, 4.2);
   c.mark('robe'); trunk(c, ROBE, () => SEAT - 0.02, 1.47, (y, a) => { const w = fold(a * n * 1.5 + 0.4 * noise(a * 2, y * 5 + seed)); return { d: 0.01 * w * smooth(1.36, 1.12, y) + 0.012 * bell(y - 1.06, 0.03) - 0.008 * bell(y - 1.02, 0.016), v: 0.5 + 0.5 * w }; }, 50, 130, 2.5);
   opened(c, seed, SEAT - 0.06); hairy(c, head, { kind: 'woman', hair: 'veil', ...(crowned && { hat: 'crown' as const }) }, seed, mood, 1, true);
@@ -50,12 +50,12 @@ function sitting(c: Carver, seed: number, head: Frame, crowned: boolean, mood: P
   c.mark('wood'); for (const s of [-1, 1]) shoe(c, s, 0.33);
 }
 /** Sleeve, from the shoulder of somebody sitting to the wrist. */
-const arm = (c: Carver, s: number, elbow: V3, to: V3, seed: number, wide = 0.05) => { c.mark('robe'); c.limb([[[s * 0.1, 1.37 - DOWN, -0.012], 0.03], [[s * 0.155, 1.345 - DOWN, -0.01], 0.05], [lerpV([s * 0.19, 1.3 - DOWN, 0], elbow, 0.4), wide * 1.05], [elbow, wide * 1.05, wide * 1.1], [lerpV(elbow, to, 0.55), wide * 0.95, wide * 1.12], [to, wide * 0.72, wide * 0.8]], 54, 34, (t, a) => 0.007 * fold(t * 8 + 0.6 * Math.sin(a * 2 + seed)) * smooth(0.02, 0.2, t) + 0.005 * smooth(0.95, 0.97, t)); };
+export const arm = (c: Carver, s: number, elbow: V3, to: V3, seed: number, wide = 0.05) => { c.mark('robe'); c.limb([[[s * 0.1, 1.37 - DOWN, -0.012], 0.03], [[s * 0.155, 1.345 - DOWN, -0.01], 0.05], [lerpV([s * 0.19, 1.3 - DOWN, 0], elbow, 0.4), wide * 1.05], [elbow, wide * 1.05, wide * 1.1], [lerpV(elbow, to, 0.55), wide * 0.95, wide * 1.12], [to, wide * 0.72, wide * 0.8]], 54, 34, (t, a) => 0.007 * fold(t * 8 + 0.6 * Math.sin(a * 2 + seed)) * smooth(0.02, 0.2, t) + 0.005 * smooth(0.95, 0.97, t)); };
 const lerpV = (a: V3, b: V3, t: number): V3 => [0, 1, 2].map((i) => lerp(a[i], b[i], t)) as V3;
 /** A head that turns on its neck: how far it nods, turns to her left, and leans to her right. Eyes at the height they have when standing. */
-const facing = (nod: number, yaw: number, tilt: number): Frame => (p) => { const rot = (a: number, x: number, y: number): [number, number] => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; let [x, y, z] = [p[0], p[1] + 0.13, p[2] + 0.07]; const turn = smooth(-0.1, 0.02, y); [y, z] = rot(nod, y, z); [z, x] = rot(yaw * turn, z, x); [x, y] = rot(tilt * turn, x, y); return [x, y + 1.47, z - 0.035]; };
+export const facing = (nod: number, yaw: number, tilt: number): Frame => (p) => { const rot = (a: number, x: number, y: number): [number, number] => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; let [x, y, z] = [p[0], p[1] + 0.13, p[2] + 0.07]; const turn = smooth(-0.1, 0.02, y); [y, z] = rot(nod, y, z); [z, x] = rot(yaw * turn, z, x); [x, y] = rot(tilt * turn, x, y); return [x, y + 1.47, z - 0.035]; };
 /** What she sits on: a box with arches along it, and posts with knobs where it is a throne. */
-function seat(c: Carver, grand: boolean) {
+export function seat(c: Carver, grand: boolean) {
   c.mark('wood'); const f: Frame = (p) => p, x = grand ? 0.34 : 0.3, top = 0.47; box(c, f, [-x + 0.03, 0.04, -0.2], [x - 0.03, top - 0.03, 0.2]); box(c, f, [-x, 0, -0.215], [x, 0.045, 0.235]); box(c, f, [-x, top - 0.035, -0.215], [x, top, 0.225]);
   if (!grand) return;
   for (const s of [-1, 1]) for (const z of [-0.19, 0.2]) { const high = z < 0 ? 0.98 : 0.74, o = (y: number): Frame => frame([s * (x - 0.005), y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]); pot(c, o(0.04), [[0, 0.036], [0.03, 0.036], [0.04, 0.024], [0.2, 0.027], [0.21, 0.035], [0.235, 0.035], [0.245, 0.025], [high - 0.13, 0.023], [high - 0.12, 0.034], [high - 0.1, 0.034], [high - 0.09, 0.016], [high - 0.075, 0.034], [high - 0.05, 0.04], [high - 0.025, 0.034], [high - 0.006, 0.014], [high, 0.001]], 20); }

@@ -16,7 +16,7 @@ import { box, circle, cut, join, once, trace, type ProfilePoint } from '../geome
 import { Blank, Builder, lerp, M } from '../geometry/mesh';
 import { stream, type Rng } from '../rng';
 import { familiesOf, type Family } from './families';
-import { brassText, ledgerText, shrineText, mottoOf, passage, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
+import { brassText, ledgerText, monumentText, shrineText, mottoOf, passage, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
 import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
 import { lay, type Estate } from './effigy';
@@ -27,6 +27,7 @@ import { buildClock, clockOf } from './clock';
 import { carveHead, headsOf } from './heads';
 import { pavementOf } from './pavement';
 import { shrine, shrineOf } from './shrine';
+import { MONUMENT, monument, TALL } from './monument';
 import { ALTAR, altarAt, nichesOf, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
@@ -225,9 +226,22 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   if (join) spots.join = { from: [wallAt - 3.1, join.y - 1.1], at: [wallAt, join.y, 2.4], zoom: 0.95 };
   if (history.events.some((e) => e.see === 'mason marks')) { const [x, y] = marks.at, s = Math.sign(x); spots['mason marks'] = { from: [s * (wallAt - 1.7), y], at: [x, y, 1.5], zoom: 1.5 }; }
 
+  // Marble monuments against the same walls, in bays without a station. They leave no room beside them for tablets.
+  const stones = new Set<string>();
+  {
+    const r = stream(p.salt, 'monuments', 'places'), free = Array.from({ length: last + p.reach - 1 }, (_, i) => i + 1 - p.reach).flatMap((bay) => ([1, -1] as const).map((side) => ({ bay, side, rank: r.next() + (bay > p.reach ? 0.35 : 0) }))).filter((q) => !taken.has(`${q.bay}/${q.side}`) && ![door, marks].some((o) => o?.bay === q.bay && o.side === q.side)).sort((a, b) => a.rank - b.rank);
+    for (const { kind, year } of history.monuments) {
+      const { half, deep, core } = MONUMENT, n = free.findIndex((q) => { const y = bayAt(p, q.bay), x = q.side * (wallAt - deep / 2); return solid.every((o) => o.lo[0] - 0.6 > x + deep / 2 || o.hi[0] + 0.6 < x - deep / 2 || o.lo[1] - 0.6 > y + half || o.hi[1] + 0.6 < y - half); }); if (n < 0) break; // clear of the font, and of whatever else stands so far out
+      const [{ bay, side }] = free.splice(n, 1), y = bayAt(p, bay), x = side * wallAt, sill = p.arms[bay > p.reach ? 'quire' : 'nave'].aisle.sill; stones.add(`${bay}/${side}`);
+      const box = (a: number, d: number, z: number, lo = 0): Box => ({ lo: [side > 0 ? x - d : x, y - a, lo], hi: [side > 0 ? x : x - side * d, y + a, z] }), cell = at(bay); solid.push(box(half, deep, sill)); if (cell.boxes.length < 2) cell.boxes.push(box(...core));
+      thing(`monument ${kind}`, [x, y, 1.4], 1.75, undefined, (b) => { const l = monumentText(p.salt, families, kind, year, TALL[kind]), words = { layer: letter(l), coat: families.indexOf(l.family) }; if (b === blank) return; const own = new Builder(); monument(own, p, kind, sill, words); b.place(own, side > 0 ? 0 : 2, [x, y, 0]); });
+      spots[{ couple: 'kneeling couple', bust: 'bust', mourner: 'mourner' }[kind]] = { from: [side * (wallAt - 2.9), y - side * 0.4], at: [x - side * 0.2, y, 1.34], zoom: 1.05 };
+    }
+  }
+
   // Tablets along the aisle walls, between the bench and the sill, one or two to a bay, and to the sides of a station.
   for (let bay = -p.reach; bay <= last; bay++) for (const side of [1, -1] as const) {
-    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tablets'), n = bay === 0 && side === 1 ? 2 : [door, marks].some((q) => q?.bay === bay && q.side === side) ? 0 : r.pick(bay > p.reach ? [0, 0, 1] : [0, 1, 1, 2, 2]);
+    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tablets'), n = bay === 0 && side === 1 ? 2 : stones.has(`${bay}/${side}`) || [door, marks].some((q) => q?.bay === bay && q.side === side) ? 0 : r.pick(bay > p.reach ? [0, 0, 1] : [0, 1, 1, 2, 2]);
     for (let i = 0; i < n; i++) {
       const beside = taken.has(`${bay}/${side}`), s = beside ? (n === 1 ? r.pick([-1, 1]) : i * 2 - 1) * r.range(1.14, 1.2) : n === 1 ? r.range(-0.6, 0.6) : (i - 0.5) * r.range(1.75, 1.95), z = r.range(1.24, 1.3);
       thing(`tablet ${bay}/${side}/${i}`, [side * p.aisle.outer, bayAt(p, bay) - side * s, z], 1.1, r, (b) => tablet(new Wall(b, side, p.aisle.outer, bayAt(p, bay), s, z), r, (form, tall) => { const l = tabletText(p.salt, `bay ${bay}/${side}/tablet ${i}`, families, form, tall); return { layer: letter(l), coat: families.indexOf(l.family) }; }));
@@ -302,7 +316,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     const far = Math.min(4.4, (top - foot) * 1.25 + 0.6); spots.clock = { from: [x + far, y - 0.5], at: [x, y, z + (foot + top) * 0.5], zoom: 1 };
   }
   // Candles by two of the tombs, or by a pier if tombs are scarce.
-  const grandest = (q: Box) => q.hi[2] === 4, places = solid.filter((q) => (q.hi[0] - q.lo[0] < 1.2 || grandest(q)) && Math.abs(q.lo[0] + q.hi[0]) > 4 && Math.abs((q.lo[1] + q.hi[1]) / 2 - cy) > p.cross.half).map((q): V3 => { const side = Math.sign(q.lo[0]); return [side * (p.pier.x - (grandest(q) ? SIZE.wide + 0.3 : 1.05)), q.hi[1] + (grandest(q) ? 0 : 0.12), 0]; });
+  const grandest = (q: Box) => q.hi[2] === 4, places = solid.filter((q) => (q.hi[0] - q.lo[0] < 1.2 || grandest(q)) && Math.abs(q.lo[0] + q.hi[0]) > 4 && Math.abs(q.lo[0] + q.hi[0]) < 19 /* not a monument on the wall */ && Math.abs((q.lo[1] + q.hi[1]) / 2 - cy) > p.cross.half).map((q): V3 => { const side = Math.sign(q.lo[0]); return [side * (p.pier.x - (grandest(q) ? SIZE.wide + 0.3 : 1.05)), q.hi[1] + (grandest(q) ? 0 : 0.12), 0]; });
   for (const c of [places.find((q) => Math.abs(q[1]) < 2), places.find((q) => q[1] > 4 && q[1] < cy), places.find((q) => q[1] < -4)]) {
     if (!c) continue;
     const bay = Math.round(c[1] / p.bay), r = stream(p.salt, 'nave', `bay ${bay}`, 'candles');
