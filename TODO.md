@@ -128,4 +128,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |
 | 30, the rest: a round Norman chapter house like Worcester's, and no more smudges beside broad ribs | `5f67840` |
-| 33: a Norman cloister, with arches on pairs of shafts and a roof of oak | not committed yet |
+| 33: a Norman cloister, with arches on pairs of shafts and a roof of oak | `ce13041` |
