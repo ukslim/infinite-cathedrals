@@ -119,7 +119,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 31, first half: fourteen older stories for the windows, from Adam and Eve to Palm Sunday, finer lead round small things, and no more square in the middle of four-lobed panels | `1fe5141` |
 | 20: traces of history in the stone: pink where it burned, a join where work on the nave stopped, a walled-up door, and masons' marks | `0c470ef` |
 | 30, first half: Norman chapter houses after Bristol's, with crossed arches, woven walls and ribs with teeth | `2cda286` |
-| 31, second part: a picture for every opening in the head of a window, with the families' arms, and better tracery round them | not committed yet |
+| 31, second part: a picture for every opening in the head of a window, with the families' arms, and better tracery round them | `c26e3a4` |
 | 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |
