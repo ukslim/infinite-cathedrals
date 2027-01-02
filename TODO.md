@@ -135,4 +135,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 32, the rest: a painted and gilded panel with wings, and a wall of gold mosaic, behind some high altars | `c75b074` |
 | 34: a pulpit of one of four kinds in every building, and a lectern: an eagle, a pelican or a double desk | `1387575` |
 | 35: a clock in the north transept of two buildings in three, of four kinds, with hands that follow the sun and a moon that is tonight's | `46dfb33` |
-| 37: carved heads between the arches of nave and quire, of sixteen kinds, no two alike | not committed yet |
+| 37: carved heads between the arches of nave and quire, of sixteen kinds, no two alike | `20f0b95` |
