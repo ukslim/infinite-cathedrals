@@ -145,4 +145,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 39: marble monuments on the walls of the aisles: a kneeling couple, a bust before an obelisk, a mourner at an urn, each with an epitaph | `ae8258d` |
 | 40: a tree of Jesse in the great east window or in the Lady Chapel's: the sleeper, his vine, David, kings, prophets, Mary and Christ | `439290f` |
 | 41: ceilings of oak in place of a vault: a boarded barrel, often painted with stars, and beams with angels who hold shields, scrolls, lutes, harps and trumpets | `670551e` |
-| 42: the colours of the county's regiment, laid up in an aisle of the nave: torn silk that the sun shines through, with battle honours that read from both sides | not committed yet |
+| 42: the colours of the county's regiment, laid up in an aisle of the nave: torn silk that the sun shines through, with battle honours that read from both sides | `fb3dcc2` |
