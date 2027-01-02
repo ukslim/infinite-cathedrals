@@ -117,7 +117,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 14, second half: a chantry chapel in a transept, to walk into: the founder in its wall, an altar under the real window, saints and a fan vault | `726f753` |
 | 31, first half: fourteen older stories for the windows, from Adam and Eve to Palm Sunday, finer lead round small things, and no more square in the middle of four-lobed panels | `1fe5141` |
 | 20: traces of history in the stone: pink where it burned, a join where work on the nave stopped, a walled-up door, and masons' marks | `0c470ef` |
-| 30, first half: Norman chapter houses after Bristol's, with crossed arches, woven walls and ribs with teeth | not committed yet |
+| 30, first half: Norman chapter houses after Bristol's, with crossed arches, woven walls and ribs with teeth | `2cda286` |
 | 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |
