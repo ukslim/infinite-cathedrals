@@ -42,9 +42,9 @@ A [hatchment](https://en.wikipedia.org/wiki/Funerary_hatchment) is a neat exampl
 | Pulpit and lectern | Lectern often a brass eagle † | Built. `lectern-fowey`, `choir-carlisle`, `pulpit-boston`, `pulpit-dartmouth`, `pulpit-fotheringhay`, `pulpit-croome` |
 | Organ case | Painted front, pipes in towers and flats | `organ-ely` |
 | Ironwork | Tomb railings, screens, hinges | `font-canterbury` |
-| Clock | Astronomical dial, or an iron frame without a dial | `clock-exeter`, `clock-salisbury` |
+| Clock | Astronomical dial (built), or an iron frame without a dial | `clock-exeter`, `clock-salisbury` |
 
-The Salisbury clock is [thought to date from about 1386](https://en.wikipedia.org/wiki/Salisbury_Cathedral_clock) and still runs. Clocks are the one thing in a medieval interior that moves, so animate them to the visitor's own time.
+The Salisbury clock is [thought to date from about 1386](https://en.wikipedia.org/wiki/Salisbury_Cathedral_clock) and still runs. Clocks are the one thing in a medieval interior that moves, so they are made to move: ours go by the sun outside, which the visitor can set.
 
 ## Floors
 

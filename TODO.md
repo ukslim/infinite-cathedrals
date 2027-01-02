@@ -1,6 +1,6 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **35**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **37**. Sizes compare items with each other.
 
 ## Order of work
 
@@ -34,6 +34,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Round chapter houses**, in about one building in ten: one pier, round walls, crossed arches.
 - **Norman cloisters**, in about one building in five: small arches on pairs of shafts, under an oak roof that leans on the wall.
 - **Pulpits and lecterns**, one of each in every building: a stone or oak goblet, Jacobean oak, inlaid dark wood or Victorian saints; and a brass or oak eagle, a pelican or a double desk, with a Bible that can be read.
+- **Clocks** in the north transept of two buildings in three: planets, stars, a Georgian face or a Victorian one. They go by the sun outside, so the slider moves the hands.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -85,6 +86,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition. Last done 2 January 2027, after the round chapter houses: three more buildings, eight views of each, nothing broken. The time before, all high altars were much alike, which led to 32; this time it was the cloisters, which led to 33 |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (865 since the cloister), but only an imitation phone had confirmed it. It runs there now, but twice the stations were black squares; they are now painted again when a worker is lost, which only an imitation phone has confirmed. On John's iPad, Safari and Chrome both stopped at "Fragment library could not be created": older WebKit refuses a shader that is given a switch it does not use. Fixed: John says it works on the iPad now. The cloister has been tried on neither. Unknown: how long phones load, how fast they draw. WebKit takes about 0.4 s to compile each of some 80 shaders even on the Mac, so a first visit on an iPad may be slow |
+| 36 | **The works of a clock**: an iron frame on the floor, as at Salisbury, with wheels that turn | Medium | The wheels would be the first solid things to move, and need turning in the shader |
 
 ## Done
 
@@ -131,3 +133,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 33: a Norman cloister, with arches on pairs of shafts and a roof of oak | `ce13041` |
 | 32, the rest: a painted and gilded panel with wings, and a wall of gold mosaic, behind some high altars | `c75b074` |
 | 34: a pulpit of one of four kinds in every building, and a lectern: an eagle, a pelican or a double desk | `1387575` |
+| 35: a clock in the north transept of two buildings in three, of four kinds, with hands that follow the sun and a moon that is tonight's | `46dfb33` |
