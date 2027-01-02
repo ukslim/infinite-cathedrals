@@ -139,4 +139,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 35: a clock in the north transept of two buildings in three, of four kinds, with hands that follow the sun and a moon that is tonight's | `46dfb33` |
 | 37: carved heads between the arches of nave and quire, of sixteen kinds, no two alike | `20f0b95` |
 | 38: the shrine of the local saint behind the high altar, broken and mended, spared, or only a candle on the floor | `41f7f04` |
-| 39: marble monuments on the walls of the aisles: a kneeling couple, a bust before an obelisk, a mourner at an urn, each with an epitaph | not committed yet |
+| 39: marble monuments on the walls of the aisles: a kneeling couple, a bust before an obelisk, a mourner at an urn, each with an epitaph | `ae8258d` |
