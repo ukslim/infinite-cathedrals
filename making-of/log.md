@@ -453,3 +453,12 @@ The oldest chapter house with a pier in the middle is at Worcester, of about 112
 - The ribs had been hiding the seams. `62-round-3-daylight-in-the-seams`: a few bright dashes high in the vault, found by the check that compares the picture with and without hidden parts. Two surfaces that meet along a curve part by a hair once each is made plainer for a distance. A narrow strip now lies behind every seam.
 - `62-round-4-smudges-in-the-store`, above before and below after: black smudges beside the ribs. Light is worked out on a grid of 15 cm, and where a broad rib runs close to the vault, two or three cells of air were shut in between them and taken for solid stone. Such small pockets now count as air.
 - `62-round-5-finished`
+
+### A Norman cloister
+Three more buildings looked over, and nothing was broken, but all three had the same cloister, with fans. That was chance, for there were four kinds of vault. Yet none was older than 1262, and real ones began as something else: a low wall with small round arches on pairs of shafts, and an oak roof leaning on the church. In England only pieces are left, at Canterbury, Norwich and Reading. Here one building in five still has it whole.
+- `63-pentice-0-first`: right almost at once, apart from the crossed arches on the back wall, which broke off at every bay. They now run on from one bay into the next.
+- `63-pentice-1-light-through-the-boards`: white slits and glowing walls under the roof. The cloister's stored light has one layer of points to every 60 cm of height, and here the open sky lay 15 cm above the dark side of the boards, so the two were blended. Now the air over the roof counts as closed, what stands up there takes its light straight from the sky, and the points above the boards borrow from those below.
+- After that one white line was left, along the last two centimetres of wall. Each point looks up its light 22 cm out from the wall, and there that was already through the roof.
+- The boards of two walks had speckles for grain: the shader turned the grain of everything that nearly lay flat to run along the church, whichever way the board went. Sloping boards now have it level.
+- A roof without a vault has no reason to be cut off where the next passage begins, so there is now a wall with an arch in it. The first rib of the passage stuck through that wall like a tooth.
+- `63-pentice-2-marble-pairs`, `63-pentice-3-garden`, `63-pentice-4-finished`

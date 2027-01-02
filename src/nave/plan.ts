@@ -33,11 +33,11 @@ export interface Chapter {
 }
 /** The cloister: four vaulted walks round a square garden, south of the nave. It is reached from the chapter house's passage by way of a slype, a dark walk with walls on both sides. */
 export interface Cloister {
-  style: 'early' | 'decorated' | 'perp'; /** Middle of the garden. */ x: number; y: number;
+  /** The Norman one has an arcade on pairs of shafts and a roof of oak: see `pentice.ts`. */ style: Style; /** Middle of the garden. */ x: number; y: number;
   /** Width of a walk, which is also the length of its bays; how many bays to a side; from the middle to the inner face of the arcade; and how thick that is. */ wide: number; bays: number; half: number; thick: number;
   /** The slype: ends along y, and where along x it and the doorway to it have their middle. */ slype: [number, number]; mid: number;
   /** Openings to the garden: the arch, the low wall under it, and the stonework in it. */ arch: Arch; sill: number; bars: Bars;
-  vault: 'four' | 'star' | 'net' | 'fan'; spring: number; ridge: number; /** Foot of the parapet, and top of the wall at the back, where the roof ends. */ eaves: number; back: number;
+  /** With a vault of `oak` there is none, but a roof that leans on the wall at the back, where it is `ridge` high. */ vault: 'four' | 'star' | 'net' | 'fan' | 'oak'; spring: number; ridge: number; /** Only under oak: small arches to a bay, whether those on the back wall cross, and whether the shafts are of marble. */ arches: number; crossed: boolean; marble: boolean; /** Foot of the parapet, and top of the wall at the back, where the roof ends. */ eaves: number; back: number;
   /** Whether a spire stands on the tower, which can be seen from the garden. */ spire: boolean;
 }
 /** The Lady chapel: one vaulted room without aisles, beyond the east wall and joined to it by a low passage, so that the great window over the altar keeps its light. Heights and widths are from its own axis. */
@@ -165,9 +165,9 @@ function cloisterOf(salt: string, { style, fan }: History['cloister'], h: Chapte
   // The passage of the chapter house is one bay of the grid: the slype runs on from it, and the north walk from that.
   const g = stream(salt, 'cloister', 'plan'), [x0, x1] = h.passage.map((x) => x + h.x), wide = x1 - x0, bays = 7, half = (bays * wide) / 2, thick = 0.42, end = h.y - h.narrow - 2 * h.thick, start = end - 3 * wide, spring = 2.25, rise = wide * 0.72 + 0.04, ridge = spring + rise;
   // The openings keep clear of the walls that meet them in the corners of the garden. Their arches run side by side with those of the vault.
-  const a = wide / 2 - thick - 0.1, R = ((wide / 2) ** 2 + rise ** 2) / wide, arch: Arch = style === 'perp' ? fourCentred(a, spring + 0.62) : { a, r: R - (wide / 2 - a), spring };
+  const old = style === 'norman', lots = g.aside((r) => ({ arches: r.pick([3, 3, 2]), crossed: r.chance(0.7), marble: r.chance(0.3) })), a = wide / 2 - thick - 0.1, R = ((wide / 2) ** 2 + rise ** 2) / wide, arch: Arch = old ? { a: 0.76, r: 0.76, spring: 1.74 } : style === 'perp' ? fourCentred(a, spring + 0.62) : { a, r: R - (wide / 2 - a), spring };
   const bars: Bars = style === 'perp' ? { kind: 'panel', lights: g.pick([4, 4, 3]) } : style === 'early' ? { kind: 'geometric', lights: g.pick([4, 4, 2]) } : { kind: g.pick(['reticulated', 'intersecting', 'geometric', 'reticulated'] as const), lights: 3 };
-  return { style, x: x1 + half, y: start - wide - half, wide, bays, half, thick, slype: [start, end], mid: (x0 + x1) / 2, arch, sill: 0.72, bars, vault: style === 'early' ? 'four' : style === 'decorated' ? 'star' : fan ? 'fan' : 'net', spring, ridge, eaves: ridge + 0.32, back: ridge + 1.75, spire: spired };
+  return { style, x: x1 + half, y: start - wide - half, wide, bays, half, thick, slype: [start, end], mid: (x0 + x1) / 2, arch, sill: old ? 0.6 : 0.72, bars, ...lots, vault: old ? 'oak' : style === 'early' ? 'four' : style === 'decorated' ? 'star' : fan ? 'fan' : 'net', spring, ridge, eaves: ridge + 0.32, back: ridge + 1.75, spire: spired };
 }
 function ladyOf(salt: string, { style, side }: History['lady'], /** The inner face of the east wall. */ wall: number, /** Whether the altar leaves room to walk behind it. */ free: boolean, aisle: number): Lady {
   const g = stream(salt, 'lady', 'plan'), half = g.range(4.1, 4.8), bays = g.pick([3, 3, 4]), bay = g.range(4.5, 5.1), thick = 0.3, long = g.range(2.6, 3.3), fan = style === 'perp' && g.chance(0.55), h = bay / 2, spring = g.range(6.9, 7.6), rise = half * (style === 'perp' ? g.range(1.0, 1.12) : g.range(1.26, 1.42)), ridge = spring + rise, across = ridge - (fan ? 0 : 0.12), along = ridge - (fan ? 0.6 : 0.35);

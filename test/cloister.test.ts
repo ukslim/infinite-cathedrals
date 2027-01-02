@@ -19,7 +19,7 @@ const sound = (b: Builder) => {
 const moved = (q: { quarters: number; at: [number, number] }) => { const c = [1, 0, -1, 0][q.quarters], s = [0, 1, 0, -1][q.quarters]; return ([x, y, z]: V3): V3 => [c * x - s * y + q.at[0], s * x + c * y + q.at[1], z]; };
 
 describe('cloister', () => {
-  it('comes with every kind of vault', () => { expect(kinds.map(({ p }) => p.cloister.vault).sort()).toEqual(['fan', 'four', 'net', 'star']); });
+  it('comes with every kind of vault', () => { expect(kinds.map(({ p }) => p.cloister.vault).sort()).toEqual(['fan', 'four', 'net', 'oak', 'star']); });
   it('stands clear of the church and the chapter house', () => { for (const { s, p } of plans) { const k = p.cloister, h = p.chapter; expect(k.x - k.half - k.wide - 0.5, s).toBeGreaterThan(p.cross.gable - 0.5); expect(k.slype[1], s).toBeCloseTo(h.y - h.narrow - 2 * h.thick, 5); expect(k.y + k.half + k.wide + 0.5, s).toBeLessThan(h.y - h.corner - 1.2); } });
   it.each(kinds.map((q) => [q.s, q] as const))('is sound in every triangle, keeps the weather out, and lets light in: %s', (_, { s, p }) => {
     const k = p.cloister, made: Partial<Record<MeshName, { stone: Builder; blockers: Builder }>> = { walk: buildWalk(p), walkDoor: buildWalk(p, true), walkPier: buildWalkPier(p), corner: buildCorner(p), gate: buildCorner(p, true), slype: buildSlype(p), garth: buildGarth(p) }, parts = layout(p).filter((q) => q.kind === 'walk');

@@ -22,7 +22,7 @@ export interface History {
   /** The carved wall behind the high altar, and when it was put right, if it was: its niches are painted again then, and it has more candles. */ altar: { /** The medieval wall of niches, or what came in its place: curtains between gilded posts, a stone canopy on columns, or oak with columns and a pediment. */ kind: 'niches' | 'riddels' | 'ciborium' | 'classical'; style: 'decorated' | 'perp'; year: number; restored?: number; /** Old saints in the upper row that were missed: which side of the middle, how far along, and who. */ spared: Niche[]; /** New ones for the lower row, and when they came. */ saints?: { year: number; who: Niche[] } };
   /** The organ, and where it stands: on the screen, unless a cross has that place. */ organ: { style: 'classical' | 'gothic'; year: number; place: 'screen' | 'north' };
   /** The house where the canons met, beyond the south transept. */ chapter: { style: Style; year: number; /** Whether its vault stands on a pier in the middle. */ pier: boolean; /** Eight, or ten as at Lincoln, or four: a long hall, as most of them were. */ sides: 4 | 8 | 10; /** Over a hall: a vault, or a wagon roof of oak. */ oak: boolean };
-  /** The cloister, whether its vault is made of fans, and what lies in the middle of its garden: the stump of a cross, a well, or a labyrinth in the grass. */ cloister: { style: 'early' | 'decorated' | 'perp'; year: number; fan: boolean; garth: 'cross' | 'well' | 'maze' };
+  /** The cloister, whether its vault is made of fans, and what lies in the middle of its garden: the stump of a cross, a well, or a labyrinth in the grass. */ cloister: { style: Style; year: number; fan: boolean; garth: 'cross' | 'well' | 'maze' };
   /** The year a spire was put on the tower, if it has one still. */ spire?: number;
   /** The chapel of Our Lady, beyond the east wall: what is in its side windows and in the one over its altar, and what stands over the altar: a new work, what was left of the old, or Mary as she used to be carved: crowned, with the child on her arm, on a throne, or with her dead son. Some of those are old, and were `found` again. */ lady: { style: 'early' | 'decorated' | 'perp'; year: number; glass: 'clear' | 'old' | 'broken'; east: 'star' | 'old' | 'broken'; figure: { kind: 'new' | 'broken' | 'queen' | 'throne' | 'pity'; year: number; found?: number }; /** Which aisle it opens from, where the altar leaves no way through the middle. */ side: 1 | -1 };
   /** The bishop's throne: a seat, and what is over it, which may be centuries younger. */ throne: { seat: Seat; year: number; over: Cover; raised: number };
@@ -197,13 +197,22 @@ function housed(h: History, g: Rng): History {
 }
 /** And somewhere to walk when it rained. */
 function enclosed(h: History, g: Rng): History {
-  const style = g.pick(['early', 'decorated', 'decorated', 'perp', 'perp', 'perp'] as const), year = style === 'early' ? g.int(1262, 1284) : style === 'decorated' ? g.int(1292, 1347) : g.int(1364, 1488), fan = style === 'perp' && g.chance(0.5), garth = g.pick(['cross', 'cross', 'well', 'maze'] as const);
+  let style: Style = g.pick(['early', 'decorated', 'decorated', 'perp', 'perp', 'perp'] as const), year = style === 'early' ? g.int(1262, 1284) : style === 'decorated' ? g.int(1292, 1347) : g.int(1364, 1488), fan = style === 'perp' && g.chance(0.5);
+  // In a few, the first one still stands, oak roof and all.
+  const [kept, when, which] = g.aside((r) => [r.chance(0.25), r.int(1138, 1172), r.int(0, 2)] as const), old = kept && h.events[0].year < 1135; if (old) { style = 'norman'; year = when; fan = false; }
+  const garth = g.pick(['cross', 'cross', 'well', 'maze'] as const);
   h.cloister = { style, year, fan, garth };
-  h.events.push({ year, see: 'cloister', text: g.pick([
+  const first = [
+    `A cloister is built, with small round arches on pairs of shafts and a roof of oak. It is meant to do until there is money for a better one.`,
+    `The monks are given a covered walk round a garden, so low that the abbot has to take his hat off. The roof leans on the church, and the church, some say, on the roof.`,
+    `Masons set up ${g.aside((r) => r.int(7, 9)) * 20} small shafts round a garden, no two capitals quite alike and all of them paid for by the piece.`,
+  ][which], text = g.pick([
     `A cloister is finished on the south side, after ${g.int(9, 31)} years. ${fan ? 'Its vault opens like fans, and visitors walk into one another looking up.' : 'The carvers are told that they may put what they like on the vault, and do.'}`,
     `The canons are given a covered walk on four sides of a garden. They are asked not to grow vegetables in it, or to run.`,
     `A cloister is built where the ${g.pick(['fish pond', 'bishop\'s orchard', 'masons\' yard'])} was. ${fan ? 'The vault is of a new sort, and nobody can say what holds it up.' : 'The garden is for contemplation, and the north walk, which gets the sun, is for everything else.'}`,
-  ]) });
+  ]);
+  h.events.push({ year, see: 'cloister', text: old ? first : text });
+  if (old) h.events.push({ year: 1380 + (when % 97), see: 'cloister', text: ['There is talk of pulling the old cloister down and building one with a vault. The money goes on the tower.', 'A new cloister is drawn on parchment, with fans. The parchment is later used to mend a drum.', 'The bishop calls the cloister a cow-shed and offers to replace it. Nothing comes of this.'][which] });
   if (garth === 'cross') h.events.push({ year: g.int(1643, 1646), see: 'garden', text: g.pick(['The cross in the cloister garden is pulled down with a rope. The rope breaks twice.', 'The top of the garden cross is knocked off. The steps are left, being useful to sit on.']) });
   if (garth === 'well') h.events.push({ year: g.int(1702, 1788), see: 'garden', text: g.pick(['The well in the cloister garden is given a lid, after the business with the precentor\'s dog.', 'The garden well is tasted by a physician, who recommends it for the gout, and is not seen again.']) });
   if (garth === 'maze') h.events.push({ year: g.int(1996, 2019), see: 'garden', text: g.pick(['A labyrinth of stone is laid in the grass of the cloister. It has one path and no wrong turnings, which some find a relief.', 'A labyrinth is set in the cloister lawn. The gardener asks who will be mowing it.']) });

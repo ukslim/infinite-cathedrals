@@ -467,7 +467,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       return Surface(mix(bare, faded, select(kept * 0.9, 0.0, in.layer > 7)), select(0.8, 0.45, (in.layer & 3) == 3), scarred(p, n, px, 0.35)); // 8 is bare stone
     }
     case 21u, 22u: {
-      let level = normalize(vec3f(-n0.y, n0.x, 0.0) + vec3f(0.0, 1e-3, 0.0)); let grain = select(vec3f(0.0, 0.0, 1.0), select(level, vec3f(0.0, 1.0, 0.0), abs(n0.z) > 0.7), (in.layer & 1) == 1); let o = oak(p, grain, px, abs(dot(n0, grain)));
+      let level = normalize(vec3f(-n0.y, n0.x, 0.0) + vec3f(0.0, 1e-3, 0.0)); let grain = select(vec3f(0.0, 0.0, 1.0), select(level, vec3f(0.0, 1.0, 0.0), abs(n0.z) > 0.97), (in.layer & 1) == 1); let o = oak(p, grain, px, abs(dot(n0, grain)));
       let dust = in.wear * clamp(1.0 - in.open, 0.0, 1.0); var c = o.colour * mix(1.0, 0.5, dust) * (0.85 + 0.35 * noise(p * 2.3)); var r = o.rough + 0.2 * dust;
       if (in.material == 22u) {
         let g = vec2f(in.uv.x * 5.0, in.uv.y / 0.13 + 0.5 * f32(i32(floor(in.uv.x * 5.0)) & 1)); let f = (fract(g) - 0.5) * 0.13; let l = length(f); let star = 0.012 + 0.015 * pow(abs(cos(atan2(f.y, f.x) * 3.0)), 3.0);
@@ -531,7 +531,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   c *= 0.93 + 0.14 * noise(vec3f(p.xy * 0.9, p.z * 0.35)); // damp, soot and cleaning
   if (WALK) {
     // Out of doors: lichen in spots, black where rain never washes, and green low down and wherever it stays wet.
-    let coat = noise(p * 1.7 + 11.0) * 0.55 + noise(p * 8.0) * 0.3 + noise(p * 33.0) * 0.15; let away_ = max(abs(p.x - F.garth.x), abs(p.y - F.garth.y)) - F.garth.z; let bare_ = smoothstep(0.75, 0.05, away_) + smoothstep(5.6, 6.6, p.z);
+    let coat = noise(p * 1.7 + 11.0) * 0.55 + noise(p * 8.0) * 0.3 + noise(p * 33.0) * 0.15; let away_ = max(abs(p.x - F.garth.x), abs(p.y - F.garth.y)) - F.garth.z; let bare_ = smoothstep(0.75, 0.05, away_) + smoothstep(4.75, 5.0, p.z);
     let old = clamp(bare_, 0.0, 1.0); let run = noise(vec3f(p.xy * 2.3, p.z * 0.22) + 5.0) * 0.55 + noise(vec3f(p.xy * 11.0, p.z * 0.7)) * 0.3 + noise(vec3f(p.xy * 43.0, p.z * 3.0)) * 0.15;
     c *= mix(1.0, 0.8 + 0.4 * coat, old); c = mix(c, vec3f(dot(c, vec3f(0.33))) * vec3f(1.02, 1.0, 0.95), 0.4 * old); // weathered grey
     c *= 1.0 - old * (0.34 * smoothstep(0.46, 0.76, run) + 0.5 * (1.0 - clamp(in.open, 0.0, 1.0)));

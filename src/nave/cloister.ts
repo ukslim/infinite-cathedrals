@@ -13,6 +13,7 @@ import { frame } from './memorials';
 import { drawTracery, foiled, plainCapital, traceryOf, trefoil } from './parts';
 import type { Cloister, Plan } from './plan';
 import { base as baseOf, corner, rib, slab, SLIM, string } from './profiles';
+import { arcade, backWall, oakRoof, valley } from './pentice';
 import { crocket, flat, follow, onWall, pinnacle, scaled } from './tabernacle';
 import { fan, vault } from './vaults';
 
@@ -58,10 +59,17 @@ function vaulted(b: Builder, k: Cloister, sites: Site[], alone = false, plain = 
 const bossAt = (p: V3, address: string, scale: number): Site => ({ address, kind: 'boss', at: [p[0], p[1], p[2] - 0.12 * scale - 0.03], yaw: 0, scale, marble: false, core: [0, 0, 0], slab: 0 });
 const paving = (b: Builder, x0: number, x1: number, y0: number, y1: number) => b.grid(4, 4, M.floor, (i, j) => { const x = lerp(x0, x1, i / 3), y = lerp(y0, y1, j / 3); return { p: [x, y, 0], n: [0, 0, 1], u: x, v: y, open: 1 }; });
 /** Slope of the lead, from the parapet to the wall at the back. */
+/** The slype always has a vault. Where the walks have none, its walls are theirs all the same. */
+const old = (k: Cloister) => k.vault === 'oak';
 const roofAt = (k: Cloister, x: number) => lerp(k.eaves + 0.06, k.back, (x + k.thick - 0.2) / (k.wide + 0.3 + k.thick - 0.2));
 
 /** One bay. In the middle of each side the opening goes down to the ground. */
 export function buildWalk({ cloister: k }: Plan, door = false): Bay {
+  if (old(k)) {
+    const b = new Builder(), blockers = new Builder(), w = k.wide, h = w / 2, wall = new Builder(); arcade(b, k, door, sideOf(k.thick), REACH); backWall(wall, k, h, k.ridge + OVER); b.place(wall, 0, [w, 0]);
+    oakRoof(b, blockers, k, [h]); paving(b, -k.thick - (door ? 0.02 : -0.1), w, -h, h); blockers.rect([w + 0.36, -h, -0.2], [0, w, 0], [0, 0, k.back], [1, 0, 0], M.blocker); blockers.rect([-k.thick, -h, -0.12], [w + k.thick + 0.4, 0, 0], [0, w, 0], [0, 0, -1], M.blocker);
+    return { stone: b, blockers, sites: [] };
+  }
   const b = new Builder(), blockers = new Builder(), sites: Site[] = [], w = k.wide, h = w / 2, t = k.thick, sill = door ? 0 : k.sill, hole = [{ y: 0, arch: k.arch, out: REACH, sill }], wall = new Builder();
   b.wear = 0.35; b.wall(0, 1, -h, h, 0, k.ridge + OVER, hole); b.wear = 0.55; b.wall(-t, -1, -h, h, 0, k.eaves, hole);
   b.arch(sideOf(t), k.arch, -t / 2, 1, 0, M.dressed, sill);
@@ -91,23 +99,37 @@ function parapet(b: Builder, k: Cloister, y0: number, y1: number) {
 }
 /** A buttress between two bays, on the side of the garden. */
 export function buildWalkPier({ cloister: k }: Plan): Bay {
+  if (old(k)) { const b = new Builder(); b.wear = 0.6; frame(b, flat([[0.06, 0], [0.06, 0.24], [0, 0.34], [0, 2.3], [-0.07, 2.42], [-0.3, 2.44]]), [-k.thick, 0, 0], 0.13, 0.17, M.ashlar); return { stone: b, blockers: new Builder(), sites: [] }; }
   const b = new Builder(), top = k.eaves - 0.35, x = -k.thick - 0.12; b.wear = 0.6;
   frame(b, flat([[0.12, 0], [0.12, 0.42], [0.06, 0.52], [0.06, k.spring - 0.1], [0, k.spring + 0.2], [0, top - 0.3], [-0.14, top + 0.25]]), [x, 0, 0], 0.26, 0.17, M.ashlar);
   if (k.style === 'perp') pinnacle(b, [x + 0.12, 0, top - 0.1], 0.1, 0.85, 0.75, M.dressed, 3);
   if (k.style === 'decorated') for (const s of [-1, 1]) crocket(b, [x - 0.18, s * 0.04, top + 0.06], [-0.8, s * 0.3, 0.2], [0, 0, 1], 0.12);
   b.wear = 0; return { stone: b, blockers: new Builder(), sites: [] };
 }
+/** The same without a vault: where the slype comes in, its own begins behind an arch. */
+function oldCorner(k: Cloister, through: boolean): Bay {
+  const b = new Builder(), blockers = new Builder(), w = k.wide, h = w / 2, t = k.thick, top = k.ridge + OVER, wall = new Builder(); backWall(wall, k, h, top); if (!through) b.place(wall, 0, [w, h]); b.place(wall, 1, [h, w]);
+  valley(b, blockers, k); paving(b, -0.1, w, -0.1, w); b.wear = 0.4; b.block([-t + 0.02, -t + 0.02, 0], [0.03, 0.03, 2.9], M.dressed);
+  if (through) {
+    const a = h - REACH - 0.02, arch: Arch = { a, r: a, spring: 2.05 }, thick = 0.38, hole = [{ y: h, arch, out: REACH, sill: 0 }]; stub(b, w); /* far enough out to hide the first rib of the slype */ b.wall(w - 0.11, -1, 0, w, 0, top, hole); b.wall(w - 0.11 + thick, 1, 0, w, 0, top, hole); b.arch(sideOf(thick), arch, w - 0.11 + thick / 2, 1, h, M.dressed, 0);
+    blockers.rect([w + 0.36, 0, 3.6], [0, w, 0], [0, 0, k.back - 3.6], [1, 0, 0], M.blocker);
+  } else blockers.rect([w + 0.36, 0, -0.2], [0, w + 0.4, 0], [0, 0, k.back], [1, 0, 0], M.blocker);
+  blockers.rect([0, w + 0.36, -0.2], [w + 0.4, 0, 0], [0, 0, k.back], [0, 1, 0], M.blocker); blockers.rect([-t, -t, -0.12], [w + t + 0.4, 0, 0], [0, w + t + 0.4, 0], [0, 0, -1], M.blocker); b.wear = 0;
+  return { stone: b, blockers, sites: [] };
+}
+/** Where the slype comes in, the benches of two walls meet round a corner that stands out into the room. */
+function stub(b: Builder, w: number) {
+  const { out, high } = SEAT, x = w - out; b.rect([x, 0, 0], [0, out, 0], [0, 0, high], [-1, 0, 0], M.ashlar); b.rect([x, out, 0], [out, 0, 0], [0, 0, high], [0, 1, 0], M.ashlar);
+  b.sweep(BENCH, 1, M.dressed, (i, { p: [q, z], n: [f, g] }) => ({ p: [w - q, i ? q : 0, high + z], n: [-f, 0, g], u: i * q })); b.sweep(BENCH, 1, M.dressed, (i, { p: [q, z], n: [f, g] }) => ({ p: [i ? w : w - q, q, high + z], n: [0, f, g], u: i * q }));
+}
 /** A corner. With `through`, the way straight on is open: there the slype comes in. */
 export function buildCorner({ cloister: k }: Plan, through = false): Bay {
   const b = new Builder(), blockers = new Builder(), sites: Site[] = [], w = k.wide, h = w / 2, wall = new Builder(), v = new Builder(), own: Site[] = [], foot = SEAT.high + 0.03;
+  if (old(k)) return oldCorner(k, through);
   blind(wall, k, h); if (!through) b.place(wall, 0, [w, h]); b.place(wall, 1, [h, w]);
   vaulted(v, k, own, true); b.place(v, 0, [0, h]); sites.push(...own.map((s) => ({ ...s, at: [s.at[0], s.at[1] + h, s.at[2]] as V3 })));
   post(b, k, 0, 0, 1, 0); b.wear = 0.4; post(b, k, 0, w, 3, foot);
-  // Where the slype comes in, the benches of two walls meet round a corner that stands out into the room.
-  if (through) {
-    const { out, high } = SEAT, x = w - out; b.rect([x, 0, 0], [0, out, 0], [0, 0, high], [-1, 0, 0], M.ashlar); b.rect([x, out, 0], [out, 0, 0], [0, 0, high], [0, 1, 0], M.ashlar);
-    b.sweep(BENCH, 1, M.dressed, (i, { p: [q, z], n: [f, g] }) => ({ p: [w - q, i ? q : 0, high + z], n: [-f, 0, g], u: i * q })); b.sweep(BENCH, 1, M.dressed, (i, { p: [q, z], n: [f, g] }) => ({ p: [i ? w : w - q, q, high + z], n: [0, f, g], u: i * q }));
-  }
+  if (through) stub(b, w);
   // In the angle between two walls, one shaft on the slant.
   { const at: V3 = [w - 0.07, w - 0.07, foot], r = 0.062, top = k.spring - 0.07; b.turn(baseOf(r, 0.5), at, M.dressed, 24); b.shaft([at[0], at[1], foot + 0.09], r, top - 0.17, M.dressed, 18); plainCapital(b, k.style, [at[0], at[1], top - 0.17], r, 0.17); b.turn(slab(0.2, 0.08), [at[0] + 0.03, at[1] + 0.03, top - 0.005], M.dressed, 40); }
   b.wear = 0; paving(b, -0.1, w, -0.1, w);
@@ -120,7 +142,7 @@ export function buildCorner({ cloister: k }: Plan, through = false): Bay {
 /** The slype: three bays with a wall on either side, from the north-east corner at y = 0 to the doorway in the chapter house's passage. x runs across it, away from the church. */
 export function buildSlype(p: Plan): Bay {
   const { cloister: k, chapter: c } = p, b = new Builder(), blockers = new Builder(), sites: Site[] = [], w = k.wide, h = w / 2, long = k.slype[1] - k.slype[0], n = Math.round(long / w), foot = SEAT.high + 0.03, one = new Builder(), own: Site[] = [], top = k.ridge + OVER;
-  const wall = new Builder(); blind(wall, k, h); one.place(wall, 0, [w, 0]); facingBack(one, 0, (on) => on.append(wall)); vaulted(one, k, own, false, true);
+  const wall = new Builder(); if (old(k)) backWall(wall, k, h, top, true); else blind(wall, k, h); one.place(wall, 0, [w, 0]); facingBack(one, 0, (on) => on.append(wall)); vaulted(one, k, own, false, true);
   for (let i = 0; i < n; i++) { const y = (i + 0.5) * w; b.place(one, 0, [0, y]); sites.push(...own.map((s) => ({ ...s, address: `slype ${i}/${s.address}`, at: [s.at[0], s.at[1] + y, s.at[2]] as V3 }))); }
   b.wear = 0.35; for (let i = 1; i <= n; i++) { const y = i * w - (i === n ? 0.13 : 0); post(b, k, 0, y, 0, foot); post(b, k, w, y, 2, foot); }
   const end = new Builder(); end.wear = 0.3; end.wall(0, -1, -h - 0.02, h + 0.02, 0, top, [{ y: 0, arch: c.door, out: c.reach, sill: 0 }]); end.arch(halfDoorway(c, -1), c.door, c.thick, 1, 0, M.dressed, 0); b.place(end, 1, [h, long]); b.wear = 0;

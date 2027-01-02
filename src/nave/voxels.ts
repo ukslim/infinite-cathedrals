@@ -1,6 +1,7 @@
 /** Marks which voxels of one bay, or of the crossing, hold stone, and which are open air that a visitor could reach. */
 import { Builder, M } from '../geometry/mesh';
 import { END_DEPTH } from './build';
+import { overRoof } from './pentice';
 import type { Plan } from './plan';
 
 export interface Voxels { dims: [number, number, number]; voxel: [number, number, number]; lo: [number, number, number]; size: [number, number, number]; cells: Uint32Array<ArrayBuffer>; air: number }
@@ -30,10 +31,10 @@ export const chapterField = ({ sides, hall, glass, passage, thick, narrow, ridge
 };
 /** The cloister with its garden and slype, about the middle of the garden. The sky over the garden counts as air. */
 export const walkField = ({ cloister: k, chapter: h }: Plan, rough = 0.15): Field => {
-  const out = k.half + k.wide + 0.5, end = k.slype[1] - k.y + 2 * h.thick;
+  const out = k.half + k.wide + 0.5, end = k.slype[1] - k.y + 2 * h.thick, [over, slope] = overRoof(k);
   return {
     lo: [-out, -out, -0.35], size: [2 * out, out + end + 0.3, k.back + 0.75], rough, wraps: false, from: [3, 3, 1.6],
-    beyond: (x, y, z) => x < -out + 0.22 || x > out - 0.22 || y < -out + 0.22 || (y > out - 0.22 && (x > -k.half + 0.25 || y > end + 0.03 || z > k.ridge + 0.4)),
+    beyond: (x, y, z) => (slope > 0 && Math.max(Math.abs(x), Math.abs(y)) > k.half - k.thick - 0.5 && z > over - 0.02 + slope * (Math.max(Math.abs(x), Math.abs(y)) - k.half + k.thick)) || x < -out + 0.22 || x > out - 0.22 || y < -out + 0.22 || (y > out - 0.22 && (x > -k.half + 0.25 || y > end + 0.03 || z > k.ridge + 0.4)),
   };
 };
 /** The Lady chapel and its passage, from the middle of the foot of its west wall. */

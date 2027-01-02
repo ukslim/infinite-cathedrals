@@ -30,6 +30,7 @@ import { Pages, PAGES } from './pages';
 import { ERRORS, fieldOf, FINE, LEAN, type Carved, type Cut } from './pieces';
 import { packPavement, pavementOf } from './pavement';
 import { packTraces, tracesOf } from './traces';
+import { overRoof } from './pentice';
 import type { Plan } from './plan';
 import { apart, meet, onLevel, Sight, type Eye } from './sight';
 import { gridOf, type Shell, type Voxels } from './voxels';
@@ -422,7 +423,7 @@ export class Nave {
   /** `film` is the size of the picture, `inner` of what is shaded, and `jitter` how far to shift it, in its own pixels. */
   private writeFrame(which: number, k: Look, sun: Sun, aspect: number, film: [number, number], inner: [number, number], jitter: [number, number]) {
     const { plan, grids } = this, key = sun.dir.join(); if (key !== this.aimedFor) { this.aimedFor = key; this.aims = all((s) => (s === 'bay' ? [] : this.aimWide(sun.dir, this.casters[s], s === 'walk' ? plan.cross.tower.ridge + 11 : Infinity))); }
-    const v = grids.bay, x = grids.cross, y = grids.walk, g0 = plan.cloister, h = plan.chapter, c = plan.cross, m = which ? -1 : 1, plane = which === 2 ? this.furniture.pool!.at[2] : 0, b = eyeOf(k, aspect), flip = (a: V3): V3 => [a[0], a[1], a[2] * m], eye: V3 = which ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, r = flip(b.right), u = flip(b.up), z = flip(b.back), ty = Math.tan(k.fov / 2), tx = ty * aspect, f = new Float32Array(FRAME / 4);
+    const [over, slope] = overRoof(plan.cloister), v = grids.bay, x = grids.cross, y = grids.walk, g0 = plan.cloister, h = plan.chapter, c = plan.cross, m = which ? -1 : 1, plane = which === 2 ? this.furniture.pool!.at[2] : 0, b = eyeOf(k, aspect), flip = (a: V3): V3 => [a[0], a[1], a[2] * m], eye: V3 = which ? [k.eye[0], k.eye[1], 2 * plane - k.eye[2]] : k.eye, r = flip(b.right), u = flip(b.up), z = flip(b.back), ty = Math.tan(k.fov / 2), tx = ty * aspect, f = new Float32Array(FRAME / 4);
     f.set(this.matrix(eye, r, u, z, tx, ty, (jitter[0] / inner[0]) * 2, (jitter[1] / inner[1]) * 2, which === 1 ? -0.4 : which ? plane + 0.004 : undefined));
     const s = sun.dir, ky = s[1] / s[0], kz = s[2] / s[0], arms = [plan, plan.arms.quire, plan.arms.crossing].map((q) => panesOf(q)), g = arms[0], { pictures } = this.furniture, names = ['nave', 'quire', 'crossing'] as const, gable = this.gables.south, sisters = this.gables.north;
     f.set([...eye, (2 * ty) / film[1], ...r, tx, ...u, ty, ...z, this.count, ...s, plan.bay, ...sun.colour, (this.count * 0.61803) % 1, ky, kz, -13 * kz - 1, 13 * kz + plan.tall + 1], 16);
@@ -433,7 +434,7 @@ export class Nave {
     const apart = (s: 'aside' | 'lady', [ax, ay]: [number, number], other: number, house: number[], pane: number[], nook: number[]) => { const { lo, size } = grids[s]; return [lo[0] + ax, lo[1] + ay, lo[2], other, ...size, 0, ...this.aims[s], ...house, ...pane, ...nook]; }, e = plan.lady, panes = ladyPanes(e), aside = h.hall ? apart('aside', [h.x, h.y], pictures.beside, [h.x, h.y, h.hall.half + h.hall.deep, h.wall], [...ladyPanes(h.hall).side, pictures.chapter], [2, h.x - h.wall, h.hall.bay, h.x + h.wall + h.hall.deep, ...ladyPanes(h.hall).east, pictures.head])
       : apart('aside', [h.x, h.y], h.sides, [h.x, h.y, h.glass, h.wall], [...chapterPane(h), pictures.chapter], Array(8).fill(0));
     f.set([...head, ...aside,
-      y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], 0, ...y.size, 0, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.glazier.numbers, ...this.fixed], 44); const from = 44 + head.length;
+      y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], over, ...y.size, slope, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.glazier.numbers, ...this.fixed], 44); const from = 44 + head.length;
     this.pages.forEach(({ slots }, i) => new Uint8Array(f.buffer).set(slots, FRAME - (2 - i) * PAGES));
     this.d.queue.writeBuffer(this.frames[which], 0, f);
     if (this.volumes.lady) { f.set(apart('lady', [e.x, e.y], pictures.lady.sides[1], [e.x, e.y + e.long / 2, e.half + e.deep, e.half], [...panes.side, pictures.lady.sides[0]], [1, e.y, e.bay, e.y + e.long + e.deep, ...panes.east, pictures.lady.east]), from); this.d.queue.writeBuffer(this.ladyFrames[which], 0, f); }

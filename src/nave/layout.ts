@@ -117,10 +117,10 @@ function cloister(p: Plan, add: (q: Part) => void) {
   for (const [q, side] of ['south', 'east', 'north', 'west'].entries()) {
     const cos = [1, 0, -1, 0][q], sin = [0, 1, 0, -1][q], from = (x: number, y: number): [number, number] => [k.x + cos * x - sin * y, k.y + sin * x + cos * y], n = (k.bays - 1) / 2;
     for (let i = -n; i <= n; i++) {
-      put(i ? 'walk' : 'walkDoor', 'walk', `${side} walk ${i}`, q, from(k.half, i * w), [-k.thick - 0.2, -w / 2 - 0.3, 0], [w + 0.5, w / 2 + 0.3, top]);
+      put(i ? 'walk' : 'walkDoor', 'walk', `${side} walk ${i}`, q, from(k.half, i * w), [-k.thick - 0.45, -w / 2 - 0.3, 0], [w + 0.55, w / 2 + 0.3, top]);
       if (i < n) put('walkPier', 'walk', `${side} walk buttress ${i}`, q, from(k.half, (i + 0.5) * w), [-k.thick - 0.6, -0.4, 0], [-k.thick + 0.3, 0.4, top]);
     }
-    put(q === 1 ? 'gate' : 'corner', 'walk', `${side} corner`, q, from(k.half, k.half), [-k.thick - 0.1, -k.thick - 0.1, 0], [w + 0.5, w + 0.5, top]);
+    put(q === 1 ? 'gate' : 'corner', 'walk', `${side} corner`, q, from(k.half, k.half), [-k.thick - 0.1, -k.thick - 0.1, 0], [w + 0.55, w + 0.55, top]);
   }
   put('slype', 'walk', 'slype', 0, [h.x + h.passage[0], k.slype[0]], [-0.5, -0.3, 0], [w + 0.5, k.slype[1] - k.slype[0] + 0.5, k.ridge + 0.4]);
   put('garth', 'walk', 'garth', 0, [k.x, k.y], [-k.half, -k.half, -0.1], [k.half, k.half, 2.4]);

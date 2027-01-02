@@ -89,8 +89,8 @@ fn armOf(y: f32) -> i32 { return select(0, 1, y > F.cross.x); }
 /** Where a height (0..1) in one arm's store is in a texture that holds both, one after the other. `edge` is half a texel, to keep them apart. */
 fn stack(z: f32, y: f32, edge: f32) -> f32 { if (F.crossStone.w < 1.5) { return z; } return 0.5 * (clamp(z, edge, 1.0 - edge) + f32(armOf(y))); }
 fn inVolume(p: vec3f, edge: f32) -> vec3f { let v = (vec3f(p.x, along_(p.y), p.z) - F.lo.xyz) / F.size.xyz; return vec3f(v.xy, stack(v.z, p.y, edge)); }
-/** Whether a place is outside the box that the cloister's light is stored for: high up, or beyond the walks. */
-fn openAir(p: vec3f) -> bool { let v = (p - F.walkLo.xyz) / F.walkSize.xyz; return any(v < vec3f(0.0)) || any(v > vec3f(1.0)); }
+/** Whether a place is outside the box that the cloister's light is stored for: high up, or beyond the walks; or over a roof of oak, which is too thin to keep what is stored above it from what is below. */
+fn openAir(p: vec3f) -> bool { if (F.walkSize.w > 0.0) { let g = abs(p.xy - F.garth.xy); let in_ = max(g.x, g.y) - F.garth.z; if (in_ > -0.5 && p.z > F.walkLo.w + F.walkSize.w * in_) { return true; } } let v = (p - F.walkLo.xyz) / F.walkSize.xyz; return any(v < vec3f(0.0)) || any(v > vec3f(1.0)); }
 fn stoneNear(p: vec3f) -> vec4f {
   if (WALK) { if (openAir(p)) { return vec4f(0.3, 0.28, 0.24, 4.0); } return textureSampleLevel(half_, filtered, (p - F.walkLo.xyz) / F.walkSize.xyz, 0.0); }
   if (ASIDE) { return textureSampleLevel(half_, filtered, (p - F.asideLo.xyz) / F.asideSize.xyz, 0.0); }

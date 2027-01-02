@@ -63,10 +63,12 @@ fn placeOf(c: vec3i) -> vec3f {
   var far = 0.0; if (F.crossStone.w > 1.5) { t.z *= 2.0; if (t.z > 1.0) { t.z -= 1.0; far = 2.0 * F.cross.y + 30.0 * F.bay; } }
   return F.lo.xyz + t * F.size.xyz + vec3f(0.0, far, 0.0);
 }
+/** Over a roof of oak. The light there is never looked up, but it would be blended with what is under the boards. */
+fn above(p: vec3f) -> bool { return WALK && F.walkSize.w > 0.0 && openAir(p); }
 @compute @workgroup_size(4, 4, 4) fn gather(@builtin(global_invocation_id) c: vec3u) {
   if (any(c >= J.dims)) { return; }
   endless = J.store == 0u;
-  let p = placeOf(vec3i(c)); let open = stoneNear(p).a;
+  let p = placeOf(vec3i(c)); let open = select(stoneNear(p).a, 0.0, above(p));
   var old = stored(vec3i(c));
   if (open < -1.2) { old = Bounce(vec4f(0.0), vec4f(0.0), vec4f(0.0)); } // out of reach of any light
   else if (open < 0.02) {
@@ -76,7 +78,7 @@ fn placeOf(c: vec3i) -> vec3f {
       var q = vec3i(c) + vec3i(i % 3, (i / 3) % 3, i / 9) - 1;
       if (J.store == 0u) { q.y = (q.y + i32(J.dims.y)) % i32(J.dims.y); }
       if (q.x < 0 || q.y < 0 || q.z < 0 || q.y >= i32(J.dims.y) || q.x >= i32(J.dims.x) || q.z >= i32(J.dims.z)) { continue; }
-      let there = placeOf(q); if ((abs(there.y - p.y) > 9.0 && J.store == 0u) || stoneNear(there).a < 0.02) { continue; }
+      let there = placeOf(q); if ((abs(there.y - p.y) > 9.0 && J.store == 0u) || stoneNear(there).a < 0.02 || above(there)) { continue; }
       let b = stored(q); sum.r += b.r; sum.g += b.g; sum.b += b.b; n += 1.0;
     }
     if (n > 0.0) { old = Bounce(sum.r / n, sum.g / n, sum.b / n); }

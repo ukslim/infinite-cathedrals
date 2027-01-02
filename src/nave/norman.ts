@@ -56,12 +56,12 @@ function zigzags(b: Builder, half: number, z0: number, z1: number, inside: (q: P
     b.grid(2, across.length, M.dressed, (i, j) => { const n = unit(cross(along, sub(point(i, Math.min(across.length - 1, j + 1)), point(i, Math.max(0, j - 1))))); return { p: point(i, j), n: n[0] > 0 ? [-n[0], -n[1], -n[2]] : n, u: 0, v: 0, open: across[j].open }; });
   }
 }
-/** Round arches that cross, from y0 to y1, each from one shaft to the next but one. */
-function crossed(b: Builder, y0: number, y1: number, { foot, cap }: ReturnType<typeof LEVELS>) {
-  const n = Math.max(2, Math.round((y1 - y0) / 0.56)), q = (y1 - y0) / n, r = 0.05, x = -0.085;
-  for (const i of range(n + 1)) { const y = y0 + i * q; b.turn(baseOf(r, 0.5), [x, y, foot - 0.06], M.dressed, 20); b.block([x - 0.1, y - 0.1, foot - 0.2], [0.01, y + 0.1, foot - 0.05], M.dressed); pillar(b, x, y, r, foot + 0.1, cap - 0.17, M.dressed, i % 2 ? (i % 4 > 1 ? 2.5 : -2.5) : 0); plainCapital(b, 'norman', [x, y, cap - 0.17], r, 0.17); }
+/** Round arches that cross, from y0 to y1, each from one shaft to the next but one. At the ends half arches run into whatever is there; or they `meet` those of the next bay, whose first shaft is then the last of this one; or only `whole` ones are made. */
+export function crossed(b: Builder, y0: number, y1: number, { foot, cap }: ReturnType<typeof LEVELS>, ends: 'cut' | 'meet' | 'whole' = 'cut') {
+  const n = ends === 'meet' ? 2 * Math.round((y1 - y0) / 1.1) : Math.max(2, Math.round((y1 - y0) / 0.56)), q = (y1 - y0) / n, r = 0.05, x = -0.085;
+  for (const i of range(ends === 'meet' ? n : n + 1)) { const y = y0 + i * q; b.turn(baseOf(r, 0.5), [x, y, foot - 0.06], M.dressed, 20); b.block([x - 0.1, y - 0.1, foot - 0.2], [0.01, y + 0.1, foot - 0.05], M.dressed); pillar(b, x, y, r, foot + 0.1, cap - 0.17, M.dressed, i % 2 ? (i % 4 > 1 ? 2.5 : -2.5) : 0); plainCapital(b, 'norman', [x, y, cap - 0.17], r, 0.17); }
   // Each goes over the one on its left and under the one on its right.
-  for (const i of range(n + 1)) { const at = (t: number): P2 => { const a = Math.PI * (1 - t); return [y0 + i * q + Math.cos(a) * q, cap + Math.sin(a) * q]; }; for (const s of stretches(at, 0, 1, 1 / 24, ([y]) => y > y0 - 0.03 && y < y1 + 0.03)) band(b, s.map(at), 3, 0.021, (j) => 0.022 + 0.024 * (1 + Math.max(-1, Math.min(1, (0.5 - s[j]) * 6)))); }
+  for (const i of range(n + 1)) { if (ends === 'whole' && (!i || i === n)) continue; const at = (t: number): P2 => { const a = Math.PI * (1 - t); return [y0 + i * q + Math.cos(a) * q, cap + Math.sin(a) * q]; }; for (const s of stretches(at, 0, 1, 1 / 24, ([y]) => y > y0 - 0.03 && y < y1 + 0.03)) band(b, s.map(at), 3, 0.021, (j) => 0.022 + 0.024 * (1 + Math.max(-1, Math.min(1, (0.5 - s[j]) * 6)))); }
 }
 /** A wall `half` metres each way, from the seats up: `rise` is the arch that the vault makes on it, and `w` its window, if it has one. */
 export function normanWall(b: Builder, l: Pick<Hall, 'ridge' | 'deep'>, half: number, line: number, rise: Arch, w: Arch | undefined, sill: number, pattern: 'woven' | 'zigzag', clear: number) {
