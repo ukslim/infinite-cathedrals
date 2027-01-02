@@ -12,14 +12,12 @@ import { Yard } from '../src/nave/yard';
 const salts = ['wells', 'york', 'ely', 'exeter', 'lincoln', 'salt 3'], look = (eye: V3, yaw = 0) => ({ eye, yaw, pitch: 0, fov: 1 });
 
 describe('things', () => {
-  it('come out the same whichever is carved first, and however often', () => {
-    for (const s of salts) {
-      const f = furnish(planOf(s)), g = furnish(planOf(s)), one = new Map(f.things.map((t) => [t.name, carveThing(f, t.name, 1)])), was = JSON.stringify([f.solid, f.bays, f.letterings]);
-      for (const t of [...g.things].reverse()) { const a = carveThing(g, t.name, 1), b = one.get(t.name)!; expect(Buffer.from(a.vertices).equals(Buffer.from(b.vertices)), `${s}: ${t.name}`).toBe(true); expect(a.index, `${s}: ${t.name}`).toEqual(b.index); }
-      expect(JSON.stringify([g.solid, g.bays, g.letterings]), s).toBe(was); expect(JSON.stringify([f.solid, f.bays, f.letterings]), s).toBe(was);
-    }
+  it.each(salts)('come out the same whichever is carved first, and however often: %s', (s) => {
+    const f = furnish(planOf(s)), g = furnish(planOf(s)), one = new Map(f.things.map((t) => [t.name, carveThing(f, t.name, 1)])), was = JSON.stringify([f.solid, f.bays, f.letterings]);
+    for (const t of [...g.things].reverse()) { const a = carveThing(g, t.name, 1), b = one.get(t.name)!; expect(Buffer.from(a.vertices).equals(Buffer.from(b.vertices)), `${s}: ${t.name}`).toBe(true); expect(a.index, `${s}: ${t.name}`).toEqual(b.index); }
+    expect(JSON.stringify([g.solid, g.bays, g.letterings]), s).toBe(was); expect(JSON.stringify([f.solid, f.bays, f.letterings]), s).toBe(was);
   });
-  it('are where the plan says they are', () => { for (const s of salts) { const f = furnish(planOf(s)); for (const t of f.things) { const { box: [lo, hi] } = carveThing(f, t.name, 4); expect(t.at.every((x, i) => lo[i] >= x - t.reach - 0.01 && hi[i] <= x + t.reach + 0.01), `${s}: ${t.name}`).toBe(true); } expect(new Set(f.things.map((t) => t.name)).size).toBe(f.things.length); } });
+  it.each(salts)('are where the plan says they are: %s', (s) => { const f = furnish(planOf(s)); for (const t of f.things) { const { box: [lo, hi] } = carveThing(f, t.name, 4); expect(t.at.every((x, i) => lo[i] >= x - t.reach - 0.01 && hi[i] <= x + t.reach + 0.01), `${s}: ${t.name}`).toBe(true); } expect(new Set(f.things.map((t) => t.name)).size).toBe(f.things.length); });
   it('may be many', () => { const p = planOf('wells'), t0 = performance.now(), f = furnish(p, 400), t = performance.now() - t0; expect(f.things.length).toBeGreaterThan(450); expect(t).toBeLessThan(150); expect(f.letterings.length).toBeGreaterThan(100); expect(furnished(p).letterings).toEqual(f.letterings.slice(0, f.letterings.length - 80)); });
 });
 
