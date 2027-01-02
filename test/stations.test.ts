@@ -41,12 +41,12 @@ describe('stations of the cross', () => {
   it('hangs in every cathedral, round the aisles in order, clear of the tablets and under the windows', () => {
     const artists = new Set<string>();
     for (const s of salts.slice(0, 10)) {
-      const p = planOf(s), f = furnished(p), c = commission(s, p.history.stations.artist), v = f.stations.verts.filter((q) => f.stations.mats[f.stations.verts.indexOf(q)] === M.station); artists.add(c.artist);
+      const p = planOf(s), f = furnished(p, (t) => !!t.pictured || (Math.abs(t.at[0]) + t.reach > p.aisle.outer - 0.2 && t.at[2] + t.reach > 0.7)), c = commission(s, p.history.stations.artist), v = f.stations.verts.filter((_, i) => f.stations.mats[i] === M.station); artists.add(c.artist);
       expect(new Set(v.map((q) => (q.layer ?? 0) & 15)).size, s).toBe(14); for (let n = 0; n < 14; n++) expect(f.spots[`station ${n + 1}`], s).toBeDefined();
       expect(Math.max(...f.stations.verts.map((q) => q.p[2])), s).toBeLessThan(p.aisle.sill - 0.2); expect(Math.min(...f.stations.verts.map((q) => q.p[2])), s).toBeGreaterThan(0.6);
       // Each is next to the one before, or across the nave from it.
       for (let n = 1; n < 14; n++) { const a = whereIs(c, n - 1), b = whereIs(c, n); expect(Math.abs(a.bay - b.bay) + (a.side === b.side ? 0 : 1), s).toBe(1); }
-      const walls = f.mesh.verts.filter((q) => Math.abs(q.p[0]) > p.aisle.outer - 0.2 && q.p[2] > 0.7 && q.p[2] < 2.1); for (const q of f.stations.verts.filter((_, i) => i % 7 === 0)) expect(walls.some((t) => Math.sign(t.p[0]) === Math.sign(q.p[0]) && Math.abs(t.p[1] - q.p[1]) < 0.012), `${s}: a tablet touches a station`).toBe(false);
+      const walls = f.mesh.verts.filter((q) => Math.abs(q.p[0]) > p.aisle.outer - 0.2 && q.p[2] > 0.7 && q.p[2] < 2.1); const taken = new Set(walls.flatMap((q) => [-1, 0, 1].map((d) => Math.sign(q.p[0]) * (10000 + Math.round(q.p[1] / 0.008) + d)))); for (const q of f.stations.verts.filter((_, i) => i % 7 === 0)) expect(taken.has(Math.sign(q.p[0]) * (10000 + Math.round(q.p[1] / 0.008))), `${s}: a tablet touches a station`).toBe(false);
     }
     expect(artists.size).toBeGreaterThan(3);
   });

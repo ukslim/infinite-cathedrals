@@ -295,8 +295,8 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   return { things, written, hung, bays, letterings, boards, families, pictures, pool, solid, spots };
 }
 
-/** The same with everything carved: the things with stations' pictures in one mesh, and the rest in another. */
-export function furnished(p: Plan): Furniture & { mesh: Builder; stations: Builder; /** Whoever lies on the tombs. */ figures: Builder } { const mesh = new Builder(), stations = new Builder(), figures = new Builder(), f = furnish(p); for (const t of f.things) t.carve(t.pictured ? stations : t.name.startsWith('effigy') ? figures : mesh); return { ...f, mesh, stations, figures }; }
+/** The same with everything carved, or `only` what is asked for, which is far quicker: the things with stations' pictures in one mesh, and the rest in another. */
+export function furnished(p: Plan, only: (t: Thing) => boolean = () => true): Furniture & { mesh: Builder; stations: Builder; /** Whoever lies on the tombs. */ figures: Builder } { const mesh = new Builder(), stations = new Builder(), figures = new Builder(), f = furnish(p); for (const t of f.things) if (only(t)) t.carve(t.pictured ? stations : t.name.startsWith('effigy') ? figures : mesh); return { ...f, mesh, stations, figures }; }
 
 /** Which of the tombs stand under canopies: in the nave, between piers, clear of the new work and the font, and not in the middle bay, where one can walk round a plain one. */
 function shelter(p: Plan, newBay: number | undefined, not: number[]) {
