@@ -22,6 +22,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Windows**: old stories and saints in the manner of each century, Victorian ones, and broken glass made of pieces of them.
 - **Older figures of Mary** over the altar of the Lady Chapel: crowned with the child on her arm, on a throne, or with her dead son. She is in the windows too, in blue.
 - **Wall paintings**: St Christopher five metres high, the Passion in six scenes, and painted piers in a Norman nave.
+- **Brasses** in the floor: knights, ladies and bishops, and the shapes of those that were stolen.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -67,7 +68,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 12 | **Brasses** | Medium | Engraved figures set flush in a dark slab, and the empty shapes of those that were stolen. What is left of "flat figures": the wall paintings are done. The cartoons (`glass/cartoon.ts`) have lines ready to be engraved |
 | 31 | **More stories for the glass** | Medium | The windows tell only the fourteen scenes of the Stations of the Cross. Old windows had Noah, the Magi, miracles, and the life of the saint of the place. Also glass cut to fit the small openings of the stonework at the head of a window, as the rose windows have |
 | 14 | **Grander tombs**: canopied tombs, a chantry chapel | Medium | `tabernacle.ts` has the parts |
 
@@ -111,4 +111,5 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 11, second part: whole saints in the niches behind the high altar, known by what they hold | `0c91d55` |
 | 22, 23 and 28: windows with saints and stories drawn from our own figures, in the manner of 1200, 1320, 1420 and the Victorians; sharp at any zoom; deeper colour | `9b1e717` |
 | 29: Mary as she used to be carved: crowned, enthroned, or with her dead son; old ones found again, and Victorian ones | `cad9a7a` |
+| 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | not committed yet |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |

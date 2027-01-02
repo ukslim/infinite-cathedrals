@@ -6,7 +6,7 @@ import type { V3 } from '../capital';
 import { Builder, cross, dot, lerp, unit, type Material } from '../geometry/mesh';
 import { bell, Carver, clamp, fold, line, mitre, noise, shade, SLAB, smooth, trunk } from '../people/carver';
 import { model, type Lump } from '../people/clay';
-import { BLESSING, handOf, headOf, HOLDING, PRAYING, somebody, weather, type Kind } from '../people/face';
+import { BLESSING, handOf, headOf, HOLDING, PRAYING, somebody, strokesOf, weather, type Kind } from '../people/face';
 import type { Rng } from '../rng';
 
 /** How tall they are. */
@@ -15,22 +15,22 @@ export const TALL = 1.74;
 const EYES: V3 = [0, 1.6, 0.035];
 
 /** How much is left of what sticks out. */
-interface Harm { nose: boolean; hands: boolean; eyes: boolean }
+interface Harm { nose: boolean; hands: boolean; eyes: boolean; /** Somebody will draw them, with their eyes open. */ drawn?: boolean }
 /** Puts the head in its place: nodding a little, because there is a cushion under it. */
 const NOD = 0.16, NECK: V3 = [0, -0.13, -0.07], head = (p: V3): V3 => { const c = Math.cos(NOD), s = Math.sin(NOD), y = p[1] - NECK[1], z = p[2] - NECK[2]; return [p[0], EYES[1] + NECK[1] + y * c - z * s + 0.012, EYES[2] + NECK[2] + y * s + z * c]; };
 function face(c: Carver, kind: Kind, harm: Harm, keep: (p: V3) => boolean) {
-  const { g } = c, who = somebody(g, kind); who.shut = g.chance(0.62) ? 1 : g.range(0, 0.35); who.grieving = g.range(0, 0.45); who.smiling = g.range(0, 0.3);
+  const { g } = c, who = somebody(g, kind); who.shut = g.chance(0.62) ? 1 : g.range(0, 0.35); who.grieving = g.range(0, 0.45); who.smiling = g.range(0, 0.3); if (harm.drawn) who.shut = 0.1; c.mark('skin');
   const s = headOf(who), { p } = s, seed = g.range(0, 90);
   // Whoever passed has touched the nose. Some did it with a hammer.
   let tip = -1; for (let i = 0; i < p.length; i += 3) if (tip < 0 || p[i + 2] > p[tip + 2]) tip = i; const flat = p[tip + 2] - 0.021, [nx, ny] = [p[tip], p[tip + 1] + 0.008];
   weather(s, Math.round(1 + c.wear * 5), (x, y, z) => 0.35 + 0.65 * smooth(-0.02, 0.04, z) + 0 * x * y);
   if (harm.nose) for (let i = 0; i < p.length; i += 3) { const d = Math.hypot(p[i] - nx, (p[i + 1] - ny) * 0.62), top = flat + 0.006 * (noise(p[i] * 160 + seed, p[i + 1] * 160) - 0.5) + 0.25 * (p[i + 1] - ny); if (d < 0.026 && p[i + 2] > top) p[i + 2] = lerp(top, p[i + 2], smooth(0.016, 0.026, d)); }
-  c.skin(s, head, false, keep);
+  c.skin(s, head, false, keep); if (harm.drawn) c.strokes.push(...strokesOf(s).map((q) => ({ ...q, pts: q.pts.map(head) })));
 }
 /** Two hands, joined at the breast and pointing up from it; or the stumps of them. */
 const WRIST: V3 = [0.021, 1.19, 0.185], UP = unit([0, 0.5, 0.87]);
 function praying(c: Carver, harm: Harm) {
-  const s = handOf(PRAYING), thumb: V3 = [0, UP[2], -UP[1]], left = harm.hands ? c.g.range(0.012, 0.05) : 1; weather(s, Math.round(1 + c.wear * 3));
+  c.mark('skin'); const s = handOf(PRAYING), thumb: V3 = [0, UP[2], -UP[1]], left = harm.hands ? c.g.range(0.012, 0.05) : 1; weather(s, Math.round(1 + c.wear * 3));
   for (const e of [1, -1]) { c.skin(s, ([f, t, n]) => [e * (WRIST[0] + 0.001 - n * 0.92 - 0.004), WRIST[1] + UP[1] * f + thumb[1] * t, WRIST[2] + UP[2] * f + thumb[2] * t], e < 0, (p) => p[0] > -0.045 && p[0] < left); if (left < 1) c.break_([e * (WRIST[0] - 0.005), WRIST[1] + UP[1] * (left - 0.004), WRIST[2] + UP[2] * (left - 0.004)], UP, 0.03, 0.044); }
 }
 /** Cushions under the head: square, plump, with a tassel at each corner. The upper one is often set cornerwise. */
@@ -78,33 +78,44 @@ export function veiled(c: Carver, head: (p: V3) => V3, seed: number, widow: bool
 function lady(c: Carver, harm: Harm) {
   const { g } = c, seed = g.range(0, 90), n = g.range(3.4, 4.6), high = g.range(0.96, 1.1), widow = g.chance(0.5);
   const gown: [number, number, number][] = [[-0.03, 0.24, 0.13], [0.1, 0.222, 0.13], [0.5, 0.2, 0.125], [0.85, 0.185, 0.125], [1.0, 0.17, 0.118], [1.12, 0.145, 0.1], [1.25, 0.16, 0.118], [1.35, 0.178, 0.096], [1.42, 0.13, 0.075], [1.48, 0.075, 0.06]];
-  trunk(c, gown, (a) => 0.0 + 0.012 * noise(a * 3 + seed, 1), 1.48, (y, a) => { const k = smooth(high + 0.04, 0.45, y), w = fold(a * n + 0.35 * (noise(a * 1.5 + seed, y * 2.2) - 0.5) + 0.12 * Math.sin(y * 4 + seed) + 0.16 * Math.sin(y * 21 + a * 3) * smooth(0.22, 0.03, y)); return { d: (0.034 * w - 0.018) * k + 0.01 * smooth(0.16, 0, y) * noise(a * 6 + seed, y * 16), v: lerp(1, w, k) }; }, 110, 150);
+  c.mark('robe'); trunk(c, gown, (a) => 0.0 + 0.012 * noise(a * 3 + seed, 1), 1.48, (y, a) => { const k = smooth(high + 0.04, 0.45, y), w = fold(a * n + 0.35 * (noise(a * 1.5 + seed, y * 2.2) - 0.5) + 0.12 * Math.sin(y * 4 + seed) + 0.16 * Math.sin(y * 21 + a * 3) * smooth(0.22, 0.03, y)); return { d: (0.034 * w - 0.018) * k + 0.01 * smooth(0.16, 0, y) * noise(a * 6 + seed, y * 16), v: lerp(1, w, k) }; }, 110, 150);
   // A belt low on the hips, with a long end.
-  c.limb(Array.from({ length: 15 }, (_, i): [V3, number, number] => { const a = lerp(-1.9, 1.9, i / 14), w = 0.19; return [[Math.sin(a) * w, high - 0.05 - 0.035 * Math.cos(a), Math.cos(a) * 0.136], 0.011, 0.007]; }), 70, 10, (t) => 0.0022 * (Math.abs(((t * 34) % 1) - 0.5) < 0.3 ? 1 : 0), [0, 1, 0]);
+  c.mark('gold'); c.limb(Array.from({ length: 15 }, (_, i): [V3, number, number] => { const a = lerp(-1.9, 1.9, i / 14), w = 0.19; return [[Math.sin(a) * w, high - 0.05 - 0.035 * Math.cos(a), Math.cos(a) * 0.136], 0.011, 0.007]; }), 70, 10, (t) => 0.0022 * (Math.abs(((t * 34) % 1) - 0.5) < 0.3 ? 1 : 0), [0, 1, 0]);
   c.limb([[[0.012, high - 0.09, 0.143], 0.009, 0.006], [[0.016, high - 0.25, 0.15], 0.009, 0.006], [[0.02, high - 0.42, 0.153], 0.01, 0.006], [[0.021, high - 0.46, 0.15], 0.015, 0.009]], 30, 10);
   // The mantle hangs from the shoulders and is turned back at its edges.
+  c.mark('mantle');
   for (const e of [-1, 1]) {
     const edge = line([[-0.02, 0.98], [0.5, 1.05], [0.95, 1.16], [1.2, 1.02], [1.36, 0.62], [1.43, 0.42]]), body = line(gown), lap = (y: number, v: number) => { const a = lerp(edge(y)[0], 2.6, v), w = fold(v * 3.4 + 0.5 * (noise(v * 3 + seed, y * 2.4, 5) - 0.5) + 0.25), k = smooth(1.36, 0.9, y), roll = bell(v - 0.05, 0.045); return { a, d: 0.024 * smooth(1.435, 1.38, y) - 0.02 * smooth(1.4, 1.435, y) + (0.032 * w - 0.008) * k * smooth(0, 0.16, v) + 0.014 * roll - 0.034 * smooth(0.03, 0, v) + 0.045 * bell(y - 1.14, 0.13) * smooth(0.1, 0.4, v), v: lerp(1, w, k) }; };
     c.sheet(84, 60, (u, v) => { const y = lerp(0.005, 1.435, u), { a, d } = lap(y, v), [w, q] = body(y); return [e * Math.sin(a) ** 0.9 * (w + d), y, (Math.cos(a) < 0 ? -1 : 1) * Math.abs(Math.cos(a)) ** 0.9 * (q + d)]; }, (u) => [0, lerp(0, 1.435, u), 0], (u, v) => 0.45 + 0.55 * lap(lerp(0.005, 1.435, u), v).v);
   }
-  c.limb(Array.from({ length: 9 }, (_, i): [V3, number] => { const t = i / 8 - 0.5; return [[t * 0.19, 1.335 + 0.11 * t * t * 4 * 0.25, 0.117 + 0.006 - 0.05 * t * t], 0.0055]; }), 24, 10, (t, a) => 0.0012 * Math.sin(t * 160 + a)); for (const e of [-1, 1]) c.ball([e * 0.097, 1.362, 0.11], [0.017, 0.017, 0.01]);
-  for (const e of [-1, 1]) c.limb([[[e * 0.16, 1.32, -0.01], 0.045], [[e * 0.19, 1.2, 0.015], 0.046], [[e * 0.198, 1.1, 0.065], 0.048], [[e * 0.12, 1.13, 0.14], 0.041], [[e * 0.05, 1.17, 0.178], 0.033], [[e * 0.027, 1.185, 0.189], 0.031]], 34, 24, (t, a) => 0.0035 * fold(t * 9 + 0.6 * Math.sin(a + e)) + 0.005 * bell(t - 0.97, 0.02)); praying(c, harm);
-  if (!harm.hands) { /* Buttons down the sleeves. */ } for (const e of [-1, 1]) for (let i = 0; i < 6; i++) { const t = i / 5; c.ball([e * lerp(0.15, 0.053, t), lerp(1.07, 1.135, t), lerp(0.125, 0.186, t)], [0.006, 0.006, 0.006], 6); }
+  c.mark('gold'); c.limb(Array.from({ length: 9 }, (_, i): [V3, number] => { const t = i / 8 - 0.5; return [[t * 0.19, 1.335 + 0.11 * t * t * 4 * 0.25, 0.117 + 0.006 - 0.05 * t * t], 0.0055]; }), 24, 10, (t, a) => 0.0012 * Math.sin(t * 160 + a)); for (const e of [-1, 1]) c.ball([e * 0.097, 1.362, 0.11], [0.017, 0.017, 0.01]);
+  c.mark('robe'); for (const e of [-1, 1]) c.limb([[[e * 0.16, 1.32, -0.01], 0.045], [[e * 0.19, 1.2, 0.015], 0.046], [[e * 0.198, 1.1, 0.065], 0.048], [[e * 0.12, 1.13, 0.14], 0.041], [[e * 0.05, 1.17, 0.178], 0.033], [[e * 0.027, 1.185, 0.189], 0.031]], 34, 24, (t, a) => 0.0035 * fold(t * 9 + 0.6 * Math.sin(a + e)) + 0.005 * bell(t - 0.97, 0.02)); praying(c, harm);
+  c.mark('gold'); for (const e of [-1, 1]) for (let i = 0; i < 6; i++) { const t = i / 5; c.ball([e * lerp(0.15, 0.053, t), lerp(1.07, 1.135, t), lerp(0.125, 0.186, t)], [0.006, 0.006, 0.006], 6); }
   face(c, g.chance(0.35) ? 'old woman' : 'woman', harm, (p) => p[1] < 0.075 && Math.abs(p[0]) < (p[1] < -0.07 ? 0.066 : 0.083) && p[2] > -0.07);
-  veiled(c, head, seed, widow);
+  c.mark('white'); veiled(c, head, seed, widow); c.mark('wood');
   for (const e of [-1, 1]) c.limb([[[e * 0.05, 0.035, 0.05], 0.034], [[e * 0.055, 0.008, 0.11], 0.03, 0.028], [[e * 0.058, -0.012, 0.155], 0.012]], 16, 16);
 }
 /** Rings of mail, seen from far enough off that only their rows show. */
 const mail = (x: number, y: number) => { const p = 0.0125, r = Math.floor(y / p), f = y / p - r - 0.5, q = x / p + (r & 1) * 0.5, g = q - Math.floor(q) - 0.5, d = Math.hypot(f * 1.05, g); return 0.0021 * bell(d - 0.33, 0.15); };
+/** The edges of a knight's plates, for whoever draws him: in stone they are steps too low to show. */
+function plated(c: Carver) {
+  const arc = (x: number, y: number, z: number, r: number, sag: number, tip = 0) => c.strokes.push({ wide: 0.0024, pts: Array.from({ length: 13 }, (_, i): V3 => { const s = lerp(-0.97, 0.97, i / 12); return [x + r * s, y + sag * (1 - s * s) + tip * s, z + r * Math.sqrt(1 - s * s) + 0.004]; }) });
+  for (const e of [-1, 1]) {
+    for (const [y, sag] of [[0.6, -0.012], [0.575, -0.012], [0.53, 0.022], [0.425, -0.022], [0.385, 0.012], [0.36, 0.012]]) arc(e * (0.084 + 0.016 * (y - 0.3) / 0.3), y, -0.045, 0.053 + 0.036 * (y - 0.34), sag); arc(e * 0.08, 0.1, -0.066, 0.044, -0.01);
+    c.strokes.push({ wide: 0.0024, pts: [[e * 0.083, 0.34, 0.012], [e * 0.082, 0.22, -0.006], [e * 0.08, 0.115, -0.018]] }, { wide: 0.0024, pts: [[e * 0.091, 0.515, 0.03], [e * 0.088, 0.435, 0.03]] }); for (let i = 0; i < 5; i++) arc(e * (0.084 + i * 0.005), 0.03 - i * 0.013, 0.005 + i * 0.03, 0.043 - i * 0.004, -0.012);
+    for (const [y, x, r] of [[1.315, 0.214, 0.058], [1.285, 0.22, 0.057], [1.255, 0.224, 0.055]]) arc(e * x, y, 0, r, -0.016, 0); for (const r of [0.033, 0.012]) c.strokes.push({ wide: 0.0024, pts: Array.from({ length: 21 }, (_, i): V3 => { const a = (i / 20) * 2 * Math.PI, k = r * (r > 0.02 ? 1 + 0.1 * Math.cos(a * 6) : 1); return [e * 0.226 + k * Math.cos(a), 1.075 + k * Math.sin(a), 0.11]; }) });
+    for (const t of [0.5, 0.56]) c.strokes.push({ wide: 0.0024, pts: Array.from({ length: 9 }, (_, i): V3 => { const s = lerp(-1, 1, i / 8); return [e * (lerp(0.222, 0.036, t) + 0.016 * s), lerp(1.065, 1.184, t) + 0.045 * s, 0.17 + 0.01 * (1 - s * s)]; }) });
+  }
+}
 /** A knight of about 1370: a pointed helmet laced to a cape of mail, a tight coat with a scalloped hem, a jewelled belt on the hips, and plate on his limbs. */
 function knight(c: Carver, harm: Harm) {
   const { g } = c, seed = g.range(0, 90), whiskers = g.chance(0.75), hem = (a: number) => 0.765 + 0.016 * Math.abs(Math.sin(a * 7)), belt = 0.885, gems = g.pick([9, 11, 13]), round = g.chance(0.4);
   const coat: [number, number, number][] = [[0.72, 0.19, 0.118], [0.88, 0.178, 0.116], [1.0, 0.152, 0.104], [1.08, 0.146, 0.106], [1.2, 0.172, 0.14], [1.3, 0.184, 0.138], [1.38, 0.168, 0.1], [1.46, 0.09, 0.07]];
-  trunk(c, [[0.66, 0.183, 0.1], [0.8, 0.184, 0.108]], (a) => 0.7 + 0.012 * Math.abs(Math.sin(a * 9 + 1)), 0.8, (y, a) => ({ d: mail(a * 0.17, y) + 0.003, v: 0.6 }), 30, 170);
-  trunk(c, coat, hem, 1.46, (y, a) => ({ d: 0.005 * smooth(0.79, 0.77, y) + 0.0045 * bell(a, 0.06) * smooth(1.42, 1.3, y) * smooth(0.92, 1.0, y) - 0.002 * bell(Math.abs(a) - 1.15, 0.04) * smooth(0.95, 1.05, y), v: 1 }), 96, 110);
-  trunk(c, coat, () => belt - 0.03, belt + 0.03, (y, a) => { const q = (a / (2 * 1.75)) * gems, f = q - Math.round(q), k = Math.abs(y - belt), on = smooth(0.0295, 0.027, k), x = Math.abs(f) * ((2 * 1.75 * 0.17) / gems), gem = round ? smooth(0.021, 0.018, Math.hypot(x, k)) : smooth(0.02, 0.017, Math.max(x, k)), boss = bell(Math.hypot(x, k), 0.008); return { d: 0.007 * on + 0.006 * gem + 0.006 * boss - 0.004, v: 1 - 0.3 * (1 - gem) }; }, 22, 250);
+  c.mark('green'); trunk(c, [[0.66, 0.183, 0.1], [0.8, 0.184, 0.108]], (a) => 0.7 + 0.012 * Math.abs(Math.sin(a * 9 + 1)), 0.8, (y, a) => ({ d: mail(a * 0.17, y) + 0.003, v: 0.6 }), 30, 170);
+  c.mark('robe'); trunk(c, coat, hem, 1.46, (y, a) => ({ d: 0.005 * smooth(0.79, 0.77, y) + 0.0045 * bell(a, 0.06) * smooth(1.42, 1.3, y) * smooth(0.92, 1.0, y) - 0.002 * bell(Math.abs(a) - 1.15, 0.04) * smooth(0.95, 1.05, y), v: 1 }), 96, 110);
+  c.mark('gold'); trunk(c, coat, () => belt - 0.03, belt + 0.03, (y, a) => { const q = (a / (2 * 1.75)) * gems, f = q - Math.round(q), k = Math.abs(y - belt), on = smooth(0.0295, 0.027, k), x = Math.abs(f) * ((2 * 1.75 * 0.17) / gems), gem = round ? smooth(0.021, 0.018, Math.hypot(x, k)) : smooth(0.02, 0.017, Math.max(x, k)), boss = bell(Math.hypot(x, k), 0.008); return { d: 0.007 * on + 0.006 * gem + 0.006 * boss - 0.004, v: 1 - 0.3 * (1 - gem) }; }, 22, 250);
   for (const e of [-1, 1]) {
-    // Each leg: plates over the thigh, a cap on the knee with a wing to it, and greaves with an edge down the shin.
+    c.mark('steel'); // Each leg: plates over the thigh, a cap on the knee with a wing to it, and greaves with an edge down the shin.
     const lame = (t: number, at: number) => 0.004 * smooth(at - 0.006, at, t) * smooth(at + 0.03, at + 0.006, t);
     c.limb([[[e * 0.098, 0.8, -0.032], 0.083, 0.088], [[e * 0.096, 0.62, -0.036], 0.077, 0.08], [[e * 0.09, 0.47, -0.045], 0.06, 0.066], [[e * 0.086, 0.34, -0.052], 0.058, 0.06], [[e * 0.083, 0.2, -0.062], 0.05, 0.052], [[e * 0.08, 0.06, -0.066], 0.041, 0.045]], 130, 44, (t, a) => 0.009 * bell(t - 0.4, 0.035) + lame(t, 0.31) + lame(t, 0.34) + lame(t, 0.45) + lame(t, 0.48) + 0.006 * bell(a, 0.16) * smooth(0.46, 0.6, t) + 0.004 * bell(Math.abs(a) - 1.45, 0.05) + 0.004 * smooth(0.96, 0.99, t));
     c.sheet(10, 30, (u, v) => { const a = v * 2 * Math.PI, r = u * (0.042 + 0.006 * Math.cos(a * 3)), h = 0.016 * (1 - u * u); return [e * (0.166 + h), 0.472 + r * Math.cos(a) * 1.1, -0.04 + r * Math.sin(a)]; }, () => [0, 0.47, -0.04]);
@@ -114,18 +125,19 @@ function knight(c: Carver, harm: Harm) {
     c.sheet(10, 36, (u, v) => { const a = v * 2 * Math.PI, r = u * (0.04 + 0.005 * Math.cos(a * 6)), h = 0.018 * (1 - u * u); return [e * (0.275 + h * 0.8), 1.07 + r * Math.cos(a), 0.05 + h * 0.3 + r * Math.sin(a)]; }, () => [0, 1.1, 0.02]);
   }
   praying(c, harm);
-  // The helmet. Its edge runs above the brows and down past the cheeks.
+  c.mark('white'); // The helmet. Its edge runs above the brows and down past the cheeks.
   const brim = (a: number) => lerp(0.046, -0.1, smooth(0.62, 1.02, Math.abs(a))), peak = 0.205, egg = (y: number, a: number, out = 0): V3 => { const t = clamp(y / peak), s = Math.max(0, 1 - t ** 1.75) ** 0.62; return head([Math.sin(a) * (0.1 * s + out), y, -0.066 - 0.022 * t + Math.cos(a) * (0.1 * s + out)]); };
   c.sheet(70, 110, (u, v) => { const a = lerp(-2.4, 2.4, v), y = lerp(brim(a), peak, u), up = y - brim(a); return egg(y, a, 0.0055 * smooth(0.022, 0.016, up) + 0.003 * bell(a, 0.035) * smooth(0.02, 0.05, up)); }, () => head([0, 0.02, -0.07]));
   c.sheet(3, 110, (u, v) => { const a = lerp(-2.4, 2.4, v); return egg(brim(a), a, lerp(-0.02, 0.0055, u)); }, () => head([0, 0.1, -0.07]), () => 0.7); for (let i = 0; i < 18; i++) { const a = lerp(-1.6, 1.6, i / 17), p = egg(brim(a) + 0.028, a, 0.002); c.ball(p, [0.0045, 0.0045, 0.0045], 5); }
-  // Mail from the helmet to the shoulders, close under the lip and round the jaw.
+  c.mark('green'); // Mail from the helmet to the shoulders, close under the lip and round the jaw.
   const throat = (a: number): V3 => { const k = Math.abs(a), s = smooth(1.0, 0.3, k); return [Math.sin(a) * lerp(0.1, 0.074, s), lerp(-0.085, -0.083, s) - 0.0 * k, lerp(-0.066 + Math.cos(a) * 0.1, 0.026, s)]; }, body = line(coat), cape = (a: number): V3 => { const y = 1.335 - 0.05 * Math.cos(a) + 0.006 * Math.abs(Math.sin(a * 9)), [w, d] = body(y); return [Math.sin(a) * (w + 0.03), y, Math.cos(a) * (d + 0.014)]; };
   const drape = (u: number, a: number): V3 => { const p = head(throat(a)), q = cape(a), m = [lerp(p[0], q[0], u ** 0.8), lerp(p[1], q[1], u), lerp(p[2], q[2], u ** 0.75)], r = mail(a * 0.16, u * 0.19) + 0.005 * smooth(0.06, 0, u) + 0.004 * bell(u - 0.4, 0.2) * fold(a * 2 + seed), w = unit([Math.sin(a), 0.35, Math.cos(a)]); return [m[0] + w[0] * r, m[1] + w[1] * r, m[2] + w[2] * r + 0.012 * bell(u - 0.14, 0.12) * bell(a, 0.7)]; };
   c.sheet(60, 210, (u, v) => drape(u, lerp(-2.1, 2.1, v)), (u) => head([0, -0.08 - 0.15 * u, -0.1]), () => 0.85);
   const cheek = (e: number) => c.sheet(26, 24, (u, v) => { const y = lerp(-0.1, 0.05, u), a = e * lerp(0.62, 1.04, v), o = [Math.sin(a) * 0.094, y, -0.068 + Math.cos(a) * 0.092], q = mail(v * 0.05, y); return head([o[0] + Math.sin(a) * q - e * 0.012 * (1 - v), o[1], o[2] + Math.cos(a) * q - 0.008 * (1 - v)]); }, () => head([0, 0, -0.1]), () => 0.8); cheek(1); cheek(-1);
   face(c, g.chance(0.4) ? 'old man' : 'man', harm, (p) => Math.abs(p[0]) < 0.069 && p[1] < 0.07 && p[1] > -0.1 && p[2] > -0.06);
-  if (whiskers) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const o = i * 0.006, pt = (x: number, y: number, z: number): V3 => head([e * x, y, z]); c.limb([[pt(0.003, -0.056 - o * 0.5, 0.032 + o * 0.2), 0.004], [pt(0.016, -0.06 - o, 0.034), 0.0062], [pt(0.029, -0.076 - o, 0.026), 0.006], [pt(0.036 + o, -0.1 - o, 0.022), 0.0055], [pt(0.034 + o * 1.6, -0.128 - o * 2, 0.03), 0.002]], 22, 10); }
-  // His sword at his left side, and a dagger at his right.
+  c.mark('hair'); if (whiskers) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const o = i * 0.006, pt = (x: number, y: number, z: number): V3 => head([e * x, y, z]); c.limb([[pt(0.003, -0.056 - o * 0.5, 0.032 + o * 0.2), 0.004], [pt(0.016, -0.06 - o, 0.034), 0.0062], [pt(0.029, -0.076 - o, 0.026), 0.006], [pt(0.036 + o, -0.1 - o, 0.022), 0.0055], [pt(0.034 + o * 1.6, -0.128 - o * 2, 0.03), 0.002]], 22, 10); }
+  if (harm.drawn) plated(c);
+  c.mark('wood'); // His sword at his left side, and a dagger at his right.
   const hang = 0.9, sword = g.chance(0.8), sx = 0.232; if (sword) { const y = hang + 0.03; c.limb([[[sx, y, 0.012], 0.019, 0.011], [[sx + 0.006, y - 0.4, -0.03], 0.017, 0.01], [[sx + 0.01, y - 0.75, -0.07], 0.012, 0.009], [[sx + 0.01, y - 0.79, -0.075], 0.009, 0.007]], 60, 12, (t) => 0.003 * (bell(t - 0.12, 0.012) + bell(t - 0.3, 0.012) + bell(t - 0.96, 0.02))); c.limb([[[sx - 0.072, y + 0.004, 0.016], 0.008], [[sx, y + 0.008, 0.016], 0.011], [[sx + 0.07, y + 0.004, 0.014], 0.008]], 14, 10); c.limb([[[sx, y, 0.015], 0.011], [[sx - 0.002, y + 0.13, 0.03], 0.0115]], 30, 12, (t, a) => 0.0016 * Math.sin(t * 70 + a)); c.ball([sx - 0.003, y + 0.15, 0.032], [0.023, 0.023, 0.014]); }
   c.limb([[[-0.21, 0.87, 0.02], 0.014, 0.01], [[-0.214, 0.72, 0.006], 0.011, 0.008], [[-0.216, 0.62, -0.004], 0.006]], 20, 10); c.limb([[[-0.208, 0.88, 0.022], 0.009], [[-0.204, 0.98, 0.034], 0.011]], 12, 10); c.ball([-0.208, 0.885, 0.024], [0.017, 0.012, 0.014]);
 }
@@ -146,26 +158,28 @@ export function vested(c: Carver, seed: number, n: number) {
 function bishop(c: Carver, harm: Harm) {
   const { g } = c, seed = g.range(0, 90), blesses = g.chance(0.5), n = g.range(3.6, 4.6), beard = g.chance(0.35);
   vested(c, seed, n);
-  const sleeve = (e: number, to: V3[], wide = 0.055) => c.limb([[[e * 0.17, 1.3, 0.0], 0.05], [[e * 0.215, 1.2, 0.04], 0.052], [[e * 0.215, 1.12, 0.1], wide * 1.1, wide * 1.2], ...to.map((p, i): [V3, number, number] => [p, wide * lerp(0.95, 0.66, i / Math.max(1, to.length - 1)), wide * lerp(1.15, 0.72, i / Math.max(1, to.length - 1))])], 40, 30, (t, a) => 0.006 * fold(t * 8 + 0.5 * Math.sin(a * 2 + seed)) + 0.005 * smooth(0.93, 0.95, t));
+  c.mark('mantle'); const sleeve = (e: number, to: V3[], wide = 0.055) => c.limb([[[e * 0.17, 1.3, 0.0], 0.05], [[e * 0.215, 1.2, 0.04], 0.052], [[e * 0.215, 1.12, 0.1], wide * 1.1, wide * 1.2], ...to.map((p, i): [V3, number, number] => [p, wide * lerp(0.95, 0.66, i / Math.max(1, to.length - 1)), wide * lerp(1.15, 0.72, i / Math.max(1, to.length - 1))])], 40, 30, (t, a) => 0.006 * fold(t * 8 + 0.5 * Math.sin(a * 2 + seed)) + 0.005 * smooth(0.93, 0.95, t));
   if (!blesses) { for (const e of [-1, 1]) sleeve(e, [[e * 0.12, 1.135, 0.158], [e * 0.045, 1.172, 0.18]]); praying(c, harm); } else {
     // His right hand is raised, and his left closed round the staff.
     const right = handOf(BLESSING), f = unit([0.12, 0.8, 0.58]), palm = unit(cross([1, 0, 0], f)), th = cross(palm, f), o: V3 = [-0.135, 1.24, 0.195]; weather(right, Math.round(1 + c.wear * 3)); const left_ = harm.hands ? g.range(0.02, 0.06) : 1; if (harm.hands) c.break_(o.map((x, i) => x + f[i] * left_) as V3, f, 0.032, 0.03);
-    sleeve(-1, [[-0.18, 1.14, 0.155], [-0.145, 1.215, 0.188]]); { const out = palm[2] > 0 ? 1 : -1, side = dot(th, [1, 0, 0]) > 0 ? 1 : -1; c.skin(right, ([x, y, z]) => [0, 1, 2].map((i) => o[i] + f[i] * x + th[i] * side * y + palm[i] * out * z) as V3, dot(cross(f, [th[0] * side, th[1] * side, th[2] * side]), [palm[0] * out, palm[1] * out, palm[2] * out]) < 0, (p) => p[0] > -0.05 && p[0] < left_); }
-    const left = handOf(HOLDING), q: V3 = [0.215, 1.1, 0.152]; weather(left, Math.round(1 + c.wear * 3)); sleeve(1, [[0.2, 1.07, 0.15], [0.19, 1.05, 0.168]]); const fl = unit([0.25, 0.25, 0.3]), tl = unit(cross([0.7, 0, -0.5], fl)), pl = cross(fl, tl), ty = tl[1] > 0 ? 1 : -1; c.skin(left, ([x, y, z]) => [0, 1, 2].map((i) => [0.165, 1.04, 0.15][i] + fl[i] * x + tl[i] * ty * y - pl[i] * ty * z * -1) as V3, false, (p) => p[0] > -0.03); void q;
+    sleeve(-1, [[-0.18, 1.14, 0.155], [-0.145, 1.215, 0.188]]); { const out = palm[2] > 0 ? 1 : -1, side = dot(th, [1, 0, 0]) > 0 ? 1 : -1; c.mark('skin'); c.skin(right, ([x, y, z]) => [0, 1, 2].map((i) => o[i] + f[i] * x + th[i] * side * y + palm[i] * out * z) as V3, dot(cross(f, [th[0] * side, th[1] * side, th[2] * side]), [palm[0] * out, palm[1] * out, palm[2] * out]) < 0, (p) => p[0] > -0.05 && p[0] < left_); }
+    const left = handOf(HOLDING), q: V3 = [0.215, 1.1, 0.152]; weather(left, Math.round(1 + c.wear * 3)); c.mark('mantle'); sleeve(1, [[0.2, 1.07, 0.15], [0.19, 1.05, 0.168]]); const fl = unit([0.25, 0.25, 0.3]), tl = unit(cross([0.7, 0, -0.5], fl)), pl = cross(fl, tl), ty = tl[1] > 0 ? 1 : -1; c.mark('skin'); c.skin(left, ([x, y, z]) => [0, 1, 2].map((i) => [0.165, 1.04, 0.15][i] + fl[i] * x + tl[i] * ty * y - pl[i] * ty * z * -1) as V3, false, (p) => p[0] > -0.03); void q;
   }
-  // The staff lies along his left side. Its head is a curl with a leaf in it.
+  c.mark('gold'); // The staff lies along his left side. Its head is a curl with a leaf in it.
   { const x = blesses ? 0.235 : 0.262, z = blesses ? 0.13 : 0.02, top = 1.5, knop = top + 0.02; c.limb([[[x - 0.03, 0.06, SLAB + 0.03], 0.008], [[x - 0.012, 0.6, lerp(SLAB, z, 0.6)], 0.0125], [[x, 1.1, z], 0.0125], [[x + 0.012, top, z * 0.5], 0.013]], 60, 12); c.ball([x + 0.013, knop, z * 0.5], [0.026, 0.02, 0.022]);
     c.limb(Array.from({ length: 30 }, (_, i): [V3, number] => { const t = i / 29, a = Math.PI - t * 8.2, r = 0.066 * (1 - t) ** 0.72 + 0.008, cx = x + 0.013 + 0.058, cy = knop + 0.1; return t < 0.1 ? [[x + 0.013, lerp(knop, cy, t / 0.1), z * 0.5], 0.0125] : [[cx + Math.cos(a + 0.82) * r, cy + Math.sin(a + 0.82) * r, z * 0.5], lerp(0.0125, 0.008, t)]; }), 110, 12, (t, a) => 0.005 * bell(((t * 15) % 1) - 0.5, 0.16) * smooth(0.2, 0.3, t) * smooth(0, 1, Math.cos(a) ** 2)); }
   face(c, g.chance(0.6) ? 'old man' : 'man', harm, (p) => p[1] < 0.07 && p[1] > -0.15);
-  // Hair in locks, curled at their ends, and perhaps a beard of the same.
+  c.mark('hair'); // Hair in locks, curled at their ends, and perhaps a beard of the same.
   const lock = (pts: V3[], r: number) => c.limb(pts.map((p, i): [V3, number] => [head(p), r * [0.7, 1, 1, 0.85, 0.3][Math.min(4, Math.round((i / (pts.length - 1)) * 4))]]), 26, 10, (t, a) => 0.0009 * Math.sin(a * 5));
   for (const e of [-1, 1]) for (let i = 0; i < 6; i++) for (const k of [0, 1]) { const z = -0.012 - i * 0.017 - k * 0.008, x = 0.083 + 0.006 * k + (i > 1 ? 0.004 : -0.002), y = k ? 0.0 : 0.05, w = 0.007 * (i % 2 ? 1 : -1); lock([[e * x, y, z], [e * (x + 0.005), y - 0.022, z + w], [e * (x + 0.006), y - 0.045, z - w], [e * (x + 0.012), y - 0.062, z + w * 0.3], [e * (x + 0.014), y - 0.05, z + w * 1.6]], 0.0092); }
   if (beard) { for (const e of [-1, 1]) { for (let i = 0; i < 7; i++) { const t = i / 6, x = lerp(0.006, 0.072, t), y = lerp(-0.088, -0.03, t ** 1.4), z = lerp(0.032, -0.02, t ** 1.3), w = 0.005 * (i % 2 ? 1 : -1), l = lerp(0.075, 0.05, t); lock([[e * x, y, z], [e * (x + w), y - l * 0.3, z + 0.008], [e * (x - w * 0.8), y - l * 0.62, z + 0.008], [e * (x + w - 0.003), y - l * 0.9, z + 0.006], [e * (x - 0.008), y - l, z + 0.012]], 0.0082); } for (let i = 0; i < 2; i++) lock([[e * 0.004, -0.05 - i * 0.004, 0.034], [e * 0.018, -0.055 - i * 0.005, 0.035], [e * 0.032, -0.07 - i * 0.004, 0.026], [e * 0.04, -0.09, 0.018], [e * 0.046, -0.1, 0.02]], 0.006); } }
-  mitre(c, head, g.range(0.17, 0.25));
+  c.mark('white'); mitre(c, head, g.range(0.17, 0.25)); c.mark('wood');
   for (const e of [-1, 1]) c.limb([[[e * 0.055, 0.045, 0.04], 0.034], [[e * 0.058, 0.012, 0.1], 0.03, 0.026], [[e * 0.06, 0.0, 0.14], 0.014]], 16, 16);
 }
 
 export type Estate = 'lady' | 'knight' | 'bishop';
+/** Carves somebody to be drawn on a brass, with nothing worn or broken off. Mail is marked `green`. */
+export function carveWhole(c: Carver, who: Estate) { ({ lady, knight, bishop })[who](c, { nose: false, hands: false, eyes: false, drawn: true }); shade(c.b); }
 /** Lays somebody on a slab: `at` is the middle of its top, and their heads are to the west. `half` is half its length. */
 export function lay(b: Builder, g: Rng, who: Estate, at: V3, half: number, m: Material, wear: number, harm: number) {
   const c = new Carver(m, g, wear), hurt: Harm = { nose: g.chance(0.25 + 0.5 * harm), hands: g.chance(0.15 + 0.55 * harm), eyes: false }, two = g.chance(0.6), lion = who === 'knight' || (who === 'bishop' && g.chance(0.6));

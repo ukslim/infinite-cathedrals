@@ -5,13 +5,14 @@
  * random stream was, and makes the same thing in earnest: a worker calls it for the one that is wanted. So a thing must take all it needs from the stream it gives
  * to `thing`, in the same order whether it is carved or not: nothing random inside a `grid`, and no choice that depends on the vertices.
  */
+import { PLATE, SLAB as STONE, type Brass } from '../glass/brass';
 import type { Fresco } from '../glass/fresco';
 import type { V3 } from '../capital';
 import { box, circle, cut, join, once, trace, type ProfilePoint } from '../geometry/profile';
 import { Blank, Builder, lerp, M } from '../geometry/mesh';
 import { stream, type Rng } from '../rng';
 import { familiesOf, type Family } from './families';
-import { ledgerText, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
+import { brassText, ledgerText, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
 import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
 import { lay, type Estate } from './effigy';
@@ -46,7 +47,7 @@ export interface Spot { from: [number, number]; at: V3; zoom: number }
 export interface Thing { name: string; /** Roughly its middle. */ at: V3; /** No part of it is further from there than this. */ reach: number; /** Whether it shows one of the pictures of the stations, which are kept apart from the rest. */ pictured?: boolean; /** Makes it. */ carve: (b: Builder) => void }
 export interface Furniture {
   things: Thing[]; /** For each lettering and each board, whereabouts it is, so that the nearest can be written first. */ written: V3[]; hung: (V3 | undefined)[];
-  /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment | Fresco)[]; families: Family[]; pictures: Pictures;
+  /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment | Fresco | Brass)[]; families: Family[]; pictures: Pictures;
   /** Height, middle and half-length of the table of water, when there is one. */ pool?: { at: V3; long: number };
   /** What a visitor cannot walk through. */ solid: Box[];
   spots: Record<string, Spot>;
@@ -59,7 +60,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     const back = r?.mark(), letters: number[] = []; given = letters; here = at;
     things.push({ name, at, reach, ...(pictured && { pictured }), carve: (b) => { back?.(); again = [...letters]; make(b); again = undefined; } }); return make(blank);
   };
-  const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment | Fresco)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
+  const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment | Fresco | Brass)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
   const bays: BayThings[] = Array.from({ length: CELLS }, () => ({ boxes: [], windows: [0, 0] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing'), last = p.reach + p.cross.quire, cy = p.cross.y;
   const { history } = p, pictures = picturesOf(p), armOf = (bay: number): Arm => (bay > p.reach ? 'quire' : 'nave');
   const letter = (l: Lettering, at?: V3) => { if (!at && again) return again.shift()!; written.push(at ?? here); const n = letterings.push(l) - 1; if (!at) given.push(n); return n; }; for (const _ of boards) hung.push(undefined);
@@ -200,6 +201,18 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     }
   }
 
+  // Brasses, in the floor of the nave and its aisles, wherever nothing else lies or stands. Their feet are to the east, as everybody's were.
+  {
+    const r = stream(p.salt, 'nave', 'brasses'), places = Array.from({ length: p.reach * 2 + 1 }, (_, i) => i - p.reach).flatMap((bay) => [r.range(-1.3, 1.3), 8.4, -8.4].map((x) => ({ bay, x, y: bayAt(p, bay) + r.range(-0.5, 0.5), busy: Math.abs(x) < 4, rank: r.next() + (Math.abs(x) < 4 ? 0 : 0.35) }))).sort((a, b) => a.rank - b.rank), lain: { x: number; y: number }[] = [];
+    const clear = ({ x, y }: { x: number; y: number }) => { const a = STONE.wide / 2 + 0.25, c = STONE.high / 2 + 0.3, off = (X: number, Y: number, w: number, l: number) => Math.abs(x - X) > a + w || Math.abs(y - Y) > c + l; return solid.every((q) => off((q.lo[0] + q.hi[0]) / 2, (q.lo[1] + q.hi[1]) / 2, (q.hi[0] - q.lo[0]) / 2, (q.hi[1] - q.lo[1]) / 2)) && bays.every(({ ledger: l }) => !l || off(l.x, l.y, l.half, l.half * 2)) && lain.every((l) => off(l.x, l.y, STONE.wide / 2, STONE.high / 2)) && y - c > -(p.reach + 0.5) * p.bay + 1.2; };
+    for (const [n, { who, year, stolen }] of history.brasses.entries()) {
+      const i = places.findIndex(clear); if (i < 0) break; const [{ x, y, busy }] = places.splice(i, 1), g = stream(p.salt, 'brass', n), family = g.pick(families), seed = g.int(0, 1e6), wear = worn(g, busy); lain.push({ x, y });
+      const at: V3 = [x, y, 0], halves = ([0, 1] as const).map((part) => { hung.push([x, y + (0.5 - part) * (STONE.high / 2), 0]); return boards.push({ kind: 'brass', who, arms: family.arms, stolen, seed, part }) - 1; });
+      thing(`brass ${n}`, at, 1.35, g, (b) => { const words = stolen < 2 ? letter(brassText(p.salt, `brass ${n}`, family, who, year)) : -1; if (b !== blank) { b.wear = wear; slabOf(b, x, y, halves, words); b.wear = 0; } });
+      if (!n) spots.brass = { from: [x + 0.12, y + 1.75], at: [x, y - 0.05, 0], zoom: 1.05 };
+    }
+  }
+
   // The transepts: made as if beside a bay of the nave, then turned into place.
   for (const [name, s] of [['north', -1], ['south', 1]] as const) for (let k = 2; k < p.cross.ends.length; k++) {
     const r = stream(p.salt, 'transept', name, k), cell = bays[MIDDLE + s * k], quarters = s > 0 ? 3 : 1, x0 = s * armAt(p, k), tomb = r.chance(0.6) ? r.pick([1, -1]) : 0, turn = ([x, y, z]: V3): V3 => [x0 + s * y, cy - s * x, z];
@@ -317,6 +330,18 @@ function hatchment(w: Wall, r: number, layer: number) {
 }
 
 // ---- things on the floor
+
+/** A slab with a brass in it, a few millimetres proud of the floor. Whoever reads it stands at its foot, looking west, so what is on their left is to the south. */
+function slabOf(b: Builder, x: number, y: number, [low, high]: number[], words: number) {
+  const { wide: w, high: h } = STONE, half = h / 2, top = 0.005, put = (s: number, z: number): V3 => [x + w / 2 - s, y + half - z, top], n: V3 = [0, 0, 1];
+  const part = (s0: number, s1: number, z0: number, z1: number) => { const k = z0 >= half ? 1 : 0; b.grid(2, 2, M.brassed, (i, j) => { const s = j ? s1 : s0, z = i ? z1 : z0; return { p: put(s, z), n, u: s / w, v: k + 1 - z / half, open: 1, layer: k ? high : low }; }); };
+  if (words < 0) part(0, w, 0, half); else {
+    const { x: a, z: c, wide, high: tall } = PLATE; part(0, w, 0, c); part(0, a, c, c + tall); part(a + wide, w, c, c + tall); part(0, w, c + tall, half);
+    b.grid(2, 2, M.inscribed, (i, j) => ({ p: put(a + j * wide, c + i * tall), n, u: j, v: ((1 - i) * tall) / wide / 2, open: 1, layer: words }));
+  }
+  part(0, w, half, h);
+  for (const e of [-1, 1]) { b.grid(2, 2, M.marble, (i, j) => ({ p: [x + e * (w / 2), y + (i * 2 - 1) * half, j ? top : -0.01], n: [e, 0, 0], u: 0, v: 0, open: 0.6 })); b.grid(2, 2, M.marble, (i, j) => ({ p: [x + (i * 2 - 1) * (w / 2), y + e * half, j ? top : -0.01], n: [0, e, 0], u: 0, v: 0, open: 0.6 })); }
+}
 
 function candleStand(b: Builder, g: Rng, at: V3): { high: number; count: number } {
   const high = g.range(1.0, 1.12);

@@ -78,7 +78,7 @@ export class Works {
   /** The glaziers' drawings. Windows are glazed without their people first, so these wait until what shows has been built. */
   cartoon(name: number): Promise<Uint8Array<ArrayBuffer>> { return this.yard.ask<'cartoon'>({ ...this.whose, kind: 'cartoon', name }, () => 1.5 + name / 100); }
 
-  /** A piece of a mural. It is wanted once the visitor is near it, so it does not wait for anything. */
+  /** A piece of a mural, or half a brass. It is wanted once the visitor is near it, so it does not wait for anything. */
   fresco(name: number): Promise<Uint8Array<ArrayBuffer>> { return this.yard.ask<'fresco'>({ ...this.whose, kind: 'fresco', name }, () => 1); }
 
   /** The pieces whose stone a store's map takes in. */

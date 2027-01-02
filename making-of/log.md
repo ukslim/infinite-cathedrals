@@ -375,3 +375,12 @@ Paintings were in the very first brief, and the history had been saying for week
 - The picture is only 512 points wide on three metres of wall. What is stored is not the painted line but how far away it is, so the line can be drawn sharp however close one looks.
 - Faces are spared, which is not how damage works, but a wall of headless people is no use to anybody.
 - `52-murals-2-in-place`
+
+### Brasses
+The second half of "flat figures": people cut out of sheet brass, engraved, and let into a dark slab in the floor. The effigies on the tombs were already dressed as people were on brasses, so they are stood up, drawn from in front, and engraved. Mail becomes rows of small crescents, and each fold a single stroke that swells where the shade is deepest. Canopy, shields and grass are set out in the flat. `53-brasses-0-drawn`
+- `53-brasses-1-smeared-and-blotched`, left: the words were drawn into a picture shaped for a tall gravestone, so they were eight times sharper upwards than across, and smeared. Now a plate takes only the top of it.
+- On the right, dark blotches with hard edges. The stone was shiny wherever its roughness was under a half, and dull above that, and worn stone crossed that line. Brasses lie in the floor, so they now mirror the hall as the floor does. That mended the blotches, and made light from the west window break up over the metal.
+- `53-brasses-2-sad-hands`: crumbs of lines on a knight's joined hands made a face: three dots and a small frown. Crumbs are now swept away, except in real faces.
+- No font for the lettering can be relied on, so there is a small alphabet, each letter a few strokes of a broad slanted pen. That is how it was written, and most of its look comes from the pen. The words are a prayer, in Latin and later in English, and years are in numerals: m ccc lxxxiii.
+- Most brasses were sold as scrap. What the thieves leave is the bed in the stone, with holes for the rivets. It needed no work at all, since it is the same drawing: `53-brasses-3-in-place`, on the right.
+- `53-brasses-4-close`

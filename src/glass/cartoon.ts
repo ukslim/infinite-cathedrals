@@ -32,9 +32,10 @@ function draw(line: Float32Array, w: number, h: number, pts: [number, number][],
   }
 }
 /** Somebody standing, seen from in front, turned a little by `yaw`. */
-export function saintly(g: Rng, name: Saint, yaw = 0): Cartoon {
-  const { w, h, x0, y0, metre } = TALL, c = new Carver(M.dressed, g, 0, 0.75); carveSaint(c, name); shade(c.b, -0.24);
-  const { b } = c, { verts, index } = b, n = w * h, far = new Float32Array(n).fill(-9), part = new Uint8Array(n), nx = new Float32Array(n), ny = new Float32Array(n), light = new Float32Array(n).fill(1), cy = Math.cos(yaw), sy = Math.sin(yaw);
+export function saintly(g: Rng, name: Saint, yaw = 0): Cartoon { const c = new Carver(M.dressed, g, 0, 0.75); carveSaint(c, name); shade(c.b, -0.24); return drawnFrom(c, yaw); }
+/** Draws whatever has been carved, as it looks from in front. `y0` is the height at the foot of the drawing. */
+export function drawnFrom(c: Carver, yaw = 0, y0 = TALL.y0): Cartoon {
+  const { w, h, x0, metre } = TALL, { b } = c, { verts, index } = b, n = w * h, far = new Float32Array(n).fill(-9), part = new Uint8Array(n), nx = new Float32Array(n), ny = new Float32Array(n), light = new Float32Array(n).fill(1), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const of = new Uint8Array(verts.length); c.parts.forEach(([from, p], i) => of.fill(GLASS[p], from, c.parts[i + 1]?.[0] ?? verts.length));
   const turned = (p: V3): V3 => [p[0] * cy + p[2] * sy, p[1], p[2] * cy - p[0] * sy], X = verts.map((v) => turned(v.p)), N = verts.map((v) => turned(v.n)), px = (x: number) => (x - x0) / metre, py = (y: number) => h - (y - y0) / metre;
   for (let f = 0; f < index.length; f += 3) {

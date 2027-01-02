@@ -1,9 +1,11 @@
 /** What the stones say, and how it is set out. */
 import { stream, type Rng } from '../rng';
+import { inscribe, lengthOf } from './blackletter';
+import type { Estate } from './effigy';
 import { impaled, shield, type Family } from './families';
 
 export interface Line { size: number; text: string; gap?: number; italic?: boolean }
-export interface Lettering { form: 'ledger' | 'tablet' | 'oval'; /** Height over width. */ tall: number; lines: Line[]; family: Family }
+export interface Lettering { form: 'ledger' | 'tablet' | 'oval' | 'brass'; /** Height over width. */ tall: number; lines: Line[]; family: Family }
 export interface Board { kind: 'arms'; family: Family }
 export interface Hatchment { kind: 'hatchment'; man: Family; wife: Family; died: 'husband' | 'wife'; seed: number }
 /** Sizes of the pictures the lettering and the painted boards are drawn into. */
@@ -35,12 +37,27 @@ export function tabletText(salt: string, address: string, families: Family[], fo
   return { form, tall, lines, family };
 }
 
+const ROMAN: [number, string][] = [[100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+/** As clerks wrote it: 1438 is m cccc xxxviii. */
+export const numeral = (year: number) => { let n = year % 100, tens = ''; for (const [v, s] of ROMAN.slice(1)) while (n >= v) { tens += s; n -= v; } return `m ${'c'.repeat(Math.floor((year % 1000) / 100))}${tens && ` ${tens}`}`; };
+const small = (n: number) => { let s = ''; for (const [v, r] of ROMAN) while (n >= v) { s += r; n -= v; } return s; };
+/** What a brass asks for, in Latin to begin with and then in English: a prayer. */
+export function brassText(salt: string, where: string, family: Family, who: Estate, year: number): Lettering {
+  const g = stream(salt, where, 'brass text'), day = small(g.int(1, 28)), latin = year < 1438, month = g.int(0, 11), i = g.int(0, 5), name = family.name;
+  const lines = latin
+    ? [who === 'bishop' ? `Hic iacet ${['Robertus', 'Willelmus', 'Thomas', 'Ricardus', 'Rogerus', 'Simon'][i]} ${name} quondam` : who === 'knight' ? `Hic iacet dominus ${['Robertus', 'Willelmus', 'Thomas', 'Ricardus', 'Rogerus', 'Simon'][i]} ${name} miles` : `Hic iacet domina ${['Margareta', 'Alicia', 'Isabella', 'Matilda', 'Elena', 'Petronilla'][i]} ${name}`, who === 'bishop' ? 'huius ecclesie episcopus qui obiit' : `${who === 'knight' ? 'qui' : 'que'} obiit ${day} die mensis ${['Ianuarii', 'Februarii', 'Marcii', 'Aprilis', 'Maii', 'Iunii', 'Iulii', 'Augusti', 'Septembris', 'Octobris', 'Nouembris', 'Decembris'][month]}`, `anno domini ${numeral(year)}`, 'cuius anime propicietur deus Amen']
+    : ['Of your charite pray for the soule of', `${who === 'bishop' ? `${['Robert', 'William', 'Thomas', 'Richard', 'Roger', 'Simon'][i]} ${name} late bisshop here` : who === 'knight' ? `Sir ${['Robert', 'William', 'Thomas', 'Richard', 'Roger', 'Simon'][i]} ${name} knyght` : `dame ${['Margaret', 'Alice', 'Isabell', 'Maude', 'Elyn', 'Parnell'][i]} ${name}`} the which`, `decessed the ${day} day of ${['Ianuary', 'ffebruary', 'Marche', 'Aprill', 'May', 'Iune', 'Iuly', 'August', 'Septembre', 'Octobre', 'Nouembre', 'Decembre'][month]}`, `the yere of our lord ${numeral(year)}`, 'on whos soule ihesu haue mercy Amen'];
+  return { form: 'brass', tall: 0.2 / 0.78, family, lines: lines.map((text) => ({ size: 50, text })) };
+}
+
 const FACE = '"Hoefler Text", "Baskerville", "Big Caslon", "Libre Caslon Text", Georgia, serif';
-/** Letters come out white on black: white where the stone is cut or coloured. The whole picture is used, whatever the shape of the stone. */
+/** Letters come out white on black: white where the stone is cut or coloured. The whole picture is used, whatever the shape of the stone, except for a brass. */
 export function drawLettering(c: HTMLCanvasElement, l: Lettering) {
   const x = c.getContext('2d')!, W = 1000, H = W * l.tall;
   x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, ...PAGE); x.setTransform(PAGE[0] / W, 0, 0, PAGE[1] / H, 0, 0);
   x.fillStyle = x.strokeStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  // So low a plate takes only the top of the picture, or it would be drawn eight times as sharp one way as the other, and smear.
+  if (l.form === 'brass') { x.setTransform(PAGE[0] / W, 0, 0, PAGE[0] / W, 0, 0); const n = l.lines.length, step = (H - 22) / n, pen = Math.min(step / 9.6, 940 / Math.max(...l.lines.map((q) => lengthOf(q.text)))); l.lines.forEach((q, i) => inscribe(x, q.text, 30, 11 + step * (i + 0.5) + pen * 2.7, 940, pen)); return; }
   let top = H * 0.05, bottom = H * 0.95, room = (_: number) => W * 0.88;
   if (l.form === 'ledger') {
     x.lineWidth = 5; x.strokeRect(46, 46, W - 92, H - 92); x.lineWidth = 2; x.strokeRect(62, 62, W - 124, H - 124);

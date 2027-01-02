@@ -218,6 +218,40 @@ fn fresco(in: Out, n: vec3f, px: f32, foot: vec2f) -> Surface {
   let bend = (vec3f(noise(p * 6.0 + 1.0), noise(p * 6.0 + 21.0), noise(p * 6.0 + 41.0)) - 0.5) * 0.09 + (vec3f(noise(p * 37.0), noise(p * 37.0 + 8.0), noise(p * 37.0 + 16.0)) - 0.5) * 0.06 * seen(0.027, px);
   return Surface(c, 0.92, normalize(n + bend));
 }
+/** Brass where it has been walked on for centuries: yellow and smooth in the middle of things, browner at the edges. Below 0, the second number says it is metal. */
+fn trodden(p: vec3f, n: vec3f, px: f32, worn: f32) -> Surface {
+  let q = vec3f(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6, 3.0); let dull = smoothstep(0.35, 0.75, noise(q * 5.0) * 0.5 + noise(q * 19.0) * 0.3 + noise(q * 71.0) * 0.2);
+  let scratch = smoothstep(0.78, 0.9, noise(vec3f(q.x * 9.0, q.y * 420.0, 1.0))) + smoothstep(0.78, 0.9, noise(vec3f(p.x * 380.0 + p.y * 90.0, p.y * 7.0, 5.0)));
+  let bend = vec3f(noise(q * 8.0) - 0.5, noise(q * 8.0 + 30.0) - 0.5, 0.0) * 0.07 + vec3f(noise(q * 55.0) - 0.5, noise(q * 55.0 + 30.0) - 0.5, 0.0) * 0.05 * seen(0.02, px);
+  return Surface(mix(vec3f(0.6, 0.43, 0.2), vec3f(0.36, 0.25, 0.12), clamp(dull * 0.8 - 0.25 * worn, 0.0, 1.0)) * (1.0 + 0.18 * scratch * seen(0.004, px)), -0.35, normalize(n + bend));
+}
+/** How much feet have rubbed away here, 0 to 1. */
+fn rubbed(p: vec3f, wear: f32) -> f32 { return wear * smoothstep(0.35, 0.72, noise(vec3f(p.xy * 2.7, 21.0)) * 0.6 + noise(vec3f(p.xy * 8.0, 4.0)) * 0.4); }
+/** A slab with somebody in brass let into it. Outlines and lines are kept as distances (`glass/brass.ts`). Where a piece has been stolen, its bed is left, a finger deep, with the holes of its rivets. */
+fn brassed(in: Out, n: vec3f, px: f32, foot: vec2f) -> Surface {
+  let p = in.p; let size = f32(textureDimensions(painting).x); let texel = max(max(foot.x, foot.y) * size, 0.02); let page = pageOf(in.layer + 512);
+  let t = select(vec4f(1.0, 0.0, 0.0, 1.0), textureSampleLevel(painting, filtered, in.uv, max(page, 0), log2(max(texel, 1.0))), page >= 0); let blur = max(texel, 0.25);
+  let rim = (t.r - 0.5) * 8.0; let inside = clamp(0.5 - rim / blur, 0.0, 1.0); let gone = step(0.5, t.b); let trod = rubbed(p, in.wear);
+  // The stone: Purbeck, nearly black where it keeps its polish, grey and pitted where it does not.
+  let shells = smoothstep(0.58, 0.74, noise(vec3f(p.x * 77.0 + p.y * 51.0, p.y * 77.0 - p.x * 51.0, 2.0)) * 0.6 + noise(vec3f(p.x * 130.0 - p.y * 110.0, p.y * 130.0 + p.x * 110.0, 7.0)) * 0.4) * seen(0.02, px);
+  var c = (vec3f(0.052, 0.054, 0.055) + 0.03 * noise(vec3f(p.xy * 6.0, 6.0))) * (1.0 + 0.5 * shells); c = mix(c, vec3f(0.135, 0.128, 0.115) * (0.8 + 0.4 * noise(vec3f(p.x * 41.0 + p.y * 23.0, p.y * 41.0 - p.x * 23.0, 1.4))), 0.1 + 0.6 * trod);
+  let m = vec3f(noise(vec3f(p.xy * 7.0, 11.0)) - 0.5, noise(vec3f(p.xy * 7.0, 17.0)) - 0.5, 0.0) * 0.05; var s = Surface(c, 0.26 + 0.3 * trod, normalize(n + m));
+  if (inside <= 0.0 && rim > 1.2) { return s; }
+  // Pitch holds the metal down, and shows as a thin dark line all round it.
+  let pitch = clamp(0.5 - (rim - 0.45) / blur, 0.0, 1.0);
+  if (gone > 0.5) {
+    let bed = vec3f(0.17, 0.158, 0.135) * (0.66 + 0.5 * noise(vec3f(p.xy * 37.0, 3.0)) + 0.3 * (noise(vec3f(p.xy * 160.0, 3.0)) - 0.5) * seen(0.01, px));
+    // The side nearest the light is in shade.
+    let wall = clamp(1.0 + rim * 0.55, 0.0, 1.0); let cell = floor(p.xy / 0.17); let hole = length(p.xy - (cell + 0.3 + 0.4 * vec2f(hash3(vec3i(vec2i(cell), 4)), hash3(vec3i(vec2i(cell), 5)))) * 0.17); let plug = smoothstep(0.0062 + px, 0.005, hole);
+    return Surface(mix(s.colour, mix(bed, vec3f(0.02), max(wall * 0.75, plug * 0.9)), inside), mix(s.rough, 0.92, inside), normalize(n + m + vec3f(noise(vec3f(p.xy * 29.0, 1.0)) - 0.5, noise(vec3f(p.xy * 29.0, 9.0)) - 0.5, 0.0) * 0.3 * inside));
+  }
+  if (inside < 0.5) { return Surface(mix(s.colour, vec3f(0.012, 0.011, 0.01), pitch), mix(s.rough, 0.7, pitch), s.n); }
+  // Lines thinner than a point of the picture would break up, so they are all cut a little wider.
+  let ink = clamp(0.5 - ((t.a - 0.5) * 8.0 - 0.26) / max(texel, 0.3), 0.0, 1.0) * (1.0 - 0.72 * trod); let b = trodden(p, n, px, trod);
+  if (t.g > 0.25) { let lost = smoothstep(0.6, 0.66, noise(vec3f(p.x * 120.0 + p.y * 90.0, p.y * 120.0 - p.x * 90.0, 2.0)) * 0.55 + noise(vec3f(p.x * 31.0 - p.y * 21.0, p.y * 31.0 + p.x * 21.0, 2.0)) * 0.45); return Surface(mix(select(vec3f(0.018, 0.017, 0.018), vec3f(0.2, 0.022, 0.014), t.g > 0.75), vec3f(0.16, 0.13, 0.085), lost * 0.8), 0.45 + 0.3 * lost, n); }
+  if (ink > 0.5) { return Surface(mix(b.colour * 0.25, vec3f(0.016, 0.013, 0.01), ink), 0.6, n); }
+  return Surface(b.colour * (1.0 - ink), b.rough, b.n);
+}
 fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   let p = in.p; let warmth = F.planes.w;
   let shift = 13.7; // so that noise cells do not line up with the axes
@@ -447,6 +481,8 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
     case 30u: { return woven(in, n, px); }
     case 31u: { return fresco(in, n, px, foot); }
+    case 32u: { return brassed(in, n, px, foot); }
+    case 33u: { let trod = rubbed(p, in.wear); let cut = lettering(in, foot) * (1.0 - 0.7 * trod); let b = trodden(p, n, px, trod); if (cut > 0.5) { return Surface(mix(b.colour * 0.25, vec3f(0.016, 0.013, 0.01), cut), 0.6, n); } return Surface(b.colour * (1.0 - cut), b.rough, b.n); }
     default: {}
   }
   s.colour = calm(s.colour) * F.stone.rgb;
@@ -513,13 +549,15 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
   }
   let f = 0.04 + 0.96 * pow(1.0 - max(dot(s.n, v), 0.0), 5.0);
   if (WALK) { if (in.material == 29u && s.rough < 0.5) { let r = reflect(-v, s.n); c += select(groundMean() * 0.7, heavens(r, false), r.z > 0.0) * f * 0.9; } return hold(c); }
-  if ((in.material == 3u || in.material == 25u) && F.extra.x < 0.5) {
+  let laid_ = in.material == 32u || in.material == 33u; // brasses, which lie in the floor and shine as it does
+  if ((in.material == 3u || in.material == 25u || laid_) && F.extra.x < 0.5) {
     // The floor is polished by feet, not by machines: reflections stretch and soften.
+    let rough = abs(s.rough);
     let uv = in.clip.xy / F.extra.zw + (s.n.xy) * vec2f(0.9, 1.6) * vec2f(dot(F.right.xy, vec2f(1.0)), 1.0) * 0.5;
-    let lod = clamp(1.6 + s.rough * 9.0, 0.0, 6.0);
+    let lod = clamp(1.6 + rough * 9.0, 0.0, 6.0);
     var r = vec3f(0.0);
-    for (var i = 0; i < 4; i++) { let a = (f32(i) + j) * 1.5708; let out = sqrt((f32(i) + fract(j * 7.31)) * 0.25) * 1.3; r += textureSampleLevel(mirrored, filtered, turned(uv + vec2f(cos(a), sin(a) * 1.8) * out * s.rough * 0.018), lod * 0.6).rgb; }
-    c += r * 0.25 * f * (1.0 - s.rough * 0.8);
+    for (var i = 0; i < 4; i++) { let a = (f32(i) + j) * 1.5708; let out = sqrt((f32(i) + fract(j * 7.31)) * 0.25) * 1.3; r += textureSampleLevel(mirrored, filtered, turned(uv + vec2f(cos(a), sin(a) * 1.8) * out * rough * 0.018), lod * 0.6).rgb; }
+    c += r * select(vec3f(0.25 * f * (1.0 - rough * 0.8)), s.colour * 0.3, metal);
   } else if (in.material == 14u) {
     if (F.extra.x < 0.5) {
       // Water, all but still. What it shows is the hall drawn a second time from under its surface.
@@ -527,7 +565,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
       c = c * 0.5 + textureSampleLevel(pool, filtered, turned(in.clip.xy / F.extra.zw + ripple), 0.0).rgb * f;
     }
   } else if ((s.rough < 0.5 || in.material == 21u) && !metal) { let r = reflect(-v, s.n); c += along(bounceAt(in.p + n0 * 0.25), r, 1.0) * min(f, select(0.35, 0.14, in.material == 21u)) * in.open * select(1.0, 1.1 - 1.2 * s.rough, in.material == 21u); } // oak shines a little, less where the grain is open
-  return vec4f(hold(c).rgb, select(1.0, 0.0, in.material == 3u || in.material == 25u || in.material == 14u));
+  return vec4f(hold(c).rgb, select(1.0, 0.0, in.material == 3u || in.material == 25u || in.material == 14u || laid_));
 }
 
 // Glass: the sky behind it, coloured. Lead and paint are in the picture; the surface has a faint shine of its own.

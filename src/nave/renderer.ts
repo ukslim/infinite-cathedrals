@@ -320,11 +320,11 @@ export class Nave {
     this.lettering = d.createTexture({ size: [...held, rows], mipLevelCount: 9, format: 'r8unorm', usage: use });
     this.painting = d.createTexture({ size: [PANEL, PANEL, sets], mipLevelCount: 8, format: 'rgba8unorm-srgb', usage: use });
     this.pages = [new Pages(rows, this.furniture.written, (i, slot) => { drawLettering(page, letterings[i]); if (lean) small.getContext('2d')!.drawImage(page, 0, 0, ...held); d.queue.copyExternalImageToTexture({ source: lean ? small : page }, { texture: this.lettering, origin: [0, 0, slot] }, held); this.shrink(this.lettering, slot, 9, 'shrinkLetters'); }),
-      new Pages(sets, this.furniture.hung, (i, slot) => { const board = boards[i]; if (board.kind === 'fresco') { this.fresco(i, slot); return; } drawBoard(panel, board); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, slot] }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); })];
+      new Pages(sets, this.furniture.hung, (i, slot) => { const board = boards[i]; if (board.kind === 'fresco' || board.kind === 'brass') { this.fresco(i, slot, board.kind === 'brass' ? [255, 0, 0, 255] : [...LIME, 255]); return; } drawBoard(panel, board); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, slot] }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); })];
   }
-  /** A piece of a mural is painted by a mason, and is bare plaster until it comes. By then the visitor may have gone elsewhere, and its place been given away. */
-  private fresco(i: number, slot: number) {
-    const put = (data: Uint8Array<ArrayBuffer>) => { this.d.queue.writeTexture({ texture: this.painting, origin: [0, 0, slot] }, data, { bytesPerRow: PANEL * 4 }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); this.lastLook = ''; }, bare = new Uint8Array(PANEL * PANEL * 4); for (let o = 0; o < bare.length; o++) bare[o] = [...LIME, 255][o & 3]; put(bare); this.drying++;
+  /** A piece of a mural or a brass is drawn by a mason, and is bare plaster or stone until it comes. By then the visitor may have gone elsewhere, and its place been given away. */
+  private fresco(i: number, slot: number, blank: number[]) {
+    const put = (data: Uint8Array<ArrayBuffer>) => { this.d.queue.writeTexture({ texture: this.painting, origin: [0, 0, slot] }, data, { bytesPerRow: PANEL * 4 }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); this.lastLook = ''; }, bare = new Uint8Array(PANEL * PANEL * 4); for (let o = 0; o < bare.length; o++) bare[o] = blank[o & 3]; put(bare); this.drying++;
     this.works.fresco(i).then((data) => { if (!this.over && this.pages[1].slots[i] === slot) put(data); }, (e) => console.error(`A wall could not be painted: ${(e as Error).message}`)).finally(() => { this.drying--; });
   }
   /** The stations take a second or two to paint, so they are done to one side and hung as they are ready. */
