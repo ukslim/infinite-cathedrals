@@ -1,6 +1,6 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **32**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **33**. Sizes compare items with each other.
 
 ## Order of work
 
@@ -73,17 +73,16 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
+| 32 | **High altars that differ** | Medium | Claude's idea, after looking at many buildings side by side: behind every high altar stood the same two rows of niches. Add a canopy on columns, curtains between posts, a classical reredos in oak, mosaic, a painted panel. The history picks |
 | 31 | **More for the glass** | Medium | Fourteen older stories are done, and glass cut to fit the stonework at the heads of windows. Still to do: miracles, and the life of the saint of the place |
 
 ### Polish
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 16 | **The second of stutter** after loading, while carvings are cut | Small | May be gone: look again |
-| 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition. Last done 2 January 2027, after the chantry chapel: eight buildings, nothing broken |
+| 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition. Last done 2 January 2027, after the glass at the heads of windows: five more buildings, eight views of each, nothing broken. The high altar was much the same in all of them: see 32 |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (865 since the cloister), but only an imitation phone had confirmed it. It runs there now, but twice the stations were black squares; they are now painted again when a worker is lost, which only an imitation phone has confirmed. On John's iPad, Safari and Chrome both stopped at "Fragment library could not be created": older WebKit refuses a shader that is given a switch it does not use. Fixed: John says it works on the iPad now. The cloister has been tried on neither. Unknown: how long phones load, how fast they draw. WebKit takes about 0.4 s to compile each of some 80 shaders even on the Mac, so a first visit on an iPad may be slow |
-| 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung, when the chapter house was built, and when the cloister was. Measure the aisles, the chapter house and the cloister too. Compare with `e9a14c0`. The aisles, transepts, cloister and garden are measured now, 6 to 9 ms; the quire, the chapter house, the Lady Chapel and the throne are not, because another film was using the GPU |
 
 ## Done
 
@@ -120,6 +119,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 20: traces of history in the stone: pink where it burned, a join where work on the nave stopped, a walled-up door, and masons' marks | `0c470ef` |
 | 30, first half: Norman chapter houses after Bristol's, with crossed arches, woven walls and ribs with teeth | `2cda286` |
 | 31, second part: a picture for every opening in the head of a window, with the families' arms, and better tracery round them | `c26e3a4` |
+| 24: speed measured in every room with the graphics chip idle: 4 to 12 ms a frame at 1920×1080, the quire 8 to 10, the chapter house and Lady Chapel 5 to 6. 16: the stutter after loading is gone, but for five late frames on a first visit, while shaders are compiled | not committed yet |
 | 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |
