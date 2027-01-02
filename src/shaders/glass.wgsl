@@ -148,6 +148,8 @@ fn saint(p: vec2f, high: f32, which: f32, id: vec2f, red: bool, when: f32) -> ve
   // Never the colour of what is behind. The mantle and the robe differ.
   let a = rnd(id, 5.0); var robe = cloth(a, when); var mantle = cloth(fract(a + 0.2 + 0.55 * rnd(id, 6.0)), when); let ground = select(blueGlass(0.5), rubyGlass(0.5), red); let other = select(rubyGlass(0.6), blueGlass(0.6), red);
   if (distance(normalize(robe), normalize(ground)) < 0.35) { robe = other; } if (distance(normalize(mantle), normalize(ground)) < 0.35) { mantle = vec3f(0.74, 0.76, 0.62); } if (distance(mantle, robe) < 0.12) { mantle = select(vec3f(0.86, 0.55, 0.09), other, distance(other, robe) > 0.2); }
+  // The third of them is always Mary (`picturesOf`), and her mantle is blue, whatever is behind her.
+  if (i32(which) % i32(D.more.z) == 2) { mantle = select(vec3f(0.17, 0.34, 0.72), blueGlass(0.45), red); robe = select(rubyGlass(0.55), vec3f(0.74, 0.74, 0.62), red); }
   var edge = d.edge;
   // Cloth is too large for one piece of glass.
   if (d.code == 3u || d.code == 4u) { let j = select(0.3, 0.37, d.code == 4u); edge = min(edge, abs(fract(q.y / j + 0.35 * sin(q.x * 5.0 + id.x) * 0.3 + rnd(id, 33.0) + f32(d.code) * 0.4) - 0.5) * j * s); }

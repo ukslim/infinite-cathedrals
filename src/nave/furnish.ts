@@ -24,6 +24,7 @@ import { CANDLES, throneOf } from './throne';
 import { SCREEN } from './screen';
 import { NICHE, standsOf, TABLE } from './lady';
 import { madeFor } from './modern';
+import { bracket, seatMary } from './mary';
 import { mother } from './mother';
 import { leftOf, saint } from './saints';
 import { hang, orderOf, whereIs } from './hang';
@@ -223,11 +224,16 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     for (const { name, at, quarters, high, room, reachable } of standsOf(l)) {
       thing(`lady chapel ${name}`, [at[0], at[1], at[2] + high / 2], high * 0.72, undefined, (b) => { if (b === blank) return; const r = stream(p.salt, 'lady', name), left = leftOf(r, reachable ? 0.3 + 0.7 * broken : 0.6 * broken), own = new Builder(); own.wear = lerp(0.35, 0.75, broken); saint(own, r, [0, 0, 0], high, room, left, high < 0.6 ? 0.6 : 1); b.place(own, quarters, at); });
     }
-    thing('mother and child', middle, 1.15, undefined, (b) => {
-      if (b === blank) return; const r = stream(p.salt, 'lady', 'figure'), own = new Builder(), made = history.lady.figure.kind === 'new';
-      if (made) mother(own, r, [0.1, 0, 0], 1.72, NICHE.a - 0.1); else { own.wear = 0.6; saint(own, r, [0.1, 0, 0], 1.75, 0.42, 'headless'); } b.place(own, 1, [l.x, last, foot]);
+    thing('mother and child', middle, 1.45, undefined, (b) => {
+      if (b === blank) return; const r = stream(p.salt, 'lady', 'figure'), own = new Builder(), { kind, found } = history.lady.figure;
+      if (kind === 'new') mother(own, r, [0.1, 0, 0], 1.72, NICHE.a - 0.1); else if (kind !== 'broken') {
+        // Old ones are of stone or oak, and the Victorians' of whatever could be paid for.
+        const m = found ? r.pick(kind === 'throne' ? [M.oak, M.oak, M.dressed] : [M.dressed, M.alabaster, M.oak]) : r.pick([M.alabaster, M.white, M.oak]), wear = found ? 0.55 : 0.12; if (kind === 'queen') stand(own, r, 'Virgin', [0.06, 0, 0], 1.68, NICHE.a - 0.1, m, wear); else seatMary(own, r, kind, [0, 0, 0], kind === 'pity' ? 1.4 : 1.44, NICHE.a - 0.06, m, wear);
+        for (const v of own.verts) v.layer = m === M.oak ? (found ? 0 : 4) : undefined;
+        if (kind !== 'queen') { const low = new Builder(); bracket(low, NICHE.a - 0.07, kind === 'pity' ? 0.47 : 0.5); low.wear = wear; b.place(low, 1, [l.x, last, foot]); }
+      } else { own.wear = 0.6; saint(own, r, [0.1, 0, 0], 1.75, 0.42, 'headless'); } b.place(own, 1, [l.x, last, foot]);
     });
-    if (history.lady.figure.kind === 'new') spots['mother and child'] = { from: [l.x - 0.9, last - 3.6], at: [l.x, last, foot + 0.85], zoom: 3 };
+    if (history.lady.figure.kind !== 'broken') spots['mother and child'] = { from: [l.x - 0.9, last - 3.6], at: [l.x, last, foot + (['throne', 'pity'].includes(history.lady.figure.kind) ? 0.62 : 0.85)], zoom: 2.6 };
     spots['lady chapel'] = { from: [l.x - 1.1, l.y + 1.3], at: [l.x + 0.25, last, 4.1], zoom: 1 };
   }
   { const h = p.chapter; spots['chapter house'] = h.hall ? { from: [h.x - h.wall + 1.5, h.y - h.hall.half * 0.28], at: [h.x + h.wall, h.y + h.hall.half * 0.1, 5.2], zoom: 1 } : { from: [h.x - h.wall + 1.75, h.y - 3.5], at: [h.x + 3.6, h.y - 1.0, 4.7], zoom: 1 }; }

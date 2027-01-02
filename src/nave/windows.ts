@@ -61,9 +61,9 @@ export function picturesOf(p: Plan): Pictures {
   };
   for (const a of ARMS) { const q = p.arms[a]; if (!made.has(q)) made.set(q, { lower: { whole: [lower(q, 'first'), lower(q, 'second')], broken: lower(q, 'mosaic') }, upper: upper(q) }); }
   const by = <T>(f: (a: Arm) => T) => Object.fromEntries(ARMS.map((a) => [a, f(a)])) as Record<Arm, T>, { nave, quire, crossing } = p.arms, newIn: Arm = nave.style === 'norman' && quire.style !== 'norman' ? 'quire' : 'nave';
-  const { glass, saint } = p.history, local = localSaint(saint), rest = (Object.keys(SAINTS) as Saint[]).filter((s) => s !== 'Peter' && s !== 'Paul' && s !== local).map((s) => [order.next(), s] as const).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
+  const { glass, saint } = p.history, local = localSaint(saint), rest = (Object.keys(SAINTS) as Saint[]).filter((s) => !['Peter', 'Paul', 'Virgin', local].includes(s)).map((s) => [order.next(), s] as const).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
   return {
-    designs, maps, newIn, saints: ['Peter', local, 'Paul', ...rest.slice(0, 7)], lower: by((a) => { const fresh = glass.lower[a]; return { ...made.get(p.arms[a])!.lower, ...(fresh && { victorian: lower(p.arms[a], 'first', fresh) }) }; }), upper: by((a) => made.get(p.arms[a])!.upper), west: end(nave, endOf(nave), p.ruby, false, glass.west), east: end(quire, endOf(quire), p.ruby),
+    designs, maps, newIn, /* Mary is always the third: glass.wgsl gives her a blue mantle. */ saints: ['Peter', local, 'Virgin', 'Paul', ...rest.slice(0, 6)], lower: by((a) => { const fresh = glass.lower[a]; return { ...made.get(p.arms[a])!.lower, ...(fresh && { victorian: lower(p.arms[a], 'first', fresh) }) }; }), upper: by((a) => made.get(p.arms[a])!.upper), west: end(nave, endOf(nave), p.ruby, false, glass.west), east: end(quire, endOf(quire), p.ruby),
     gable: end(crossing, gableOf(crossing, 'south'), !p.ruby), sisters: end(crossing, gableOf(crossing, 'north'), false, true), weather: p.history.window ? lower(p.arms[newIn], 'weather') : undefined, ...meeting(), lady: hers(),
   };
 }

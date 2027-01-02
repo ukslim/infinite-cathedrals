@@ -8,6 +8,7 @@ import type { Rng } from '../rng';
 
 type P2 = [number, number];
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lerp3 = (a: V3, b: V3): V3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 type Skin = (u: number, v: number) => V3;
 /** A smooth surface, u and v from 0 to 1. `out` gives a point it faces away from. */
 export function skin(b: Builder, m: Material, nu: number, nv: number, f: Skin, out: (u: number, v: number) => V3, open: (u: number, v: number) => number = () => 0.95, layer?: number) {
@@ -27,7 +28,7 @@ function pebble(b: Builder, m: Material, c: V3, [rx, ry, rz]: V3, roll: number, 
 export const BRONZE = 6;
 export function mother(b: Builder, g: Rng, at: V3, high: number, room: number): string {
   const form = g.pick(['cloak', 'cloak', 'sheets', 'stones'] as const), side = g.chance(0.5) ? 1 : -1, m: Material = form === 'cloak' ? g.pick([M.brass, M.oak, M.white, M.alabaster, M.marble]) : form === 'sheets' ? g.pick([M.steel, M.brass, M.brass]) : g.pick([M.white, M.alabaster, M.marble]);
-  const [x, y, z] = at, h = high, layer = m === M.brass ? BRONZE : undefined, plinth: Material = m === M.marble ? M.white : M.marble, p0 = 0.07; b.block([x - 0.15, y - Math.min(room, 0.24), z], [x + 0.13, y + Math.min(room, 0.24), z + p0], plinth);
+  const [x, y, z] = at, h = high, layer = m === M.brass ? BRONZE : m === M.oak ? 4 : undefined, plinth: Material = m === M.marble ? M.white : M.marble, p0 = 0.07; b.block([x - 0.15, y - Math.min(room, 0.24), z], [x + 0.13, y + Math.min(room, 0.24), z + p0], plinth);
   const at_ = (a: number, c: number, t: number): V3 => [x + a, y + side * c, z + p0 + t * (h - p0)];
   if (form === 'cloak') {
     // A cloak, open in front. It is broad at the hem, draws in, and closes over the top as a hood that bends towards the child.
@@ -36,9 +37,9 @@ export function mother(b: Builder, g: Rng, at: V3, high: number, room: number): 
     const lip = (t: number) => Math.PI * (1 - gap * (0.72 + 0.4 * Math.exp(-(((t - 0.6) / 0.2) ** 2)) - 0.5 * smooth(0.18, 0, t)) * (1 - 0.35 * smooth(0.82, 1, t))), wall = (d: number): Skin => (u, v) => { const t = u * top, a = lerp(-lip(t), lip(t), v), r = Math.max(0.002, half(t) - d), [ax, ay] = axis(t), q = 0.03 * Math.sin(a * 2 + t * 5) * (1 - t); return at_(ax + Math.cos(a) * r * (0.72 + q), ay + Math.sin(a) * r, t); };
     const core = (u: number): V3 => { const t = u * top, [ax, ay] = axis(t); return at_(ax, ay, t); }, outer = wall(0), inner = wall(thick);
     skin(b, m, 90, 72, outer, core, () => 1, layer); skin(b, m, 90, 72, inner, outer, (_, v) => 0.4 + 0.5 * Math.abs(v * 2 - 1) ** 2, layer);
-    for (const v of [0, 1]) skin(b, m, 90, 4, (u, w) => { const p = outer(u, v), q = inner(u, v), k = Math.sin(w * Math.PI) * 0.006, o = core(u); const d = unit([p[0] - o[0] - 0.5, 0, 0]); return [lerp(p[0], q[0], w) + d[0] * k, lerp(p[1], q[1], w), lerp(p[2], q[2], w)]; }, (u) => { const o = core(u); return [o[0] + 0.25, o[1], o[2]]; }, () => 1, layer);
+    for (const v of [0, 1]) skin(b, m, 90, 4, (u, w) => { const p = outer(u, v), q = inner(u, v), k = Math.sin(w * Math.PI) * 0.006, o = core(u); const d = unit([p[0] - o[0] - 0.5, 0, 0]); return [lerp(p[0], q[0], w) + d[0] * k, lerp(p[1], q[1], w), lerp(p[2], q[2], w)]; }, (u) => lerp3(outer(u, v ? 0.94 : 0.06), inner(u, v ? 0.94 : 0.06)), () => 1, layer);
     // Inside it a smooth body with a bowed head, and the child held high against her.
-    const body = (t: number) => half(t) * 0.62 * smooth(0.81, 0.69, t) + 0.026 * smooth(0.86, 0.82, t); skin(b, m, 72, 40, (u, v) => { const t = u * 0.86, a = v * 2 * Math.PI, [ax, ay] = axis(t), r = body(t); return at_(ax - 0.012 + Math.cos(a) * r * 0.75, ay + Math.sin(a) * r, t); }, core, () => 0.7, layer);
+    const body = (t: number) => half(t) * 0.62 * smooth(0.81, 0.69, t) + 0.026 * smooth(0.86, 0.82, t); skin(b, m, 72, 40, (u, v) => { const t = u * 0.86, a = v * 2 * Math.PI, [ax, ay] = axis(t), r = body(t); return at_(ax - 0.012 + Math.cos(a) * r * 0.75, ay + Math.sin(a) * r, t); }, (u) => core(Math.max(0, u * 0.86 / top - 0.14)), () => 0.7, layer);
     const head = axis(0.845), k = h * 0.062, child = axis(0.55); /* In bronze, the heads and the child are left bright. */ pebble(b, m, at_(head[0] - 0.035, head[1] + 0.008, 0.835), [k * 0.82, k * 0.76, k * 1.12], -side * 0.24, -0.2);
     const cx = child[0] - half(0.55) * 0.6, cy = child[1] + half(0.55) * 0.12; pebble(b, m, at_(cx, cy, 0.525), [0.055, 0.052, h * 0.082], side * 0.32, -0.1, 0.25); pebble(b, m, at_(cx - 0.02, cy - 0.04, 0.64), [0.036, 0.034, 0.042], side * 0.3, -0.25);
     return form;

@@ -2,8 +2,8 @@
 import type { Kind } from '../people/face';
 
 export type Grip = 'keys' | 'sword' | 'staff' | 'crozier' | 'knife' | 'arrows' | 'cross' | 'palm' | 'sceptre' | 'scythe' | 'blessing';
-export type Carry = 'book' | 'church' | 'tower' | 'jar' | 'chalice' | 'orb';
-export interface Looks { kind: Kind; hair: 'curls' | 'locks' | 'bald' | 'tonsure' | 'loose' | 'veil'; beard?: 'short' | 'long' | 'forked'; hat?: 'crown' | 'mitre' | 'brim'; dress: 'wrapped' | 'open' | 'chasuble'; grip: Grip; carry: Carry; by?: 'saltire' | 'wheel' }
+export type Carry = 'book' | 'church' | 'tower' | 'jar' | 'chalice' | 'orb' | 'child';
+export interface Looks { kind: Kind; hair: 'curls' | 'locks' | 'bald' | 'tonsure' | 'loose' | 'veil' | /** A child's. */ 'soft'; beard?: 'short' | 'long' | 'forked'; hat?: 'crown' | 'mitre' | 'brim'; dress: 'wrapped' | 'open' | 'chasuble'; grip: Grip; carry: Carry; by?: 'saltire' | 'wheel' }
 /** Who they are, by what they hold. */
 export const SAINTS = {
   Peter: { kind: 'old man', hair: 'curls', beard: 'short', dress: 'wrapped', grip: 'keys', carry: 'book' },
@@ -15,6 +15,7 @@ export const SAINTS = {
   Catherine: { kind: 'woman', hair: 'loose', hat: 'crown', dress: 'open', grip: 'sword', carry: 'book', by: 'wheel' },
   Barbara: { kind: 'woman', hair: 'loose', hat: 'crown', dress: 'open', grip: 'palm', carry: 'tower' },
   Mary: { kind: 'woman', hair: 'loose', dress: 'wrapped', grip: 'blessing', carry: 'jar' },
+  Virgin: { kind: 'woman', hair: 'loose', hat: 'crown', dress: 'wrapped', grip: 'sceptre', carry: 'child' },
   Helena: { kind: 'old woman', hair: 'veil', hat: 'crown', dress: 'open', grip: 'cross', carry: 'book' },
   Edmund: { kind: 'man', hair: 'locks', beard: 'short', hat: 'crown', dress: 'open', grip: 'arrows', carry: 'orb' },
   Edward: { kind: 'old man', hair: 'locks', beard: 'forked', hat: 'crown', dress: 'open', grip: 'sceptre', carry: 'orb' },

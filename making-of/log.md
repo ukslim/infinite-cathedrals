@@ -360,3 +360,10 @@ There were two sets of people in the building already who could be drawn: the sa
 3. **Blurred through the binoculars.** One picture of a window has 1,500 points across, which is not enough at ten times. Rather than larger pictures, there is now a lens: the part that is being looked at is painted again, as sharp as the screen, whenever someone looks closely.
 4. **Dark faces.** Lead as wide as lead really is covered the faces of people a hand high. Glaziers painted small heads on a single piece of glass, and now so do we.
 5. **One saint in a barn door.** A Norman window is over two metres wide. It now holds two saints side by side, or its stories in two columns.
+
+### Mary, before our own time
+The user liked the modern mother and child but found it "very CG", and asked for classic ones. There are three kinds now, each from its own century: on a throne and staring straight ahead, as about 1150; crowned, with the child on her arm, as about 1340; and with her dead son across her knees, as about 1430. Some are Victorian. Others were hidden in 1547 and have been found again, and the history says where. The saints had already taught the program to carve faces, hands and folds, so this was mostly a matter of sitting down.
+- `51-mary-0-first-try`: remarkably good. But the folds between her knees arched upwards, and the child seemed to wear striped trousers. He has one long shirt now.
+- `51-mary-1-feet-in-the-air`: a test that she fits her niche failed by half a centimetre, and looking into that showed that the ledge ended well behind her feet. Real ones stand on a carved bracket.
+- From the floor the child's head hid his mother's face, so he was made smaller. Medieval carvers did the same.
+- `51-mary-2-in-place`. On the right is the modern one in oak. It had stripes like a zebra; it is now pale, with dark heads, and the better for it.
