@@ -384,3 +384,11 @@ The second half of "flat figures": people cut out of sheet brass, engraved, and 
 - No font for the lettering can be relied on, so there is a small alphabet, each letter a few strokes of a broad slanted pen. That is how it was written, and most of its look comes from the pen. The words are a prayer, in Latin and later in English, and years are in numerals: m ccc lxxxiii.
 - Most brasses were sold as scrap. What the thieves leave is the bed in the stone, with holes for the rivets. It needed no work at all, since it is the same drawing: `53-brasses-3-in-place`, on the right.
 - `53-brasses-4-close`
+
+### Canopies
+The great tombs have a building of their own over them. Three kinds, from three centuries: pairs of gables on thin marble shafts, after Bishop Bridport's at Salisbury; one tall gable a side, with a cusped arch; and a cage of little canopies, with a fan vault that only the dead can see properly. Everything they are made of was there already, from the screen and the stalls. `54-canopies-0-drawn`
+- `54-canopies-1-in-place`: scraps of blue paint again, which the user has turned down before, and a stand of candles on the step. The stone is bare now, and the candles stand on the floor.
+- The late one weighed 440,000 points at first, more than all the other furniture of a nave. Fewer and larger canopies look better, and are also what was built.
+- A test found the buttresses of the tall one standing over thin air, 9 cm beyond their step. Nobody had seen it in the pictures.
+- The flat walls looked dirty beside their mouldings. Three guesses at a fault were wrong. They face the dark nave, and mouldings catch the light from the side.
+- `54-canopies-2-in-place`

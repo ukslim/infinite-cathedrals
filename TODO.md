@@ -23,6 +23,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Older figures of Mary** over the altar of the Lady Chapel: crowned with the child on her arm, on a throne, or with her dead son. She is in the windows too, in blue.
 - **Wall paintings**: St Christopher five metres high, the Passion in six scenes, and painted piers in a Norman nave.
 - **Brasses** in the floor: knights, ladies and bishops, and the shapes of those that were stolen.
+- **Canopied tombs** in the nave: gables on marble shafts, one tall gable a side, or a cage of small canopies.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -69,7 +70,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
 | 31 | **More stories for the glass** | Medium | The windows tell only the fourteen scenes of the Stations of the Cross. Old windows had Noah, the Magi, miracles, and the life of the saint of the place. Also glass cut to fit the small openings of the stonework at the head of a window, as the rose windows have |
-| 14 | **Grander tombs**: canopied tombs, a chantry chapel | Medium | `tabernacle.ts` has the parts |
+| 14 | **A chantry chapel**: a small stone room between two piers, with an altar, a tomb and a vault of its own | Medium | The canopied tombs, its first half, are done. `tabernacle.ts` and `grand.ts` have the parts |
 
 ### Polish
 
@@ -111,5 +112,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 11, second part: whole saints in the niches behind the high altar, known by what they hold | `0c91d55` |
 | 22, 23 and 28: windows with saints and stories drawn from our own figures, in the manner of 1200, 1320, 1420 and the Victorians; sharp at any zoom; deeper colour | `9b1e717` |
 | 29: Mary as she used to be carved: crowned, enthroned, or with her dead son; old ones found again, and Victorian ones | `cad9a7a` |
+| 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | not committed yet |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |

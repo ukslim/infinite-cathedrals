@@ -16,6 +16,7 @@ import { brassText, ledgerText, tabletText, type Board, type Hatchment, type Let
 import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
 import { lay, type Estate } from './effigy';
+import { grand, SIZE, type Canopied } from './grand';
 import { stand } from './statue';
 import { pavementOf } from './pavement';
 import { ALTAR, altarAt, nichesOf, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
@@ -134,17 +135,24 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   const worn = (r: Rng, busy: boolean) => (busy ? r.range(0.5, 1) : r.range(0.3, 0.7));
 
   // Tombs under the arcades. The middle bay always has one.
-  const lying: { who: Estate; bay: number; side: number }[] = [];
+  const lying: { who: Estate; bay: number; side: number }[] = [], sheltered = shelter(p, newBay, font ? [1 - p.reach] : []);
   for (let bay = -p.reach + 1; bay < last; bay++) for (const side of [1, -1]) {
-    if (bay === p.reach) continue;
+    if (bay === p.reach || sheltered.some((q) => q.bay === bay && q.side !== side)) continue; // a canopy is all the shade that a bay has room for
     const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tomb');
     const always = bay === 0 && side === 1;
-    if (!(always || r.chance(0.26)) || bay === newBay || at(bay).boxes.length > 1 || (font && font.side === side && bay === 1 - p.reach)) continue;
-    const where: V3 = [side * p.pier.x, bayAt(p, bay), 0], first = r.int(0, 3), it = thing(`tomb ${bay}/${side}`, [where[0], where[1], 0.5], 1.6, r, (b) => always || r.chance(0.68) ? chestTomb(b, r, where, [first, (first + r.int(1, 3)) % 4], r.range(0.55, 1)) : copedStone(b, r, where, r.range(0.7, 1)));
-    at(bay).boxes.push(it); solid.push(it);
+    const under = sheltered.find((q) => q.bay === bay && q.side === side), chosen = r.chance(0.26);
+    if (!(always || under || chosen) || bay === newBay || at(bay).boxes.length > 1 || (font && font.side === side && bay === 1 - p.reach)) continue;
+    const where: V3 = [side * p.pier.x, bayAt(p, bay), 0], first = r.int(0, 3), it = thing(`tomb ${bay}/${side}`, [where[0], where[1], 0.5], 1.6, r, (b) => always || r.chance(0.68) || under ? chestTomb(b, r, where, [first, (first + r.int(1, 3)) % 4], r.range(0.55, 1)) : copedStone(b, r, where, r.range(0.7, 1)));
+    at(bay).boxes.push(it); if (!under) solid.push(it);
     // Many have somebody lying on them. Bishops are nearer the altar.
-    const e = stream(p.salt, 'nave', `bay ${bay}`, side, 'effigy'), chest = it.hi[2] > 0.8, top: V3 = [where[0], where[1], it.hi[2]]; if (!chest || !(always || e.chance(0.72))) continue;
-    const who: Estate = lying.length && e.chance(0.75) ? e.pick((['lady', 'knight', 'bishop'] as const).filter((q) => q !== lying[lying.length - 1].who)) : e.pick(bay > p.reach ? ['bishop', 'bishop', 'knight', 'lady'] : ['knight', 'knight', 'lady', 'lady', 'bishop']), stone = e.pick(who === 'bishop' ? [M.alabaster, M.dressed, M.marble] : [M.alabaster, M.alabaster, M.dressed]), worn_ = e.range(0.45, 0.95);
+    const e = stream(p.salt, 'nave', `bay ${bay}`, side, 'effigy'), chest = it.hi[2] > 0.8, top: V3 = [where[0], where[1], it.hi[2]];
+    if (under) {
+      const { wide, half, solid: high } = SIZE, { kind } = under, [x, y] = where, /* well inside its walls, or they would stand in their own shade */ roof: Box = { lo: [x - wide + 0.29, y - half + 0.29, high[kind] - 0.5], hi: [x + wide - 0.29, y + half - 0.29, high[kind] - 0.06] }; at(bay).boxes.push(roof); solid.push({ lo: [x - wide, y - half, 0], hi: [x + wide, y + half, 4] }); // the tomb is inside it
+      thing(`canopy ${bay}/${side}`, [x, y, 2.3], 3.1, undefined, (b) => { if (b === blank) return; const own = new Builder(), lot = stream(p.salt, 'canopy', bay, side), one = lot.int(0, 3); own.wear = lot.range(0.35, 0.75); grand(own, kind, [0, 1, 2, 3].map((i) => (one + i) % 4)); b.place(own, 0, [x, y]); });
+      spots['canopied tomb'] ??= { from: [x - side * 4.6, y - 2.7], at: [x, y, high[kind] * 0.58], zoom: 0.95 };
+    }
+    if (!chest || !(always || under || e.chance(0.72))) continue;
+    const who: Estate = under?.kind === 'gables' ? 'bishop' : lying.length && e.chance(0.75) ? e.pick((['lady', 'knight', 'bishop'] as const).filter((q) => q !== lying[lying.length - 1].who)) : e.pick(bay > p.reach ? ['bishop', 'bishop', 'knight', 'lady'] : ['knight', 'knight', 'lady', 'lady', 'bishop']), stone = e.pick(who === 'bishop' ? [M.alabaster, M.dressed, M.marble] : [M.alabaster, M.alabaster, M.dressed]), worn_ = e.range(0.45, 0.95);
     lying.push({ who, bay, side }); thing(`effigy ${bay}/${side}`, [top[0], top[1], top[2] + 0.2], 1.2, e, (b) => { if (b !== blank) lay(b, e, who, top, (it.hi[1] - it.lo[1]) / 2 - 0.1, stone, worn_, history.broken); });
     if (!spots.effigy || (bay === 0 && side === 1)) spots.effigy = { from: [where[0] - side * 0.98, where[1] - 0.12], at: [where[0], where[1] - 0.58, top[2] + 0.14], zoom: 1.25 };
   }
@@ -226,7 +234,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   }
 
   // Candles by two of the tombs, or by a pier if tombs are scarce.
-  const places = solid.filter((q) => q.hi[0] - q.lo[0] < 1.2 && Math.abs(q.lo[0] + q.hi[0]) > 4 && Math.abs((q.lo[1] + q.hi[1]) / 2 - cy) > p.cross.half).map((q): V3 => { const side = Math.sign(q.lo[0]); return [side * (p.pier.x - 1.05), q.hi[1] + 0.12, 0]; });
+  const grandest = (q: Box) => q.hi[2] === 4, places = solid.filter((q) => (q.hi[0] - q.lo[0] < 1.2 || grandest(q)) && Math.abs(q.lo[0] + q.hi[0]) > 4 && Math.abs((q.lo[1] + q.hi[1]) / 2 - cy) > p.cross.half).map((q): V3 => { const side = Math.sign(q.lo[0]); return [side * (p.pier.x - (grandest(q) ? SIZE.wide + 0.3 : 1.05)), q.hi[1] + (grandest(q) ? 0 : 0.12), 0]; });
   for (const c of [places.find((q) => Math.abs(q[1]) < 2), places.find((q) => q[1] > 4 && q[1] < cy), places.find((q) => q[1] < -4)]) {
     if (!c) continue;
     const bay = Math.round(c[1] / p.bay), r = stream(p.salt, 'nave', `bay ${bay}`, 'candles');
@@ -277,6 +285,12 @@ export function furnish(p: Plan, crowd = 0): Furniture {
 
 /** The same with everything carved: the things with stations' pictures in one mesh, and the rest in another. */
 export function furnished(p: Plan): Furniture & { mesh: Builder; stations: Builder; /** Whoever lies on the tombs. */ figures: Builder } { const mesh = new Builder(), stations = new Builder(), figures = new Builder(), f = furnish(p); for (const t of f.things) t.carve(t.pictured ? stations : t.name.startsWith('effigy') ? figures : mesh); return { ...f, mesh, stations, figures }; }
+
+/** Which of the tombs stand under canopies: in the nave, between piers, clear of the new work and the font, and not in the middle bay, where one can walk round a plain one. */
+function shelter(p: Plan, newBay: number | undefined, not: number[]) {
+  const g = stream(p.salt, 'nave', 'canopies'), free = Array.from({ length: 2 * p.reach - 2 }, (_, i) => i - p.reach + 1).filter((bay) => bay && bay !== newBay && !not.includes(bay)).flatMap((bay) => [1, -1].map((side) => ({ bay, side, rank: g.next() + Math.abs(bay - 1) * 0.12 }))).sort((a, b) => a.rank - b.rank), got: { bay: number; side: number; kind: Canopied }[] = [];
+  for (const { kind } of p.history.grand) { const it = free.find((q) => got.every((o) => o.bay !== q.bay)); if (it) got.push({ bay: it.bay, side: it.side, kind }); } return got;
+}
 
 const r0 = (p: Plan) => p.pier.x - p.cross.rim - 0.75;
 
