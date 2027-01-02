@@ -1,6 +1,6 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **43**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **44**. Sizes compare items with each other.
 
 ## Order of work
 
@@ -41,6 +41,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **The tree of Jesse**, a window with the family tree of Christ, in somewhat more than half of the buildings.
 - **Ceilings of oak** over one arm in two buildings out of five: a barrel painted blue with gold stars, the same in bare oak, or beams with an angel at every foot.
 - **Regimental colours**: old silk flags in tatters on poles along an aisle, in two buildings out of three.
+- **Scissor arches** under the tower, as at Wells, in about one building out of five.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -146,3 +147,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 40: a tree of Jesse in the great east window or in the Lady Chapel's: the sleeper, his vine, David, kings, prophets, Mary and Christ | `439290f` |
 | 41: ceilings of oak in place of a vault: a boarded barrel, often painted with stars, and beams with angels who hold shields, scrolls, lutes, harps and trumpets | `670551e` |
 | 42: the colours of the county's regiment, laid up in an aisle of the nave: torn silk that the sun shines through, with battle honours that read from both sides | `fb3dcc2` |
+| 43: scissor arches under a tower that had begun to sink, in three of the four great arches | not committed yet |

@@ -38,6 +38,7 @@ import { fontOf } from './font';
 import { buildLectern, lecternAt, WIDE } from './lectern';
 import { buildPulpit, preachers, pulpitOf, REACH as AROUND } from './pulpit';
 import { CANDLES, throneOf } from './throne';
+import { SCISSORS } from './scissors';
 import { SCREEN } from './screen';
 import { NICHE, standsOf, TABLE } from './lady';
 import { madeFor } from './modern';
@@ -347,6 +348,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   solid.push({ lo: [c0[0] - 0.24, c0[1] - 0.24, 0], hi: [c0[0] + 0.24, c0[1] + 0.24, 1.3] });
   // The screen, with its passage left free.
   for (const s of [-1, 1]) solid.push({ lo: [s > 0 ? SCREEN.way : -SCREEN.half, cy + SCREEN.front - 0.2, 0], hi: [s > 0 ? SCREEN.half : -SCREEN.way, cy + SCREEN.back + 0.2, SCREEN.top] });
+  if (history.scissors) { const { a, wide, deep } = SCISSORS, x = p.pier.x; for (const s of [-1, 1]) { for (const t of [-1, 1]) solid.push({ lo: [s * x - deep, cy + t * a - wide, 0], hi: [s * x + deep, cy + t * a + wide, 4] }); solid.push({ lo: [s * a - wide, cy - x - deep, 0], hi: [s * a + wide, cy - x + deep, 4] }); } spots['scissor arches'] = { from: [-1.6, cy - x - 11.5], at: [0, cy - x, 6.9], zoom: 1 }; }
   spots.screen = { from: [-0.9, cy - 2.6], at: [0, cy + SCREEN.front, 2.95], zoom: 1 };
   // The round windows, from across the crossing.
   for (const [name, s] of [['north', -1], ['south', 1]] as const) if (p.history.roses[name]) spots[`${name} rose`] = { from: [-s * 3.2, cy - 0.9], at: [s * p.cross.gable, cy, 11.2], zoom: 1.5 };

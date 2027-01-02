@@ -4,17 +4,18 @@ import { ALTAR, altarAt, BACK, BACKED, choirOf, ORGAN, organAt, PIECE, REACH, ST
 import type { Arm } from './history';
 import { faces } from './outside';
 import type { Plan } from './plan';
+import { SCISSORS } from './scissors';
 import { firstOf } from './chapter';
 import { fontOf } from './font';
 import { throneOf } from './throne';
 
 /** `quire` is a bay of the eastern arm, when its style is not the nave's. */
-export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'stalls' | 'turned' | 'stallEnd' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle' | 'chapterEnd' | 'ladyBay' | 'ladyWest' | 'ladyEast'
+export type MeshName = 'bay' | 'quire' | 'junction' | 'free' | 'crossing' | 'west' | 'east' | 'sisters' | 'gable' | 'screen' | 'scissors' | 'stalls' | 'turned' | 'stallEnd' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'chapterDoor' | 'chapterMiddle' | 'chapterEnd' | 'ladyBay' | 'ladyWest' | 'ladyEast'
   | 'walk' | 'walkDoor' | 'walkPier' | 'corner' | 'gate' | 'slype' | 'garth' | 'outBay' | 'outArm' | 'outJoin' | 'outGable' | 'outTower' | 'outHouse' | 'outWest' | 'sky';
 /** Spaces that are only seen from one another through the arches of the crossing. The transepts belong to the crossing. The chapter house, with its passage, is seen only through its doorway in the south transept, and the cloister only through another in that passage. The Lady chapel is seen only through its doorway in the east wall. `walk` is all of the cloister and its garden. `outside` is what shows over its roofs: the backs of the same walls that stand round the other rooms, which would stick through them if it were ever drawn from there. */
 export type Room = 'nave' | 'crossing' | 'quire' | 'chapter' | 'lady' | 'walk' | 'outside';
 export interface Part {
-  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'stalls' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'lady' | 'walk' | 'outside' | 'sky'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
+  mesh: MeshName; kind: 'bay' | 'junction' | 'free' | 'crossing' | 'end' | 'gable' | 'screen' | 'scissors' | 'stalls' | 'throne' | 'font' | 'altar' | 'organ' | 'chapter' | 'lady' | 'walk' | 'outside' | 'sky'; arm: Arm; /** For the random streams of its carving. */ address: string; rooms: Room[];
   /** Quarter turns from x to y, then the move. Only a chapter house with ten sides has parts of a quarter: see `turned`. */ quarters: number; at: [number, number];
   /** Which entry of `Furniture.bays` describes what is in it. */ cell: number; box: [V3, V3];
 }
@@ -57,6 +58,10 @@ export function layout(p: Plan): Part[] {
   add({ mesh: 'east', kind: 'end', arm: 'quire', address: 'east wall', rooms: ['quire'], quarters: 2, at: [0, last], cell: p.reach * 2 + c.quire, box: [[-wide, last - 1.1, 0], [wide, last + 0.7, high]] });
   add({ mesh: 'crossing', kind: 'crossing', arm: 'crossing', address: 'crossing', rooms: ['crossing'], quarters: 0, at: [0, c.y], cell: MIDDLE, box: [[-VERGE, c.y - VERGE, 0], [VERGE, c.y + VERGE, c.tower.ridge + 0.6]] });
   add({ mesh: 'screen', kind: 'screen', arm: 'crossing', address: 'screen', rooms: ['crossing', 'quire'], quarters: 0, at: [0, c.y], cell: MIDDLE, box: [[-4.8, c.y + 3.9, 0], [4.8, c.y + 6.1, 8.6]] });
+  if (p.history.scissors) for (const [q, side] of [[0, 'south'], [2, 'north'], [3, 'west']] as const) {
+    const { deep } = SCISSORS, d = deep + 0.1, x = p.pier.x, w = x - 0.9, high = c.top + 0.7, [u, v] = [[1, 0], [0, 1], [-1, 0], [0, -1]][q], at = [u * x, c.y + v * x], half = [u ? d : w, u ? w : d];
+    add({ mesh: 'scissors', kind: 'scissors', arm: 'crossing', address: `${side} scissor arches`, rooms: ['crossing', ...(q === 3 ? ['nave' as const] : [])], quarters: q, at: [0, c.y], cell: MIDDLE, box: [[at[0] - half[0], at[1] - half[1], 0], [at[0] + half[0], at[1] + half[1], high]] });
+  }
   // The stalls: a row down each side, and a few turned back against the screen.
   const q = choirOf(p), tall = 4.6, seats = (mesh: MeshName, address: string, quarters: number, at: [number, number], half: number, deep: number, middle = 0) => {
     const turned = quarters === 3, s = quarters ? -1 : 1, box: [V3, V3] = turned ? [[at[0] - half, at[1] - 0.29, 0], [at[0] + half, at[1] + deep, tall]] : [[s > 0 ? at[0] - deep : at[0] - 0.29, at[1] - half, 0], [s > 0 ? at[0] + 0.29 : at[0] + deep, at[1] + half, tall]];

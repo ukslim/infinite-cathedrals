@@ -22,6 +22,7 @@ import { buildLadyBay, buildLadyEast, buildLadyWest } from './lady';
 import { buildOrgan } from './organ';
 import { buildSky, outArm, outBay, outGable, outHouse, outTower, outWest } from './outside';
 import { planOf, type Plan } from './plan';
+import { buildScissors } from './scissors';
 import { buildScreen } from './screen';
 import { buildThrone } from './throne';
 import { buildStallEnd, buildStalls, buildTurned } from './stalls';
@@ -42,7 +43,7 @@ export type Made<K extends Order['kind']> = { stone: Cut; thing: Carved; air: Vo
 const bare = (stone: Builder): Partial<Bay> & { stone: Builder } => ({ stone });
 export const BUILD: Record<MeshName, (p: Plan) => Partial<Bay> & { stone: Builder }> = {
   bay: buildBay, quire: (p) => buildBay(p.arms.quire), junction: (p) => buildJunction(p.arms.crossing), free: (p) => buildFree(p.arms.crossing), crossing: (p) => buildCrossing(p.arms.crossing), west: (p) => buildNaveEnd(p, undefined, p.history.murals.filter((q) => q.kind !== 'piers').map((q) => q.side)), east: (p) => { const { door, reach, thick, x } = p.lady; return buildNaveEnd(p.arms.quire, { arch: door, reach, thick, sides: halfDoorway(p.lady, -1), ...(x && { aside: -x }) }); },
-  screen: (p) => buildScreen(p.arms.crossing), stalls: (p) => buildStalls(p.arms.quire), turned: (p) => buildTurned(p.arms.quire), stallEnd: (p) => buildStallEnd(p.arms.quire), throne: buildThrone, font: buildFont, altar: (p) => buildAltar(p.arms.quire), organ: buildOrgan,
+  screen: (p) => buildScreen(p.arms.crossing), scissors: buildScissors, stalls: (p) => buildStalls(p.arms.quire), turned: (p) => buildTurned(p.arms.quire), stallEnd: (p) => buildStallEnd(p.arms.quire), throne: buildThrone, font: buildFont, altar: (p) => buildAltar(p.arms.quire), organ: buildOrgan,
   sisters: (p) => bare(buildEnd(p.arms.crossing, gableOf(p.arms.crossing, 'north'), p.wall.nave, 5.6, 8)),
   gable: (p) => { const { door, reach, thick } = p.chapter; return bare(buildEnd(p.arms.crossing, gableOf(p.arms.crossing, 'south'), p.wall.nave, 5.6, 8, { arch: door, reach, thick, sides: halfDoorway(p.chapter, -1) })); },
   chapter: (p) => (p.chapter.hall ? buildHallBay(p) : buildPair(p)), chapterDoor: (p) => (p.chapter.hall ? buildHallDoor(p) : buildPair(p, true)), chapterMiddle: (p) => (p.chapter.hall ? buildHallWay(p) : buildCentre(p)), chapterEnd: buildHallEnd, ladyBay: buildLadyBay, ladyWest: buildLadyWest, ladyEast: buildLadyEast,
@@ -50,7 +51,7 @@ export const BUILD: Record<MeshName, (p: Plan) => Partial<Bay> & { stone: Builde
   outBay: (p) => bare(outBay(p)), outWest: (p) => bare(outWest(p)), outArm: (p) => bare(outArm(p.arms.crossing)), outJoin: (p) => bare(outArm(p.arms.crossing, p.cross.ends[1] - p.cross.ends[0], true)), outGable: (p) => bare(outGable(p.arms.crossing)), outTower: (p) => bare(outTower(p.arms.crossing)), outHouse: (p) => bare(outHouse(p)), sky: () => bare(buildSky()),
 };
 /** Milliseconds each takes on a fast computer, which is all that is known of a machine until it has made something. */
-export const COST: Record<MeshName, number> = { bay: 300, quire: 200, junction: 130, free: 60, crossing: 330, west: 200, east: 90, screen: 700, stalls: 220, turned: 160, stallEnd: 20, throne: 200, font: 250, altar: 430, organ: 110, sisters: 90, gable: 90, chapter: 260, chapterDoor: 260, chapterMiddle: 220, chapterEnd: 250, ladyBay: 300, ladyWest: 250, ladyEast: 300, walk: 170, walkDoor: 170, walkPier: 30, corner: 170, gate: 170, slype: 170, garth: 5, outBay: 60, outWest: 60, outArm: 60, outJoin: 60, outGable: 90, outTower: 100, outHouse: 150, sky: 5 };
+export const COST: Record<MeshName, number> = { bay: 300, quire: 200, junction: 130, free: 60, crossing: 330, west: 200, east: 90, screen: 700, scissors: 60, stalls: 220, turned: 160, stallEnd: 20, throne: 200, font: 250, altar: 430, organ: 110, sisters: 90, gable: 90, chapter: 260, chapterDoor: 260, chapterMiddle: 220, chapterEnd: 250, ladyBay: 300, ladyWest: 250, ladyEast: 300, walk: 170, walkDoor: 170, walkPier: 30, corner: 170, gate: 170, slype: 170, garth: 5, outBay: 60, outWest: 60, outArm: 60, outJoin: 60, outGable: 90, outTower: 100, outHouse: 150, sky: 5 };
 
 const outdoors = (n: MeshName) => n.startsWith('out') || n === 'sky';
 /** Numbers for the chip, without the points that none of the versions uses. */

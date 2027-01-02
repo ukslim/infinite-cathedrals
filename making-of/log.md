@@ -529,3 +529,10 @@ Nearly every English cathedral has the colours of the county's regiment in an ai
 - `72-colours-1-mirrored`: from behind, the battles were written backwards. Real colours read from both sides, so each face now has a picture of its own. The dashes on the dark flag were its two faces changing places in the folds, and a net over the silk looked like graph paper.
 - `72-colours-2-light-through`: silk is thin. Once light was let through from behind, a window threw its colours on the flag and they showed on our side.
 - `72-colours-3-salisbury`, `72-colours-4-painted-flat`
+
+### Arches on their heads
+In 1338 the tower at Wells was sinking, and the masons propped it with arches set tip to tip. About one building in five now has the same trouble and the same cure. By chance, the building called `wells` is one of them.
+- `73-scissors-1-spikes`: each rib ran straight through the other where they cross, and its edges came out in the other's hollows. Masons cut a mitre there, and so does the code now.
+- `73-scissors-2-hole`: the mitre left a diamond open in the middle. One flat stone fills it.
+- `73-scissors-3-nave`, `73-scissors-4-from-the-crossing`
+- A test found what no picture had shown: a sliver of wall that ran up behind the great arch to 15 m.

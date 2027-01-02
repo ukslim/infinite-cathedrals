@@ -40,7 +40,7 @@ Build these first. Everything else is assembled from them.
 | Pendant vault | Revolve + 2D field | 4 | C |
 | Chapter house on a central pier | Vault solver, radial | 3 | C |
 | Octagon lantern | Grammar | 4 | C |
-| Scissor arch | Sweep | 2 | C |
+| Scissor arch (built: `scissors.ts`) | Sweep | 2 | C |
 | Worn stair | SDF | 2 | C |
 | Timber roof space | Grammar, instance | 2 | C |
 
