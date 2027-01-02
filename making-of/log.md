@@ -486,3 +486,11 @@ Two buildings in three have a clock in the north transept. Four kinds: blue boar
 - `66-clock-1-square-flakes`: paint came off in little squares, because the noise that decides it runs along the axes. It has to be turned first. That had been learnt before, with the painted stone, and was forgotten.
 - The motto was hidden twice, first at its foot by the ledge under it, as a visitor looks up from below, and then at its head by the frame.
 - `66-clock-2-four-kinds`
+
+### Heads between the arches
+Every real cathedral is full of small stone faces, and ours had none. Now one looks down from each pier of the nave and the eastern arm: in the corner where two arches meet, under the shafts of a Norman vault, or as a bust on the shafts of a Perpendicular one. There are sixteen kinds, from a king to somebody with the toothache, and no two faces are the same.
+- `67-heads-0-first-twelve`: the faces came from the saints, and had the saints' calm. Seven metres up they were smooth and blank. Deeper shadow and pupils drilled into the eyes, as the masons did it, gave them a look.
+- `67-heads-1-crash-helmets`: a mason's cap drawn over a full head of hair. Whoever wears a cap now has no hair under it.
+- Veils ended in the air, and busts were cut off flat. Each now runs out into a stop of stone.
+- The one who pulls a face had fingers that missed the mouth, and then, on a bust, elbows that stuck out from under it.
+- `67-heads-2-finished`

@@ -54,7 +54,7 @@ A boss is a disc cut to match the angles of its ribs, holding one of: leaf whorl
 
 | Object | Notes |
 | --- | --- |
-| Corbels and label stops | One head each, exaggerated. A face with a few controls (jaw, brow, nose, grin) suits these |
+| Corbels and label stops (built) | One head each, exaggerated. A face with a few controls (jaw, brow, nose, grin) suits these |
 | Green man | Face plus foliage growing from mouth or brows |
 | Inhabited capital | Small figures wedged among leaves: thieves, a man with toothache, a man pulling a thorn, as at [Wells](https://historicengland.org.uk/images-books/photos/item/DP101580) |
 | Niche statue | Robed standing figure with an attribute (keys, wheel, sword). Drapery hides anatomy |

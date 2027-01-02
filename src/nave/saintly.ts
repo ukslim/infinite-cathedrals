@@ -3,7 +3,7 @@ import type { Kind } from '../people/face';
 
 export type Grip = 'keys' | 'sword' | 'staff' | 'crozier' | 'knife' | 'arrows' | 'cross' | 'palm' | 'sceptre' | 'scythe' | 'blessing';
 export type Carry = 'book' | 'church' | 'tower' | 'jar' | 'chalice' | 'orb' | 'child';
-export interface Looks { kind: Kind; hair: 'curls' | 'locks' | 'bald' | 'tonsure' | 'loose' | 'veil' | /** A child's. */ 'soft'; beard?: 'short' | 'long' | 'forked'; hat?: 'crown' | 'mitre' | 'brim'; dress: 'wrapped' | 'open' | 'chasuble'; grip: Grip; carry: Carry; by?: 'saltire' | 'wheel' }
+export interface Looks { kind: Kind; hair: 'curls' | 'locks' | 'bald' | 'tonsure' | 'loose' | 'veil' | /** A child's. */ 'soft' | /** All under a cap. */ 'none'; beard?: 'short' | 'long' | 'forked'; hat?: 'crown' | 'mitre' | 'brim'; dress: 'wrapped' | 'open' | 'chasuble'; grip: Grip; carry: Carry; by?: 'saltire' | 'wheel' }
 /** Who they are, by what they hold. */
 export const SAINTS = {
   Peter: { kind: 'old man', hair: 'curls', beard: 'short', dress: 'wrapped', grip: 'keys', carry: 'book' },

@@ -24,6 +24,7 @@ import { grand, SIZE, type Canopied } from './grand';
 import { CHANTRY, chantry, over, PARTS, SHAPES } from './chantry';
 import { stand } from './statue';
 import { buildClock, clockOf } from './clock';
+import { carveHead, headsOf } from './heads';
 import { pavementOf } from './pavement';
 import { ALTAR, altarAt, nichesOf, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
@@ -281,6 +282,9 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     if (r.chance(0.6) && !(s === newArm && k === p.cross.ends.length - 1)) cell.ledger = { x: x0 + r.range(-0.8, 0.8), y: cy + (full ? -1 : s * tomb * 1.0) + r.range(-0.3, 0.3), half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `${name} transept ${k}`, families), [x0, cy, 0]), wear: worn(r, true) };
   }
 
+  // Heads between the arches. The view goes to one that is pulling a face, in the nave if there is one.
+  const faces = headsOf(p); for (const m of faces) thing(`head ${m.name}`, m.at, 0.62, undefined, (b) => { if (b !== blank) carveHead(b, p, m); });
+  { const m = ['puller', 'tongue', 'fool', 'toothache', 'wind', 'king'].map((k) => faces.find((q) => q.who === k && Math.abs(q.at[1]) < 2.2 * p.bay)).find((q) => q) ?? faces[0]; spots['carved head'] = { from: [-m.side * 1.6, m.at[1] - 0.8], at: [m.at[0], m.at[1], m.at[2] - 0.06], zoom: 7 }; }
   // The clock, under the windows at the north end.
   const clock = clockOf(p); if (clock) {
     const [x, y, z] = clock.at, { half, deep, foot, top, kind } = clock, r = stream(p.salt, 'clock', 'motto'), cell = bays[cellOf(p, x + 0.5, y)]; thing('clock', [x, y, z + (foot + top) / 2], Math.hypot(half, (top - foot) / 2) + 0.2, r, (b) => { const sheet = letter(mottoOf(r, families[0], kind !== 'gothic')); if (b !== blank) buildClock(b, p, sheet); });
