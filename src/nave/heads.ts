@@ -17,7 +17,7 @@ import { hairy, hand, type Frame } from './statue';
 
 const TAU = Math.PI * 2, range = (n: number) => Array.from({ length: n }, (_, i) => i);
 type Warp = (p: V3) => V3;
-interface Folk { who: Pick<Looks, 'kind' | 'hair' | 'beard' | 'hat'>; mood?: Blend; /** Pulls the face about. */ warp?: Warp; /** What else there is to carve. */ more?: (c: Carver, head: Frame) => void; /** How many there are of this kind, against the others. */ often: number }
+interface Folk { who: Pick<Looks, 'kind' | 'hair' | 'beard' | 'hat'>; mood?: Blend; /** Pulls the face about. */ warp?: Warp; /** What else there is to carve. */ more?: (c: Carver, head: Frame, wall: number) => void; /** How many there are of this kind, against the others. */ often: number }
 const near = (p: V3, c: V3, w: number) => Math.exp(-((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2) / (w * w));
 /** Blown out, on both sides or on one. */
 const puffed = (k: number, sides = [-1, 1]): Warp => ([x, y, z]) => { let q = 0; for (const e of sides) q += near([x, y, z], [e * 0.05, -0.052, 0.006], 0.034) * k; return [x + Math.sign(x) * q, y, z + q * 0.45]; };
@@ -33,8 +33,8 @@ function bound(c: Carver, head: Frame) {
   for (const e of [-1, 1]) c.limb([[head([e * 0.01, 0.15, -0.028]), 0.006, 0.008], [head([e * 0.04, 0.178, -0.026]), 0.007, 0.018], [head([e * 0.062, 0.212, -0.02]), 0.004, 0.02]], 18, 12);
 }
 /** Two hands that pull the mouth wide. */
-function pulling(c: Carver, head: Frame) {
-  for (const e of [-1, 1]) { const wrist: V3 = [e * 0.076, -0.212, 0.022], turn = (d: V3): V3 => { const o = head([0, 0, 0]), q = head(d); return [q[0] - o[0], q[1] - o[1], q[2] - o[2]]; }; hand(c, e, head(wrist), turn([-e * 0.33, 0.93, 0.08]), turn([-e * 0.25, 0, -1]), { bend: [[0.5, 0.5], [0.02, 0.24], [1.3, 1.25], [1.35, 1.25], [1.35, 1.2]], lean: [-0.1, 0, 0, 0.02, 0.05] }); c.limb([[head([e * 0.078, -0.2, 0.018]), 0.031, 0.024], [head([e * 0.118, -0.27, -0.01]), 0.042, 0.036], [head([e * 0.115, -0.34, -0.1]), 0.05, 0.045], [head([e * 0.1, -0.37, -0.2]), 0.05, 0.05]], 24, 20, (t, a) => 0.004 * Math.sin(t * 24 + a)); }
+function pulling(c: Carver, head: Frame, /** How far behind is the wall, which the sleeves run back into. */ wall: number) {
+  for (const e of [-1, 1]) { const wrist: V3 = [e * 0.076, -0.212, 0.022], turn = (d: V3): V3 => { const o = head([0, 0, 0]), q = head(d); return [q[0] - o[0], q[1] - o[1], q[2] - o[2]]; }; hand(c, e, head(wrist), turn([-e * 0.33, 0.93, 0.08]), turn([-e * 0.25, 0, -1]), { bend: [[0.5, 0.5], [0.02, 0.24], [1.3, 1.25], [1.35, 1.25], [1.35, 1.2]], lean: [-0.1, 0, 0, 0.02, 0.05] }); c.limb([[head([e * 0.078, -0.2, 0.018]), 0.031, 0.024], [head([e * 0.118, -0.27, -0.01]), 0.042, 0.036], [head([e * 0.115, -0.34, -0.1]), 0.05, 0.045], [head([e * 0.1, -0.36, -0.2]), 0.052, 0.05], [[e * 0.1, head([0, -0.34, -0.2])[1], wall], 0.052, 0.052]], 24, 20, (t, a) => 0.004 * Math.sin(t * 24 + a)); }
 }
 const tongue = (c: Carver, head: Frame) => c.limb([[head([0, -0.066, 0.012]), 0.014, 0.006], [head([0, -0.071, 0.041]), 0.015, 0.0065], [head([0.001, -0.09, 0.055]), 0.0155, 0.0065], [head([0.002, -0.112, 0.053]), 0.012, 0.005], [head([0.002, -0.121, 0.049]), 0.003, 0.003]], 26, 16, (_, a) => -0.002 * bell(a, 0.4));
 /** Ears like a donkey's, on a fool's hood. */
@@ -72,7 +72,7 @@ const REAR = -0.15;
 export function carveHead(b: Builder, p: Plan, m: Mount) {
   const g = stream(p.salt, 'heads', m.name), { who, mood, warp, more } = FOLK[m.who] as Folk, c = new Carver(M.dressed, g, g.range(0.25, 0.7), 0.62), seed = g.range(0, 50), down = g.range(0.24, 0.42), aside = g.range(-0.28, 0.28), cs = Math.cos(down), sn = Math.sin(down), ca = Math.cos(aside), sa = Math.sin(aside), O: V3 = [0, -0.05, -0.07], up = 0.42; // `shade` wants everything over the ground
   const head: Frame = (q0) => { const [x, y, z] = (warp ? warp(q0) : q0).map((v, i) => v - O[i]), x1 = x * ca + z * sa, z1 = z * ca - x * sa; return [O[0] + x1, O[1] + up + y * cs - z1 * sn, O[2] + y * sn + z1 * cs]; };
-  hairy(c, head, who, seed, mood, 1, true); more?.(c, head);
+  hairy(c, head, who, seed, mood, 1, true); more?.(c, head, REAR - (m.bust ? 0.24 : 0.03));
   // What it grows from: shoulders, or a stop of stone that runs back to the wall under the neck.
   type Key = [number, number, number, number]; const bust = m.bust && m.who !== 'puller', veil = who.hair === 'veil', form = stream(p.salt, 'heads', 'stop', m.at[1] > p.cross.y ? 1 : 0).int(0, 2), flutes = [1.6, 0, 1.12][form], most = form === 1 ? 0 : form ? 0.03 : 0.016;
   const line = (keys: Key[]) => { const curve = smoothly(keys.map((k, i) => [i, ...k])), at = (u: number) => curve(u * (keys.length - 1)); c.sheet(40, 70, (u, v) => { const [y, w, d, z] = at(u), a = lerp(-Math.PI, Math.PI, v), f = bust ? 0.012 * fold(a * 2.2 + Math.sin(u * 3 + seed) * 0.4) * smooth(0.25, 0.6, u) : form === 1 ? 0.02 * (Math.sqrt(Math.abs(Math.sin(u * 15.7))) - 0.7) * smooth(0.36, 0.42, u) * smooth(1, 0.9, u) : most * fold(a * flutes + 0.5) * smooth(0.1, 0.5, u) * smooth(1, 0.8, u); return [Math.sin(a) * (w + f), up + y, z + Math.cos(a) * (d + f)]; }, (u) => { const [y, , , z] = at(u); return [0, up + y, z]; }, (u, v) => 0.6 + 0.4 * fold(lerp(-Math.PI, Math.PI, v) * (bust ? 2.2 : flutes) + 0.5) * smooth(0, 0.3, u)); };
@@ -81,7 +81,7 @@ export function carveHead(b: Builder, p: Plan, m: Mount) {
   c.ball([0, up, -0.17], [0.1, 0.13, 0.105], 16);
   // Pupils were drilled, so that whoever stood below could see where somebody looked.
   const first = c.b.verts.length; if (c.strokes.length > 5) for (const { pts } of c.strokes.slice(4, 6)) { const o = [0, 1, 2].map((i) => (pts[0][i] + pts[1][i]) / 2) as V3, [q, r, t] = [0, 1, 2].map((i) => head([0, 0, 1])[i] - head([0, 0, 0])[i]) as V3, e = [t, 0, -q], w = [r * e[2] - t * e[1], t * e[0] - q * e[2], q * e[1] - r * e[0]]; c.sheet(1, 12, (u, v) => { const a = v * TAU, k = u * 0.0042; return [o[0] + (e[0] * Math.cos(a) + w[0] * Math.sin(a)) * k - q * 0.0008, o[1] + (e[1] * Math.cos(a) + w[1] * Math.sin(a)) * k - r * 0.0008, o[2] + (e[2] * Math.cos(a) + w[2] * Math.sin(a)) * k - t * 0.0008]; }, () => [o[0] - q, o[1] - r, o[2] - t]); }
-  shade(c.b, REAR); c.b.verts.forEach((v, i) => { v.open = i >= first ? 0.04 : Math.max(0.06, v.open ** 1.9); }); const s = m.size, own = new Builder();
+  shade(c.b, REAR); c.b.verts.forEach((v, i) => { v.open = i >= first ? 0.04 : Math.max(v.n[2] < -0.1 ? 0.38 : 0.06, v.open ** 1.9); }); const s = m.size, own = new Builder();
   for (const v of c.b.verts) { const [x, y, z] = v.p, [q, r, t] = v.n; v.p = [-(z - REAR) * s, -x * s, (y - up) * s]; v.n = [-t, -q, r]; }
   own.append(c.b); b.place(own, m.side > 0 ? 0 : 2, m.at);
 }

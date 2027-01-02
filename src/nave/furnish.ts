@@ -294,7 +294,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
 
   // Heads between the arches. The view goes to one that is pulling a face, in the nave if there is one.
   const faces = headsOf(p); for (const m of faces) thing(`head ${m.name}`, m.at, 0.62, undefined, (b) => { if (b !== blank) carveHead(b, p, m); });
-  { const m = ['puller', 'tongue', 'fool', 'toothache', 'wind', 'king'].map((k) => faces.find((q) => q.who === k && Math.abs(q.at[1]) < 2.2 * p.bay)).find((q) => q) ?? faces[0]; spots['carved head'] = { from: [-m.side * 1.6, m.at[1] - 0.8], at: [m.at[0], m.at[1], m.at[2] - 0.06], zoom: 7 }; }
+  { const m = ['puller', 'tongue', 'fool', 'toothache', 'wind', 'king'].map((k) => faces.find((q) => q.who === k && Math.abs(q.at[1]) < 2.2 * p.bay)).find((q) => q) ?? faces[0]; spots['carved head'] = { from: history.work.kind === 'cloths' ? [m.side * 2.3, m.at[1] - 2.5] /* past the edge of the banner that hangs there */ : [-m.side * 1.6, m.at[1] - 0.8], at: [m.at[0], m.at[1], m.at[2] - 0.06], zoom: 7 }; }
   // The clock, under the windows at the north end.
   const clock = clockOf(p); if (clock) {
     const [x, y, z] = clock.at, { half, deep, foot, top, kind } = clock, r = stream(p.salt, 'clock', 'motto'), cell = bays[cellOf(p, x + 0.5, y)]; thing('clock', [x, y, z + (foot + top) / 2], Math.hypot(half, (top - foot) / 2) + 0.2, r, (b) => { const sheet = letter(mottoOf(r, families[0], kind !== 'gothic')); if (b !== blank) buildClock(b, p, sheet); });
