@@ -130,4 +130,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 30, the rest: a round Norman chapter house like Worcester's, and no more smudges beside broad ribs | `5f67840` |
 | 33: a Norman cloister, with arches on pairs of shafts and a roof of oak | `ce13041` |
 | 32, the rest: a painted and gilded panel with wings, and a wall of gold mosaic, behind some high altars | `c75b074` |
-| 34: a pulpit of one of four kinds in every building, and a lectern: an eagle, a pelican or a double desk | not committed yet |
+| 34: a pulpit of one of four kinds in every building, and a lectern: an eagle, a pelican or a double desk | `1387575` |
