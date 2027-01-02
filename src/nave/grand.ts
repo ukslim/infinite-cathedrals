@@ -23,7 +23,7 @@ const EDGE = 0.22;
 export const SIZE = { half: LONG + EDGE, wide: SHORT + EDGE, solid: { gables: 2.8, gable: 3.05, cage: 3.5 } };
 
 /** The edge of an opening, from one face of a side through to the other: a roll at each corner, with a hollow either side of it. */
-const THROUGH = once(() => trace(join(cut(box(0, 0, T, 1), circle(0.056, 0, 0.022), circle(0, 0.056, 0.022), circle(T - 0.056, 0, 0.022), circle(T, 0.056, 0.022)), circle(0.022, 0.022, 0.025), circle(T - 0.022, 0.022, 0.025)), -0.03, -0.03, T + 0.03, 0.078, 0.003, 0.0004)), OUT = 0.074;
+export const THROUGH = once(() => trace(join(cut(box(0, 0, T, 1), circle(0.056, 0, 0.022), circle(0, 0.056, 0.022), circle(T - 0.056, 0, 0.022), circle(T, 0.056, 0.022)), circle(0.022, 0.022, 0.025), circle(T - 0.022, 0.022, 0.025)), -0.03, -0.03, T + 0.03, 0.078, 0.003, 0.0004)), /** How far that moulding spreads over the wall. */ OUT = 0.074;
 /** One side: a wall with arches in it, both of its faces, from `z0` up to `top`. */
 function pierced(b: Builder, L: number, z0: number, top: number, arches: { y: number; arch: Arch }[], legs: boolean) {
   const holes = arches.map((q) => ({ ...q, out: OUT, sill: z0 })); b.wall(0, -1, -L, L, z0, top, holes, M.dressed); b.wall(T, 1, -L, L, z0, top, holes, M.dressed);
@@ -41,19 +41,20 @@ function post(b: Builder, x: number, y: number, r: number, z1: number, m = M.mar
   b.turn(rounded([[r + 0.045, 0], [r + 0.05, 0.02], [r + 0.03, 0.045], [r + 0.012, 0.055], [r + 0.022, 0.075], [r, 0.095]], 3), [x, y, FOOT], M.marble, 16); b.shaft([x, y, FOOT + 0.05], r, z1 - 0.13, m, 14);
   b.turn(rounded([[r, -0.16], [r + 0.014, -0.15], [r + 0.003, -0.138], [r * 1.05, -0.11], [r * 1.35 + 0.012, -0.06], [r * 1.5 + 0.026, -0.045]], 3), [x, y, z1], M.dressed, 16); b.turn(rounded([[r * 1.5 + 0.026, -0.046], [r * 1.5 + 0.034, -0.028], [r * 1.5 + 0.026, -0.008], [0.001, 0]], 2), [x, y, z1], M.marble, 16);
 }
-function coat(b: Builder, y: number, z: number, half: number, layer: number) {
+/** A shield, its middle at `y`, `z`. */
+export function coat(b: Builder, y: number, z: number, half: number, layer: number) {
   b.grid(15, 9, M.painted, (k, j) => { const v = k / 14, w = half * heater(v), s = (j / 4 - 1) * w, edge = j === 0 || j === 8 || k === 0 || k === 14; return { p: [edge ? -0.002 : -half * 0.3 * (1 - (s / half) ** 2 * 0.8), y + s, z + half * 1.265 - v * half * 2.53], n: unit([-1, (s / half) * 0.3, 0.08 - v * 0.15]), u: 0.5 - (s / half) * 0.5, v, open: 0.95, layer }; });
 }
 
 /** The vault, seen from below by whoever bends down to read a face: as many bays along it as `n`, groined, or with fans at every corner. */
-function overhead(b: Builder, n: number, spring: number, rise: number, fans: boolean) {
-  const h = HY / n, line = (pts: V3[], r: number) => tube(b, pts, () => r, M.dressed, 6);
+export function overhead(b: Builder, n: number, spring: number, rise: number, fans: boolean, /** Half the width and half the length of the room. */ HX = ROOM.hx, HY = ROOM.hy) {
+  const fine = HX > 1 ? 2 : 1, h = HY / n, line = (pts: V3[], r: number) => tube(b, pts, () => r, M.dressed, 6);
   for (let k = 0; k < n; k++) {
     const mid = -HY + (2 * k + 1) * h, up = (s: number, t: number) => (fans ? spring + rise * fanRise(Math.min(1, Math.hypot(1 - Math.abs(s), (1 - Math.abs(t)) * (h / HX)) / 0.98)) : spring + rise * Math.sqrt(Math.max(0, 1 - Math.min(Math.abs(s), Math.abs(t)) ** 2))), at = (s: number, t: number, lift = 0): V3 => [s * HX, mid + t * h, up(s, t) + lift], e = 0.01;
     const normal = (s: number, t: number): V3 => { const dx = (up(s + e, t) - up(s - e, t)) / (2 * e * HX), dy = (up(s, t + e) - up(s, t - e)) / (2 * e * h); return unit([dx, dy, -1]); };
     // Four webs that meet along the diagonals, so that the crease between them is where a rib runs.
-    for (const [q, along] of [[1, true], [-1, true], [1, false], [-1, false]] as const) b.grid(13, 15, M.dressed, (i, j) => { const o = i / 12, c = (j / 7 - 1) * o, [s, t] = along ? [q * o, c] : [c, q * o], m = 0.995; return { p: at(s, t), n: normal(Math.max(-m, Math.min(m, s * 0.99)), Math.max(-m, Math.min(m, t * 0.99))), u: s * HX, v: t * h, open: 0.5 }; });
-    const N = 12, run = (f: (t: number) => [number, number], r = 0.013) => line(Array.from({ length: N + 1 }, (_, i) => at(...f(i / N), -0.006)), r);
+    for (const [q, along] of [[1, true], [-1, true], [1, false], [-1, false]] as const) b.grid(12 * fine + 1, 14 * fine + 1, M.dressed, (i, j) => { const o = i / 12 / fine, c = (j / 7 / fine - 1) * o, [s, t] = along ? [q * o, c] : [c, q * o], m = 0.995; return { p: at(s, t), n: normal(Math.max(-m, Math.min(m, s * 0.99)), Math.max(-m, Math.min(m, t * 0.99))), u: s * HX, v: t * h, open: 0.5 }; });
+    const N = 12 * fine * fine, run = (f: (t: number) => [number, number], r = 0.013) => line(Array.from({ length: N + 1 }, (_, i) => at(...f(i / N), -0.006)), r * (1 + 0.5 * (fine - 1)));
     if (fans) {
       for (const s of [-1, 1]) for (const t of [-1, 1]) for (let i = 0; i <= 6; i++) { const g = (i / 6) * (Math.PI / 2), far = Math.min(1 / Math.max(1e-6, Math.cos(g)), h / HX / Math.max(1e-6, Math.sin(g)), 0.98); run((q) => [s * (1 - Math.cos(g) * q * far), t * (1 - (Math.sin(g) * q * far * HX) / h)], 0.009); }
       for (const s of [-1, 1]) for (const t of [-1, 1]) for (const r of [0.45, 0.97]) run((q) => { const g = q * (Math.PI / 2); return [s * (1 - Math.min(1, Math.cos(g) * r)), t * (1 - Math.min(1, (Math.sin(g) * r * HX) / h))]; }, 0.009);
@@ -64,7 +65,7 @@ function overhead(b: Builder, n: number, spring: number, rise: number, fans: boo
 }
 
 /** Between the cusps and the arch the stone is filled in, and thin. */
-function web(b: Builder, line: P2[], inner: P2[]) {
+export function web(b: Builder, line: P2[], inner: P2[]) {
   const on = (i: number): P2 => { const u = (i / (inner.length - 1)) * (line.length - 1), k = Math.min(line.length - 2, Math.floor(u)), f = u - k; return [lerp(line[k][0], line[k + 1][0], f), lerp(line[k][1], line[k + 1][1], f)]; };
   for (const [x, n] of [[0.035, -1], [T - 0.035, 1]]) b.grid(inner.length, 2, M.dressed, (i, j) => { const [y, z] = j ? inner[i] : on(i); return { p: [x, y, z], n: [n, 0, 0], u: 0, v: 0, open: 0.75 }; });
 }

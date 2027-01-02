@@ -392,3 +392,11 @@ The great tombs have a building of their own over them. Three kinds, from three 
 - A test found the buttresses of the tall one standing over thin air, 9 cm beyond their step. Nobody had seen it in the pictures.
 - The flat walls looked dirty beside their mouldings. Three guesses at a fault were wrong. They face the dark nave, and mouldings catch the light from the side.
 - `54-canopies-2-in-place`
+
+### A chapel to walk into
+A chantry is a small stone room inside the church, where priests were paid to sing for one dead man every day for ever. Ever lasted until 1548. The plan was to put it between two piers of the nave, as at Winchester, but our piers are too close together for anybody to get in. The transepts were nearly empty, and have a window in their east wall. So the altar stands under real stained glass, as in the picture of Ely that is pinned over this job.
+- `55-chantry-0-first-try`: nearly right at once, since the parts were all there from the screen, the altar and the tombs. But the linen on the altar shone like a lamp (it was made of candle wax, which glows), and the canopies hid the saints behind them.
+- `55-chantry-1-faults`: cusps like curled ribbons, the backs of the canopies poking through the wall like fins, and ribs sinking into the vault.
+- Founder, door and altar had to leave a visitor room to walk in. A test now does it: in at the door and up to the altar, and not through the wall.
+- The tree, one of the modern works, needs a whole transept. The history now keeps the two apart, rather than the program finding out too late.
+- `55-chantry-2-in-place`. Top left is the chapel in truro with its row of canopies. At the bottom, one whose saints were left as the reformers left them.

@@ -17,6 +17,7 @@ import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
 import { lay, type Estate } from './effigy';
 import { grand, SIZE, type Canopied } from './grand';
+import { CHANTRY, chantry, over, PARTS, SHAPES } from './chantry';
 import { stand } from './statue';
 import { pavementOf } from './pavement';
 import { ALTAR, altarAt, nichesOf, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
@@ -221,16 +222,27 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     }
   }
 
+  // The chantry, against the east wall of a transept, with whoever paid for it in the side towards the crossing.
+  const sung = history.chantry && { s: history.chantry.side, k: stream(p.salt, 'chantry', 'place').chance(0.65) ? 2 : p.cross.ends.length - 1 };
+  if (sung) {
+    const { s, k } = sung, x0 = s * armAt(p, k), y0 = cy + p.wall.nave - CHANTRY.deep, lot = stream(p.salt, 'chantry', 'founder'), one = lot.int(0, 3), coats = [one, (one + lot.int(1, 3)) % 4, one], put = ({ lo, hi }: Box): Box => ({ lo: [x0 + (s > 0 ? lo[0] : -hi[0]), y0 + lo[1], lo[2]], hi: [x0 + (s > 0 ? hi[0] : -lo[0]), y0 + hi[1], hi[2]] }), cell = bays[MIDDLE + s * k];
+    for (const part of PARTS) thing(`chantry ${part}`, part === 'altar' ? [x0, cy + p.wall.nave - 0.4, 1.3] : [x0, y0 + CHANTRY.deep / 2, 2.2], part === 'altar' ? 2 : 3.9, undefined, (b) => { if (b === blank) return; const own = new Builder(); chantry(own, p, part, coats); b.place(own, 0, [x0, y0]); });
+    for (let i = 0; i < 5; i++) thing(`chantry figure ${i}`, [x0 - (i - 2) * 0.53, cy + p.wall.nave - 0.2, 1.6], 0.66, undefined, (b) => { if (b === blank) return; const own = new Builder(); over(own, p, i); b.place(own, 0, [x0, y0]); });
+    cell.boxes.push(...SHAPES.shade.map(put)); solid.push(...SHAPES.solid.map(put)); cell.candles = { at: [x0, y0 + SHAPES.flames[1], SHAPES.flames[2]], strength: 3 };
+    const { from, to, in: wide, high } = CHANTRY.tomb, bed = put({ lo: [-CHANTRY.wide + 0.14, from, 0], hi: [-CHANTRY.wide + 0.14 + wide, to, high] }), stone = lot.pick([M.alabaster, M.dressed]), worn_ = lot.range(0.35, 0.8);
+    thing('chantry founder', [(bed.lo[0] + bed.hi[0]) / 2, (bed.lo[1] + bed.hi[1]) / 2, high + 0.2], 1.1, lot, (b) => { if (b !== blank) lay(b, lot, 'bishop', [(bed.lo[0] + bed.hi[0]) / 2, (bed.lo[1] + bed.hi[1]) / 2, high], (to - from) / 2 - 0.04, stone, worn_, history.broken); });
+    spots['chantry chapel'] = { from: [x0 - s * 3.4, cy - 2.6], at: [x0 - s * 0.1, y0 + 0.9, 2.05], zoom: 0.95 }; spots['chantry altar'] = { from: [x0 + s * 0.3, y0 - 0.1], at: [x0 + s * 0.05, y0 + CHANTRY.deep, 1.75], zoom: 0.9 };
+  }
   // The transepts: made as if beside a bay of the nave, then turned into place.
   for (const [name, s] of [['north', -1], ['south', 1]] as const) for (let k = 2; k < p.cross.ends.length; k++) {
-    const r = stream(p.salt, 'transept', name, k), cell = bays[MIDDLE + s * k], quarters = s > 0 ? 3 : 1, x0 = s * armAt(p, k), tomb = r.chance(0.6) ? r.pick([1, -1]) : 0, turn = ([x, y, z]: V3): V3 => [x0 + s * y, cy - s * x, z];
+    const r = stream(p.salt, 'transept', name, k), cell = bays[MIDDLE + s * k], quarters = s > 0 ? 3 : 1, x0 = s * armAt(p, k), full = sung?.s === s && sung.k === k, lot = r.chance(0.6) ? r.pick([1, -1]) : 0, tomb = full ? 0 : lot, turn = ([x, y, z]: V3): V3 => [x0 + s * y, cy - s * x, z];
     thing(`${name} transept ${k}`, [x0, cy, 1], 6, r, (b) => { const here = b === blank ? blank : new Builder(); if (tomb) {
       const first = r.int(0, 3), it = chestTomb(here, r, [tomb * 3.1, 0, 0], [first, (first + r.int(1, 3)) % 4], r.range(0.5, 0.95)), a = turn(it.lo), z = turn(it.hi), box: Box = { lo: [Math.min(a[0], z[0]), Math.min(a[1], z[1]), 0], hi: [Math.max(a[0], z[0]), Math.max(a[1], z[1]), it.hi[2]] };
       if (b === blank) { cell.boxes.push(box); solid.push(box); }
     }
-    for (const side of [1, -1] as const) if (r.chance(0.5)) tablet(new Wall(here, side, p.wall.nave, 0, r.range(-0.6, 0.6), r.range(1.24, 1.3)), r, (form, tall) => { const l = tabletText(p.salt, `${name} transept ${k}/${side}`, families, form, tall); return { layer: letter(l), coat: families.indexOf(l.family) }; });
+    for (const side of [1, -1] as const) if (r.chance(0.5) && !(full && side === -s)) tablet(new Wall(here, side, p.wall.nave, 0, r.range(-0.6, 0.6), r.range(1.24, 1.3)), r, (form, tall) => { const l = tabletText(p.salt, `${name} transept ${k}/${side}`, families, form, tall); return { layer: letter(l), coat: families.indexOf(l.family) }; });
     b.place(here, quarters, [x0, cy]); });
-    if (r.chance(0.6) && !(s === newArm && k === p.cross.ends.length - 1)) cell.ledger = { x: x0 + r.range(-0.8, 0.8), y: cy + s * tomb * 1.0 + r.range(-0.3, 0.3), half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `${name} transept ${k}`, families), [x0, cy, 0]), wear: worn(r, true) };
+    if (r.chance(0.6) && !(s === newArm && k === p.cross.ends.length - 1)) cell.ledger = { x: x0 + r.range(-0.8, 0.8), y: cy + (full ? -1 : s * tomb * 1.0) + r.range(-0.3, 0.3), half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `${name} transept ${k}`, families), [x0, cy, 0]), wear: worn(r, true) };
   }
 
   // Candles by two of the tombs, or by a pier if tombs are scarce.
