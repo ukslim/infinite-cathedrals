@@ -16,13 +16,14 @@ import { box, circle, cut, join, once, trace, type ProfilePoint } from '../geome
 import { Blank, Builder, lerp, M } from '../geometry/mesh';
 import { stream, type Rng } from '../rng';
 import { familiesOf, type Family } from './families';
-import { brassText, ledgerText, passage, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
+import { brassText, ledgerText, mottoOf, passage, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
 import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
 import { lay, type Estate } from './effigy';
 import { grand, SIZE, type Canopied } from './grand';
 import { CHANTRY, chantry, over, PARTS, SHAPES } from './chantry';
 import { stand } from './statue';
+import { buildClock, clockOf } from './clock';
 import { pavementOf } from './pavement';
 import { ALTAR, altarAt, nichesOf, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
@@ -280,6 +281,12 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     if (r.chance(0.6) && !(s === newArm && k === p.cross.ends.length - 1)) cell.ledger = { x: x0 + r.range(-0.8, 0.8), y: cy + (full ? -1 : s * tomb * 1.0) + r.range(-0.3, 0.3), half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `${name} transept ${k}`, families), [x0, cy, 0]), wear: worn(r, true) };
   }
 
+  // The clock, under the windows at the north end.
+  const clock = clockOf(p); if (clock) {
+    const [x, y, z] = clock.at, { half, deep, foot, top, kind } = clock, r = stream(p.salt, 'clock', 'motto'), cell = bays[cellOf(p, x + 0.5, y)]; thing('clock', [x, y, z + (foot + top) / 2], Math.hypot(half, (top - foot) / 2) + 0.2, r, (b) => { const sheet = letter(mottoOf(r, families[0], kind !== 'gothic')); if (b !== blank) buildClock(b, p, sheet); });
+    if (cell.boxes.length < 2) cell.boxes.push({ lo: [x, y - half * 0.92, z + foot * 0.66], hi: [x + deep * 0.7, y + half * 0.92, z + clock.r] });
+    const far = Math.min(4.4, (top - foot) * 1.25 + 0.6); spots.clock = { from: [x + far, y - 0.5], at: [x, y, z + (foot + top) * 0.5], zoom: 1 };
+  }
   // Candles by two of the tombs, or by a pier if tombs are scarce.
   const grandest = (q: Box) => q.hi[2] === 4, places = solid.filter((q) => (q.hi[0] - q.lo[0] < 1.2 || grandest(q)) && Math.abs(q.lo[0] + q.hi[0]) > 4 && Math.abs((q.lo[1] + q.hi[1]) / 2 - cy) > p.cross.half).map((q): V3 => { const side = Math.sign(q.lo[0]); return [side * (p.pier.x - (grandest(q) ? SIZE.wide + 0.3 : 1.05)), q.hi[1] + (grandest(q) ? 0 : 0.12), 0]; });
   for (const c of [places.find((q) => Math.abs(q[1]) < 2), places.find((q) => q[1] > 4 && q[1] < cy), places.find((q) => q[1] < -4)]) {

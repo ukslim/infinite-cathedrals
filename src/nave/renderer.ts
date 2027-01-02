@@ -15,6 +15,7 @@ import glassCode from '../shaders/glass.wgsl?raw';
 import naveCode from '../shaders/nave.wgsl?raw';
 import carvedCode from '../shaders/carved.wgsl?raw';
 import giltCode from '../shaders/gilt.wgsl?raw';
+import clockCode from '../shaders/clock.wgsl?raw';
 import pavementCode from '../shaders/pavement.wgsl?raw';
 import postCode from '../shaders/post.wgsl?raw';
 import { END_DEPTH, gableOf, panesOf } from './build';
@@ -30,6 +31,7 @@ import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { eastEnd, farFromCrossing, PLACES, turned, type MeshName, type Part, type Room } from './layout';
 import { Pages, PAGES } from './pages';
 import { ERRORS, fieldOf, FINE, LEAN, type Carved, type Cut } from './pieces';
+import { dialOf } from './clock';
 import { packPavement, pavementOf } from './pavement';
 import { packTraces, tracesOf } from './traces';
 import { overRoof } from './pentice';
@@ -40,11 +42,11 @@ import { APART, eyeOf, plainest, STORES, type Apart, type Item, type Look, type 
 import { chapterPane, glazing, ladyPanes, type Pane } from './windows';
 
 export type { Look } from './works';
-export interface Sun { dir: V3; colour: V3; day: number }
+export interface Sun { dir: V3; colour: V3; day: number; /** For the clock: the hour, and how many days old the moon is. */ hour: number; moon: number }
 
 /** The average colour of plain stone in daylight here, against its brightness. */
 const WARM = [1.25, 0.93, 0.67];
-const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7120, WIDE = 4096, ASIDE = 2048;
+const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7136, WIDE = 4096, ASIDE = 2048;
 const VERTEX: GPUVertexBufferLayout = { arrayStride: VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'unorm16x2' }, { shaderLocation: 2, offset: 16, format: 'uint32' }, { shaderLocation: 3, offset: 20, format: 'float32x2' }] };
 /** Points at which bounced light is gathered: in one bay, in the crossing with its transepts, in the chapter house, in the cloister, and in the Lady chapel. */
 const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54], aside: [44, 36, 28], walk: [52, 68, 12], lady: [26, 56, 28] };
@@ -130,7 +132,7 @@ export class Nave {
   }
   /** Shaders are the same for every salt, so they are made once. */
   static async pipes(d: GPUDevice, l: ReturnType<typeof Nave.layouts>, screen: GPUTextureFormat): Promise<Shaders> {
-    const sources = new Map<GPUShaderModule, string>(), module = (label: string, ...code: string[]) => { const m = d.createShaderModule({ label, code: code.join('\n') }); sources.set(m, code.join('\n')); return m; }, light = module('nave', stoneCode, lightCode, pavementCode, giltCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
+    const sources = new Map<GPUShaderModule, string>(), module = (label: string, ...code: string[]) => { const m = d.createShaderModule({ label, code: code.join('\n') }); sources.set(m, code.join('\n')); return m; }, light = module('nave', stoneCode, lightCode, pavementCode, giltCode, clockCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
     /** Only the switches that an entry point uses: see `overridesOf`. */
     const switches = (m: GPUShaderModule, entryPoint: string, all: Record<string, number>) => { const used = overridesOf(sources.get(m)!, entryPoint); return { module: m, entryPoint, constants: Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k))) }; };
     const lay = (...g: GPUBindGroupLayout[]) => d.createPipelineLayout({ bindGroupLayouts: g }), depth = (format = DEPTH): GPUDepthStencilState => ({ format, depthCompare: 'greater-equal', depthWriteEnabled: true });
@@ -436,7 +438,7 @@ export class Nave {
     const apart = (s: 'aside' | 'lady', [ax, ay]: [number, number], other: number, house: number[], pane: number[], nook: number[]) => { const { lo, size } = grids[s]; return [lo[0] + ax, lo[1] + ay, lo[2], other, ...size, 0, ...this.aims[s], ...house, ...pane, ...nook]; }, e = plan.lady, panes = ladyPanes(e), aside = h.hall ? apart('aside', [h.x, h.y], pictures.beside, [h.x, h.y, h.hall.half + h.hall.deep, h.wall], [...ladyPanes(h.hall).side, pictures.chapter], [2, h.x - h.wall, h.hall.bay, h.x + h.wall + h.hall.deep, ...ladyPanes(h.hall).east, pictures.head])
       : apart('aside', [h.x, h.y], h.sides, [h.x, h.y, h.glass, h.wall], [...chapterPane(h), pictures.chapter], Array(8).fill(0));
     f.set([...head, ...aside,
-      y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], over, ...y.size, slope, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.glazier.numbers, ...this.fixed], 44); const from = 44 + head.length;
+      y.lo[0] + g0.x, y.lo[1] + g0.y, y.lo[2], over, ...y.size, slope, ...this.aims.walk, g0.x, g0.y, g0.half - g0.thick, ['cross', 'well', 'maze'].indexOf(plan.history.cloister.garth), ...this.glazier.numbers, sun.hour, sun.moon, ...dialOf(plan), ...this.fixed], 44); const from = 44 + head.length;
     this.pages.forEach(({ slots }, i) => new Uint8Array(f.buffer).set(slots, FRAME - (2 - i) * PAGES));
     this.d.queue.writeBuffer(this.frames[which], 0, f);
     if (this.volumes.lady) { f.set(apart('lady', [e.x, e.y], pictures.lady.sides[1], [e.x, e.y + e.long / 2, e.half + e.deep, e.half], [...panes.side, pictures.lady.sides[0]], [1, e.y, e.bay, e.y + e.long + e.deep, ...panes.east, pictures.lady.east]), from); this.d.queue.writeBuffer(this.ladyFrames[which], 0, f); }

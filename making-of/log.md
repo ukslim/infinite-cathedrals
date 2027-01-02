@@ -478,3 +478,11 @@ Every real cathedral has both, and ours had neither. There are four kinds of pul
 - `65-pulpit-2-black-underside`: a black wedge under the foot of the stair. The underside was lit as if it faced straight down, though it climbs more steeply than the steps do near the middle.
 - Ribbons lay across the text of the Bible, and the lions were hidden under the foot they carry.
 - `65-pulpit-3-four-kinds`, `65-pulpit-4-lecterns`
+
+### A clock that goes by the sun
+Two buildings in three have a clock in the north transept. Four kinds: blue boards with the sun and the moon going round the earth, after Exeter; a sky of stars inside a ring of hours, after Wells; a black Georgian face; and a Victorian one in an oak gable. The dial is drawn by the shader at every pixel, so the smallest figure is sharp under the binoculars, and only the numbers and the motto come from a picture.
+- It tells the time of the light that falls through the windows, not the visitor's own: move the slider, and the hands go round. The moon is the real one of tonight, with its age and the part of it that is lit.
+- `66-clock-0-dial-behind-boards`: the first clock of Exeter's kind was a fine frame round nothing. The dial lay half a centimetre behind its own boards.
+- `66-clock-1-square-flakes`: paint came off in little squares, because the noise that decides it runs along the axes. It has to be turned first. That had been learnt before, with the painted stone, and was forgotten.
+- The motto was hidden twice, first at its foot by the ledge under it, as a visitor looks up from below, and then at its head by the frame.
+- `66-clock-2-four-kinds`

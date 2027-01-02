@@ -1,5 +1,5 @@
 /**
- * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|stalls|misericords|altar|altarpiece|saints|pavement|organ|south rose|north rose|tomb|effigy|canopied tomb|chantry chapel|chantry altar|ledger|tablet|candles|hatchment|sculpture|new window|saint’s window|chapter house|cloister|garden|lady chapel|mother and child|throne|font|pulpit|lectern|bible|christopher|passion|painted pier|brass|burned stone|join|walled-up door|mason marks|stations|station 1..14, ?hour=8..16,
+ * The nave. #salt picks the building. For screenshots: ?still, ?view=nave|aisle|crossing|transept|tower|capital|boss|window|floor|quire|screen|stalls|misericords|altar|altarpiece|saints|pavement|organ|south rose|north rose|tomb|effigy|canopied tomb|chantry chapel|chantry altar|ledger|tablet|candles|hatchment|sculpture|new window|saint’s window|chapter house|cloister|garden|lady chapel|mother and child|throne|font|pulpit|lectern|bible|clock|christopher|passion|painted pier|brass|burned stone|join|walled-up door|mason marks|stations|station 1..14, ?hour=8..16,
  * and ?x ?y ?z ?yaw ?pitch ?zoom to stand anywhere (degrees). ?share=0.3..1 shades that many pixels for each one shown, across and down. ?nocull draws what is hidden too, which must not change the picture.
  * ?lean uses less memory, as touch screens do anyway. ?sticks shows the thumb sticks, which otherwise appear only where there is no mouse or keyboard.
  * ?hands sets how many workers build it.
@@ -27,10 +27,12 @@ const random = () => Math.random().toString(36).slice(2, 8), fromHash = () => de
 const EYE = 1.65, WIDE = 58 * RAD, FAR_ZOOM = 18;
 
 /** Sun over an English spring day. South is +x and east is +y, so it shines in from +x all the time the page allows. */
+/** How many days old the moon is tonight, from a new moon of January 2000. */
+const MOON = ((((Date.now() / 864e5 - 10962.76) % 29.530589) + 29.530589) % 29.530589);
 function sunAt(hour: number): Sun {
   const h = (hour - 12) * 15 * RAD, lat = 51.2 * RAD, dec = 9 * RAD, up = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(h), south = Math.sin(lat) * Math.cos(dec) * Math.cos(h) - Math.cos(lat) * Math.sin(dec), east = -Math.cos(dec) * Math.sin(h);
   const x = Math.max(south, 0.42), l = Math.hypot(x, east, up), low = Math.exp(-0.13 / Math.max(up, 0.05));
-  return { dir: [x / l, east / l, up / l], colour: [19 * low ** 0.8, 16.6 * low ** 1.1, 13.4 * low ** 1.75], day: Math.min(1, up * 1.9) };
+  return { dir: [x / l, east / l, up / l], colour: [19 * low ** 0.8, 16.6 * low ** 1.1, 13.4 * low ** 1.75], day: Math.min(1, up * 1.9), hour, moon: MOON };
 }
 
 const patter = new Patter((text) => { $('doing').textContent = text; });
@@ -62,7 +64,7 @@ async function start() {
     quire: () => { const c = works.plan.cross; stand(-0.8, c.y + c.half + 1.5, [0.3, c.y + c.half + 30, 7.6]); },
     floor: () => stand(-2.6, -1.2 * works.plan.bay, [1.5, 3, 0.2]),
   };
-  for (const name of ['screen', 'stalls', 'misericords', 'altar', 'altarpiece', 'saints', 'pavement', 'organ', 'south rose', 'north rose', 'window', 'victorian window', 'saint\u2019s window', 'tomb', 'effigy', 'canopied tomb', 'chantry chapel', 'chantry altar', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window', 'chapter house', 'cloister', 'garden', 'lady chapel', 'mother and child', 'throne', 'font', 'pulpit', 'lectern', 'bible', 'christopher', 'passion', 'painted pier', 'brass', 'burned stone', 'join', 'walled-up door', 'mason marks']) views[name] = () => { const s = works.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
+  for (const name of ['screen', 'stalls', 'misericords', 'altar', 'altarpiece', 'saints', 'pavement', 'organ', 'south rose', 'north rose', 'window', 'victorian window', 'saint\u2019s window', 'tomb', 'effigy', 'canopied tomb', 'chantry chapel', 'chantry altar', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window', 'chapter house', 'cloister', 'garden', 'lady chapel', 'mother and child', 'throne', 'font', 'pulpit', 'lectern', 'bible', 'clock', 'christopher', 'passion', 'painted pier', 'brass', 'burned stone', 'join', 'walled-up door', 'mason marks']) views[name] = () => { const s = works.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
   // Each press goes on to the next station, and from the last to the first.
   let station = 0; const visitStation = (n: number) => { const s = works.furniture.spots[`station ${n}`]; station = n; stand(...s.from, s.at, s.zoom); }; views.stations = () => visitStation((station % 14) + 1);
   for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; b.dataset.view = name; $('views').append(b); }
@@ -74,7 +76,7 @@ async function start() {
       if (see) { const go = make('button', 'See it'); go.setAttribute('aria-label', `See it: ${text}`); go.onclick = views[see]; what.append(' ', go); }
     }
     $('story').replaceChildren(make('h2', `The cathedral church of St ${h.saint}`), make('p', `Today: ${NAMES[arms.nave.style]} nave, ${NAMES[arms.crossing.style]} crossing, ${NAMES[arms.quire.style]} quire.`), list);
-    for (const b of $('views').querySelectorAll('button')) { const name = b.dataset.view!; b.hidden = ['new window', 'victorian window', 'pavement', 'south rose', 'north rose', 'hatchment', 'sculpture', 'candles', 'mother and child'].includes(name) && !works.furniture.spots[name]; }
+    for (const b of $('views').querySelectorAll('button')) { const name = b.dataset.view!; b.hidden = ['new window', 'victorian window', 'pavement', 'south rose', 'north rose', 'hatchment', 'sculpture', 'candles', 'mother and child', 'clock'].includes(name) && !works.furniture.spots[name]; }
   };
   const open = (yes: boolean) => { $('story').hidden = !yes; $('past').setAttribute('aria-expanded', String(yes)); };
   $('past').onclick = () => open(!!$('story').hidden);

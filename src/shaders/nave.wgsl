@@ -529,6 +529,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     // A leaf of a book, browner towards its edges, with the heading in red.
     case 36u: { let ink = lettering(in, foot); let q = vec2f(in.uv.x, fract(in.uv.y * 2.0)); let edge = max(smoothstep(0.1, 0.0, min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y) * 1.4)), 0.0); let sheet = mix(vec3f(0.69, 0.63, 0.5), vec3f(0.5, 0.4, 0.26), 0.55 * edge + 0.25 * (noise(p * 31.0) - 0.4)); let red = step(q.y, 0.112); return Surface(mix(sheet, mix(vec3f(0.03, 0.026, 0.024), vec3f(0.42, 0.05, 0.03), red), ink * 0.94), 0.85, n); }
     case 33u: { let trod = rubbed(p, in.wear); let cut = lettering(in, foot) * (1.0 - 0.7 * trod); let b = trodden(p, n, px, trod); if (cut > 0.5) { return Surface(mix(b.colour * 0.25, vec3f(0.016, 0.013, 0.01), cut), 0.6, n); } return Surface(b.colour * (1.0 - cut), b.rough, b.n); }
+    case 37u: { return dial(in, n, px); }
     default: {}
   }
   s.colour = calm(s.colour) * F.stone.rgb; if (!ASIDE && in.wear == 0.0) { s.colour *= told(p, lies, tone); }

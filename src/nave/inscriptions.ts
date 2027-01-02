@@ -5,7 +5,7 @@ import type { Estate } from './effigy';
 import { impaled, shield, type Family } from './families';
 
 export interface Line { size: number; text: string; gap?: number; italic?: boolean }
-export interface Lettering { form: 'ledger' | 'tablet' | 'oval' | 'brass' | 'book'; /** Height over width. */ tall: number; lines: Line[]; family: Family }
+export interface Lettering { form: 'ledger' | 'tablet' | 'oval' | 'brass' | 'book' | 'figures'; /** Height over width. */ tall: number; lines: Line[]; family: Family }
 export interface Board { kind: 'arms'; family: Family }
 export interface Hatchment { kind: 'hatchment'; man: Family; wife: Family; died: 'husband' | 'wife'; seed: number }
 /** Sizes of the pictures the lettering and the painted boards are drawn into. */
@@ -67,6 +67,7 @@ export function drawLettering(c: HTMLCanvasElement, l: Lettering) {
   x.fillStyle = x.strokeStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   // So low a plate takes only the top of the picture, or it would be drawn eight times as sharp one way as the other, and smear.
   if (l.form === 'brass') { x.setTransform(PAGE[0] / W, 0, 0, PAGE[0] / W, 0, 0); const n = l.lines.length, step = (H - 22) / n, pen = Math.min(step / 9.6, 940 / Math.max(...l.lines.map((q) => lengthOf(q.text)))); l.lines.forEach((q, i) => inscribe(x, q.text, 30, 11 + step * (i + 0.5) + pen * 2.7, 940, pen)); return; }
+  if (l.form === 'figures') { figures(x, l.lines[0].text); return; }
   if (l.form === 'book') { printed(x, l.lines[0].text, l.lines[1].text); return; }
   let top = H * 0.05, bottom = H * 0.95, room = (_: number) => W * 0.88;
   if (l.form === 'ledger') {
@@ -91,6 +92,14 @@ export function drawLettering(c: HTMLCanvasElement, l: Lettering) {
     const wide = x.measureText(q.text).width; if (wide > room(y)) { size *= room(y) / wide; font(q, size); }
     y += (q.size * 1.13 + (q.gap ?? 0)) * k; x.fillText(q.text, W / 2, y);
   }
+}
+/** What a clock may say of itself: in Latin, or for the Victorians in English. */
+export const mottoOf = (g: Rng, family: Family, latin: boolean): Lettering => ({ form: 'figures', tall: 2, family, lines: [{ size: 50, text: g.pick(latin ? ['PEREUNT ET IMPUTANTUR', 'UT HORA SIC VITA', 'TEMPUS FUGIT', 'ULTIMA LATET'] : ['REDEEMING THE TIME', 'WATCH THEREFORE', 'MY TIMES ARE IN THY HAND']) }] });
+/** The numbers on a clock's dial: 1 to 30, then 35 to 60 by fives, six to a row. `figure` in clock.wgsl reads them, and the motto in the last quarter, half of it on each line. */
+function figures(x: CanvasRenderingContext2D, motto: string) {
+  x.textBaseline = 'alphabetic'; x.textAlign = 'center';
+  for (let i = 0; i < 36; i++) { const n = i < 30 ? i + 1 : 35 + (i - 30) * 5; x.save(); x.translate(((i % 6) + 0.5) * (1000 / 6), (Math.floor(i / 6) + 0.5) * 250); x.scale(1, 1.5); x.font = `600 142px ${FACE}`; x.fillText(String(n), 0, 48, 142); x.restore(); }
+  for (const half of [0, 1]) { x.save(); x.beginPath(); x.rect(0, 1500 + half * 250, 1000, 250); x.clip(); x.translate(1000 - half * 1000, 1500 + half * 250 + 196); x.scale(1, 1.55); x.font = `600 138px ${FACE}`; const wide = x.measureText(motto).width; if (wide < 1500) x.letterSpacing = `${Math.min(40, (1500 - wide) / motto.length)}px`; x.fillText(motto, 0, 0, 1880); x.restore(); }
 }
 /** Two pages, the left one in the upper half of the picture, each about as high as 1.45 times its width. The type is made as large as lets the text fill both. */
 function printed(x: CanvasRenderingContext2D, heading: string, text: string) {
