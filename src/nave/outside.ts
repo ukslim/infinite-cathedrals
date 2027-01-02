@@ -142,7 +142,7 @@ export function outHouse(p: Plan): Builder {
   if (p.chapter.hall) return outHall(p, p.chapter.hall);
   const c = p.chapter, half = Math.PI / c.sides, quarter = 4 / c.sides, all = new Builder(), b = new Builder(), q = { ...p, style: c.style } as Plan, x = c.wall + 1.12, h = x * Math.tan(half), top = c.ridge + 0.5, R = x / Math.cos(half); b.wear = all.wear = 0.5;
   front(b, -x, -h, h, LOW, top, [{ y: 0, arch: c.window, sill: c.sill, bars: c.bars }]); b.run(scaled(string, 1.5), [-x, -h, c.sill - 0.4], [-x, h, c.sill - 0.4], [-1, 0, 0], [0, 0, 1]); crest(b, q, -x, -h, h, top);
-  const tip = top + (c.style === 'perp' ? 3.4 : 8.5), slope = tip - top - 0.4; b.grid(5, 7, M.lead, (i, j) => { const t = j / 6, w = (x - 0.4) * (1 - t); return { p: [-w, ((i - 2) / 2) * w * Math.tan(half), top + 0.4 + t * slope], n: unit([-slope, 0, x - 0.4]), u: ((i - 2) / 2) * w * Math.tan(half), v: t * slope, open: 1 }; });
+  const tip = top + (c.style === 'perp' || c.style === 'norman' ? 3.4 : 8.5), slope = tip - top - 0.4; b.grid(5, 7, M.lead, (i, j) => { const t = j / 6, w = (x - 0.4) * (1 - t); return { p: [-w, ((i - 2) / 2) * w * Math.tan(half), top + 0.4 + t * slope], n: unit([-slope, 0, x - 0.4]), u: ((i - 2) / 2) * w * Math.tan(half), v: t * slope, open: 1 }; });
   // Only the sides that show from the garden, which lies to the west and south.
   const n = c.sides; for (let k = -1; k < n / 2; k++) all.place(b, k * quarter);
   for (let k = Math.ceil(n / 4 - 0.5); k < n; k++) { const a = (k + 0.5) * 2 * half, one = new Builder(); one.wear = 0.5; prop(one, { ...q, style: c.style } as Plan, 0, 0, 1.25, 0.95, top + 0.9, [8.3]); all.place(one, (a / Math.PI) * 2 + 2, [Math.cos(a) * (R - 0.15), Math.sin(a) * (R - 0.15)]); }

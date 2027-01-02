@@ -22,7 +22,7 @@ export interface Hall {
 }
 /** The chapter house: eight or ten sides about its middle, one of them facing the transept, with a passage between. Or a hall, whose door is in one end; then `wall` is half its length and `corner` half its width. */
 export interface Chapter {
-  sides: 4 | 8 | 10; hall?: Hall;
+  sides: 4 | 8 | 10; hall?: Hall; /** Norman, and round within its ten sides, as at Worcester. */ round: boolean;
   style: Style; /** Its middle. */ x: number; y: number;
   /** From the middle to the face of a wall, to a corner, to the glass, and half the length of a side. */ wall: number; corner: number; glass: number; half: number;
   /** The doorway, the same at both ends of the passage, how far its mouldings reach, and half the thickness of the walls it pierces. */ door: Arch; reach: number; thick: number;
@@ -153,9 +153,12 @@ function chapterOf(salt: string, history: History['chapter'], c: Cross): Chapter
   const g = stream(salt, 'chapter', 'plan'), wall = g.range(7.7, 8.3) * (ten ? 1.03 : 1), half = wall * Math.tan(turn), root = 0.34, thick = 0.3, long = g.range(3.2, 3.6), spring = g.range(7.3, 7.9), rise = Math.max(g.range(4.9, 5.4), wall * 0.62), across = half - root;
   // The window follows the arch that the vault makes on the wall, a little way inside it.
   const outer = (across * across + rise * rise) / (2 * across), a = across - 0.62, lights = style === 'perp' ? (ten ? 4 : 5) : style === 'early' ? (ten ? 2 : 4) : g.pick([4, 5]) - (ten ? 1 : 0), kind = style === 'perp' ? 'panel' : style === 'early' ? 'geometric' : g.pick(['reticulated', 'geometric', 'intersecting', 'reticulated'] as const), deep = hall ? hall.long / 2 : wall;
+  // The oldest are lower, and have a small window on each side with a round head.
+  const old = style === 'norman' && !hall, low = g.aside((r) => ({ spring: r.range(6.7, 7.1), rise: r.range(4.1, 4.5), a: r.range(0.72, 0.9) }));
   return {
-    sides, hall, style, x: c.gable + 4 * thick + long + deep, y: c.y, wall: deep, corner: hall ? hall.half : wall / Math.cos(turn), glass: deep + 0.6, half, door: style === 'norman' ? { a: 0.92, r: 0.92, spring: 2.5 } : { a: 0.92, r: 1.5, spring: 2.15 }, reach: 0.334, thick, passage: [-(deep + 2 * thick + long), -(deep + 2 * thick)], narrow: 1.32,
+    round: old, sides, hall, style, x: c.gable + 4 * thick + long + deep, y: c.y, wall: deep, corner: hall ? hall.half : wall / Math.cos(turn), glass: deep + 0.6, half, door: style === 'norman' ? { a: 0.92, r: 0.92, spring: 2.5 } : { a: 0.92, r: 1.5, spring: 2.15 }, reach: 0.334, thick, passage: [-(deep + 2 * thick + long), -(deep + 2 * thick)], narrow: 1.32,
     pier, root, spring, ridge: hall ? hall.ridge : spring + rise, crown: pier ? 0 : g.range(1.1, 1.7) * (hall ? 0 : 1), sill: 4.5, window: { a, r: a + outer - across, spring }, bars: { kind, lights, ...(style === 'perp' && { transoms: [6.2] }) }, ribs: g.pick([1, 1, 2]), shafts: ten ? 10 : g.pick([8, 10, 12]), seats: ten ? 5 : 6, marble: style !== 'perp' && style !== 'norman' && g.chance(0.8),
+    ...(old && { spring: low.spring, ridge: low.spring + low.rise, sill: 6.35, window: { a: low.a, r: low.a, spring: 8.0 }, bars: { kind: 'none' as const, lights: 1 }, ribs: 1 }),
   };
 }
 function cloisterOf(salt: string, { style, fan }: History['cloister'], h: Chapter, spired: boolean): Cloister {

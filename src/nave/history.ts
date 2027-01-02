@@ -171,8 +171,8 @@ function housed(h: History, g: Rng): History {
   let style: Style = g.pick(['early', 'early', 'decorated', 'decorated', 'decorated', 'perp'] as const), year = style === 'early' ? g.int(1246, 1271) : style === 'decorated' ? g.int(1286, 1346) : g.int(1372, 1466), stands = g.chance(0.7);
   const [sides, oak, which, first, when] = g.aside((r) => [r.pick([8, 8, 8, 8, 10, 10, 4, 4, 4] as const), r.chance(0.55), r.pick([0, 1, 2]), r.chance(0.55), r.int(1142, 1168)] as const), pier = stands && sides !== 4;
   // Some of the first builders had one at once, and it was never replaced: it was the best room they had.
-  if (sides === 4 && first && h.events[0].year < 1135) { style = 'norman'; year = when; }
-  h.chapter = { style, year, pier, sides, oak: oak && style !== 'norman' };
+  if ((sides === 4 || sides === 10) && first && h.events[0].year < 1135) { style = 'norman'; year = when; }
+  h.chapter = { style, year, pier: pier || (sides === 10 && style === 'norman'), sides, oak: oak && style !== 'norman' };
   const text = g.pick([
     `The canons build themselves a house with ${sides === 10 ? 'ten' : 'eight'} sides to meet in, so that nobody can be said to sit at the bottom of the table.`,
     `A chapter house is finished beyond the south transept. It has ${seatsRound(h.chapter)} seats and an echo, and no one can now claim not to have heard.`,
@@ -185,8 +185,12 @@ function housed(h: History, g: Rng): History {
     `The canons have a room to meet in, and its mason cannot leave a wall alone. Every stone of it is cut in zigzags or woven like a basket, and the canons sit in the middle of this and try to attend.`,
     `A chapter house is finished beyond the south transept. The mason who carved its walls is asked what he would do if he were given more money, and asks where the ceiling is.`,
     `The chapter moves into a house of its own, with seats like a row of pigeon-holes. Above them no hand\u2019s breadth of wall is plain, for the mason is paid by the day.`,
+  ][which], round = [
+    `The canons build themselves a round room to meet in, so that nobody can be said to sit at the bottom of the table. There is no table. There is a pier, and everybody is behind it to somebody.`,
+    `A chapter house is finished beyond the south transept. It is round, which has not been tried before in these parts, and the man who laid the benches charges for it twice.`,
+    `The chapter moves into a house of its own, round as a cheese, with ${seatsRound(h.chapter)} seats and one pier in the middle. What is whispered on one side is heard on the other, and this is found out too late.`,
   ][which];
-  h.events.push({ year, see: 'chapter house', text: style === 'norman' ? norman : sides === 4 ? hall : text });
+  h.events.push({ year, see: 'chapter house', text: style === 'norman' && sides === 10 ? round : style === 'norman' ? norman : sides === 4 ? hall : text });
   if (g.chance(0.45)) h.events.push({ year: g.int(1651, 1658), see: 'chapter house', text: g.pick(['The chapter house is let to a man who keeps hay in it.', 'There being no chapter, the chapter house is used for drilling the militia, and the tiles suffer.', 'The chapter house is a school for three winters. Names are cut in the seats.']) });
   h.events.sort((a, b) => a.year - b.year);
   return h;

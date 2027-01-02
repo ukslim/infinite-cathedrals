@@ -18,7 +18,7 @@ export const LEVELS = (line: number) => ({ foot: line + 0.11, cap: line + 1.2, t
 /** A column with a spiral cut in it, or a plain one, from z0 to z1. */
 export function pillar(b: Builder, x: number, y: number, r: number, z0: number, z1: number, m = M.dressed as Parameters<Builder['shaft']>[3], twist = 0) {
   if (!twist) { b.shaft([x, y, z0], r, z1, m, 20); return; }
-  const N = 40, K = 24; b.grid(N + 1, K + 1, m, (i, j) => { const t = i / N, a = (j / K) * TAU, w = 4 * a + twist * TAU * t, q = r * (1 - 0.14 * (0.5 - 0.5 * Math.cos(w)) ** 2), d = 0.35 * Math.sin(w) * (0.5 - 0.5 * Math.cos(w)); return { p: [x + Math.cos(a) * q, y + Math.sin(a) * q, lerp(z0, z1, t)], n: unit([Math.cos(a) - Math.sin(a) * d * 2, Math.sin(a) + Math.cos(a) * d * 2, d * 0.5]), u: 0, v: 0, open: 0.6 + 0.4 * (0.5 + 0.5 * Math.cos(w)) }; });
+  const N = r > 0.2 ? 110 : 40, K = r > 0.2 ? 72 : 24; b.grid(N + 1, K + 1, m, (i, j) => { const t = i / N, a = (j / K) * TAU, w = 4 * a + twist * TAU * t, q = r * (1 - 0.14 * (0.5 - 0.5 * Math.cos(w)) ** 2), d = 0.35 * Math.sin(w) * (0.5 - 0.5 * Math.cos(w)); return { p: [x + Math.cos(a) * q, y + Math.sin(a) * q, lerp(z0, z1, t)], n: unit([Math.cos(a) - Math.sin(a) * d * 2, Math.sin(a) + Math.cos(a) * d * 2, d * 0.5]), u: 0, v: 0, open: 0.6 + 0.4 * (0.5 + 0.5 * Math.cos(w)) }; });
 }
 /** Two strands wound into a rope, level along the wall. */
 function rope(b: Builder, y0: number, y1: number, z: number, r: number, x: number) {
@@ -64,7 +64,7 @@ function crossed(b: Builder, y0: number, y1: number, { foot, cap }: ReturnType<t
   for (const i of range(n + 1)) { const at = (t: number): P2 => { const a = Math.PI * (1 - t); return [y0 + i * q + Math.cos(a) * q, cap + Math.sin(a) * q]; }; for (const s of stretches(at, 0, 1, 1 / 24, ([y]) => y > y0 - 0.03 && y < y1 + 0.03)) band(b, s.map(at), 3, 0.021, (j) => 0.022 + 0.024 * (1 + Math.max(-1, Math.min(1, (0.5 - s[j]) * 6)))); }
 }
 /** A wall `half` metres each way, from the seats up: `rise` is the arch that the vault makes on it, and `w` its window, if it has one. */
-export function normanWall(b: Builder, l: Hall, half: number, line: number, rise: Arch, w: Arch | undefined, sill: number, pattern: 'woven' | 'zigzag', clear: number) {
+export function normanWall(b: Builder, l: Pick<Hall, 'ridge' | 'deep'>, half: number, line: number, rise: Arch, w: Arch | undefined, sill: number, pattern: 'woven' | 'zigzag', clear: number) {
   const at = LEVELS(line), top = l.ridge + 0.28, out = 0.42, ring = out + 0.2, low = w && sill < at.top; b.wear = 0.2;
   b.wall(0, -1, -half, half, line - 0.05, top, w ? [{ y: 0, arch: w, out, sill }] : []);
   b.run(scaled(string, 2.1), [0, -half, line + 0.17], [0, half, line + 0.17], [-1, 0, 0], [0, 0, 1]); rope(b, -half, half, line - 0.1, 0.05, -0.025);

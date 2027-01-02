@@ -445,3 +445,11 @@ Every cathedral here is named after a saint of its own, an abbess or a bishop ha
 - The saint is in the same colours in every picture. Medieval glaziers did that too, and for the same reason: one finds them at once from the floor.
 - A Norman window had room for two of the twelve. Its frames are now half as wide, in two columns: `61-saint-2-norman-window`.
 - `61-saint-1-in-the-quire`
+
+### A round chapter house
+The oldest chapter house with a pier in the middle is at Worcester, of about 1120, and it is round inside. One building in ten now has one like it: a drum with a spiral round it, seats, crossed arches, woven walls and round-headed windows.
+- It is the ten-sided room, bent. The sides are made flat, as before, and then every point is moved out to a circle, fading to nothing where the glass is and where the door meets its passage. Flat stones had to be split first, or they would have stayed flat.
+- `62-round-0-too-many-ribs`: the ribs of the later vault, made as broad as Norman ones, left no wall of the vault between them. Every second one went: `62-round-1-in-place`, `62-round-2-fewer-ribs`.
+- The ribs had been hiding the seams. `62-round-3-daylight-in-the-seams`: a few bright dashes high in the vault, found by the check that compares the picture with and without hidden parts. Two surfaces that meet along a curve part by a hair once each is made plainer for a distance. A narrow strip now lies behind every seam.
+- `62-round-4-smudges-in-the-store`, above before and below after: black smudges beside the ribs. Light is worked out on a grid of 15 cm, and where a broad rib runs close to the vault, two or three cells of air were shut in between them and taken for solid stone. Such small pockets now count as air.
+- `62-round-5-finished`

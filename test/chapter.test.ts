@@ -15,6 +15,11 @@ const salts = ['wells', ...Array.from({ length: 23 }, (_, i) => `salt ${i}`), ..
 const kinds = [...new Map(plans.map((q) => { const c = q.p.chapter; return [`${c.style} ${c.sides} ${c.hall ? (c.hall.vault === 'wagon' ? 'wagon' : 'vault') : c.pier}`, q]; })).entries()];
 
 describe('chapter house', () => {
+  it('is round inside in some of the oldest, with the wall as far from the pier all the way along', () => {
+    const round = plans.filter((q) => q.p.chapter.round), { p } = round[0], c = p.chapter; expect(round.length).toBeGreaterThan(1); expect(round.every((q) => q.p.chapter.style === 'norman' && q.p.chapter.sides === 10 && q.p.chapter.pier)).toBe(true); expect(plans.filter((q) => q.p.chapter.style === 'norman' && q.p.chapter.hall).length).toBeGreaterThan(1);
+    // The bench, which runs along every side: its front edge.
+    const edge = BUILD.chapter(p).stone.verts.filter((v) => v.p[2] < 0.01 && Math.abs(v.n[2]) < 0.01).map((v) => Math.hypot(v.p[0], v.p[1])).filter((r) => r < c.wall - 0.38 && r > 2); expect(edge.length).toBeGreaterThan(40); expect(Math.max(...edge) - Math.min(...edge)).toBeLessThan(0.06);
+  });
   it('comes in every style and shape, with a pier and without', () => { expect(kinds.length).toBeGreaterThan(13); for (const sides of [4, 8, 10]) expect(plans.filter((q) => q.p.chapter.sides === sides).length).toBeGreaterThan(5); });
   it('has as many seats as its story says', () => { for (const { s, p: { chapter: c } } of plans) if (!c.hall) expect((c.sides - 1) * seatsOf(c, false).at.length + seatsOf(c, true).at.length, s).toBe(seatsRound(c as never)); });
   it('stands clear of the transept, and within the list of places', () => { for (const { s, p } of plans) { expect(p.chapter.x + p.chapter.passage[0], s).toBeCloseTo(p.cross.gable + 2 * p.chapter.thick, 5); expect(layout(p).length, s).toBeLessThanOrEqual(PLACES); } });

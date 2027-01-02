@@ -21,10 +21,11 @@ export function piers(p: Plan): V3[] {
   return out;
 }
 /** The nearest place on the floor of the chapter house, which keeps clear of the bench round its walls. */
-function inChapter({ x, y, wall, sides, hall }: Plan['chapter'], e: V3): [number, number] {
+function inChapter({ x, y, wall, sides, hall, round }: Plan['chapter'], e: V3): [number, number] {
   let u = e[0] - x, v = e[1] - y; const most = wall - 0.85, turn = (2 * Math.PI) / sides;
   if (hall) { const side = hall.half - STEP.out - 0.3; return [x + Math.min(wall - STEP.far - 0.3, Math.max(STEP.out + 0.3 - wall, u)), y + Math.min(side, Math.max(-side, v))]; }
   for (let again = 0; again < 3; again++) for (let k = 0; k < sides; k++) { const c = Math.cos(k * turn), s = Math.sin(k * turn), over = u * c + v * s - most; if (over > 0) { u -= over * c; v -= over * s; } }
+  if (round) { const k = Math.min(1, most / Math.hypot(u, v)); u *= k; v *= k; }
   return [x + u, y + v];
 }
 /** The floors of the cloister: from the passage through the slype, round four walks, and out through the middle of each side to the grass. */

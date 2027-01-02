@@ -123,6 +123,16 @@ export class Builder {
     if (dot(n, n) < 1e-20) return;
     if (dot(n, A.n) + dot(n, B.n) + dot(n, C.n) >= 0) this.loose.push(a, b, c); else this.loose.push(a, c, b);
   }
+  /** The same, with extra rows wherever two points of a grid are more than `most` metres apart to the side (along y), so that it can be bent. */
+  finer(most: number): Builder {
+    const b = new Builder(); if (this.loose.length) throw new Error('only grids can be made finer');
+    for (const { at, ni, nj } of this.grids) {
+      const V = (i: number, j: number) => this.verts[at + i * nj + j], split = (n: number, m: number, v: (i: number, j: number) => Vert) => { const out: number[] = []; for (let i = 0; i + 1 < n; i++) { let gap = 0; for (let j = 0; j < m; j++) gap = Math.max(gap, Math.abs(v(i, j).p[1] - v(i + 1, j).p[1])); const k = Math.ceil(gap / most - 1e-6) || 1; for (let q = 0; q < k; q++) out.push(i + q / k); } return [...out, n - 1]; };
+      const is = split(ni, nj, V), js = split(nj, ni, (j, i) => V(i, j)), two = (a: Vert, c: Vert, t: number): Vert => (t ? { ...a, p: mix(a.p, c.p, t), n: unit(mix(a.n, c.n, t)), u: lerp(a.u, c.u, t), v: lerp(a.v, c.v, t), open: lerp(a.open, c.open, t) } : a);
+      b.grid(is.length, js.length, this.mats[at], (i, j) => { const I = Math.floor(is[i]), J = Math.floor(js[j]), s = is[i] - I, t = js[j] - J, row = (i: number) => two(V(i, J), t ? V(i, J + 1) : V(i, J), t); return two(row(I), s ? row(I + 1) : row(I), s); });
+    }
+    return b;
+  }
   grid(ni: number, nj: number, m: Material, f: (i: number, j: number) => Vert) {
     this.grids.push({ at: this.verts.length, ni, nj });
     for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) this.add(f(i, j), m);

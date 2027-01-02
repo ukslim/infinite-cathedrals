@@ -94,6 +94,13 @@ export function voxelise(field: Field, parts: Piece[]): Voxels {
     air++;
     visit(i - 1, j, k); visit(i + 1, j, k); visit(i, j - 1, k); visit(i, j + 1, k); visit(i, j, k - 1); visit(i, j, k + 1);
   }
+  // A few voxels shut in between a broad rib and the web beside it are air as well. Taken for the inside of the stone, they leave a black smudge.
+  if (!wraps) for (let c = nx * ny; c < cells.length - nx * ny; c++) {
+    if (cells[c]) continue;
+    const pocket = [c];
+    for (let n = 0; n < pocket.length && pocket.length <= 4; n++) for (const d of [1, -1, nx, -nx, nx * ny, -nx * ny]) { const q = pocket[n] + d; if (cells[q] === 0 && !pocket.includes(q)) pocket.push(q); }
+    if (pocket.length <= 4) for (const q of pocket) cells[q] = AIR;
+  }
   // A surface voxel beside air counts as air too, so that light just off a wall is not taken for the inside of it.
   const near = [1, -1, nx * ny, -nx * ny], edge: number[] = [];
   for (let c = nx * ny; c < cells.length - nx * ny; c++) if (cells[c] && cells[c] < AIR && near.some((d) => cells[c + d] === AIR)) edge.push(c);
