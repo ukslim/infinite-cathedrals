@@ -367,3 +367,11 @@ The user liked the modern mother and child but found it "very CG", and asked for
 - `51-mary-1-feet-in-the-air`: a test that she fits her niche failed by half a centimetre, and looking into that showed that the ledge ended well behind her feet. Real ones stand on a carved bracket.
 - From the floor the child's head hid his mother's face, so he was made smaller. Medieval carvers did the same.
 - `51-mary-2-in-place`. On the right is the modern one in oak. It had stripes like a zebra; it is now pale, with dark heads, and the better for it.
+
+### Paint on the walls
+Paintings were in the very first brief, and the history had been saying for weeks that the walls were limewashed "over paintings that nobody thinks to record". Now they have been found. St Albans was the model: the Crucifixion over a saint on each round pier, in red and yellow earth. The glaziers' cartoons already knew what is skin, cloth and line, so the same drawings are painted here in other colours. `52-murals-0-first-drawings`
+- `52-murals-1-too-well-kept`: in the building at the first try, but looking as if painted last week, and with a stone moulding across St Christopher's waist. The first answer to "too new" was fading, which looked like smoke. Paint does not fade away in clouds: it comes off in flecks, and the plaster in lumps.
+- The holes in the plaster are cut in the mesh. Behind them is the real wall, so its joints are where they should be, and nothing has to pretend.
+- The picture is only 512 points wide on three metres of wall. What is stored is not the painted line but how far away it is, so the line can be drawn sharp however close one looks.
+- Faces are spared, which is not how damage works, but a wall of headless people is no use to anybody.
+- `52-murals-2-in-place`

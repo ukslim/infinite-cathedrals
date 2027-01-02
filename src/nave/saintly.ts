@@ -23,6 +23,7 @@ export const SAINTS = {
   abbess: { kind: 'woman', hair: 'veil', dress: 'open', grip: 'crozier', carry: 'church' },
   abbot: { kind: 'man', hair: 'tonsure', dress: 'open', grip: 'crozier', carry: 'church' },
   Sidwell: { kind: 'woman', hair: 'loose', dress: 'open', grip: 'scythe', carry: 'book' },
+  Christopher: { kind: 'man', hair: 'locks', beard: 'forked', dress: 'wrapped', grip: 'staff', carry: 'child' },
 } satisfies Record<string, Looks>;
 export type Saint = keyof typeof SAINTS;
 /** What the saint of the place was: most were abbesses, whose fathers were kings. */

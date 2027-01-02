@@ -230,7 +230,7 @@ export function gableOf(p: Plan, side: Side): End {
 const ROSE_SPLAY = 0.26;
 export const END_DEPTH = 0.62;
 /** The wall that closes an arm of the building, at y = 0 and facing +y: tall windows over a blind arcade. `inner` is half the width of the main vessel, `wide` of the whole wall. */
-export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13, n = 9, /** A doorway through the foot of it, and the mouldings round that. */ door?: { arch: Arch; reach: number; thick: number; sides: Profile; /** Not in the middle, but in the wall of an aisle. */ aside?: number }): Builder {
+export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13, n = 9, /** A doorway through the foot of it, and the mouldings round that. */ door?: { arch: Arch; reach: number; thick: number; sides: Profile; /** Not in the middle, but in the wall of an aisle. */ aside?: number }, /** Aisles whose end is painted, so that no moulding may cross it. */ painted: number[] = []): Builder {
   // Built facing -x like the side walls, then turned a quarter.
   const b = new Builder(), top = p.tall + 0.4, deep = END_DEPTH, sill = l.rows[0].holes[0].sill, out = l.splay + 0.12;
   const far = door?.aside, middle = far === undefined ? door : undefined;
@@ -245,7 +245,7 @@ export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13
     }
   });
   if (l.rose) { drawRose(b, l.rose.lines, l.rose.made.kind, l.rose.z, deep, splay(deep, ROSE_SPLAY), ROSE_SPLAY + 0.12, inner, p.strings[0], top); b.run(string, [0, -inner, p.strings[0]], [0, inner, p.strings[0]], [-1, 0, 0], [0, 0, 1]); }
-  b.run(string, [0, -wide, sill - 0.3], [0, wide, sill - 0.3], [-1, 0, 0], [0, 0, 1]);
+  b.run(string, [0, painted.includes(-1) ? -inner : -wide, sill - 0.3], [0, painted.includes(1) ? inner : wide, sill - 0.3], [-1, 0, 0], [0, 0, 1]);
   // Blind arcade: shallow arches on the wall below.
   const step = (2 * inner) / n, a = step / 2 - 0.09, shape: Arch = p.style === 'norman' ? { a, r: a, spring: 3.0 } : p.style === 'perp' ? { a, r: a * 1.2, spring: 3.3 } : { a, r: a * 1.9, spring: 3.1 }, niches = Array.from({ length: n }, (_, i) => ({ y: (i + 0.5) * step - inner, arch: shape, out: 0.09, sill: 0.8 })).filter((q) => !middle || Math.abs(q.y) - step / 2 > middle.arch.a + middle.reach);
   b.wall(0, -1, -inner, inner, 0, sill - 0.3, middle ? [...niches.filter((q) => q.y < 0), { y: 0, arch: middle.arch, out: middle.reach, sill: 0 }, ...niches.filter((q) => q.y > 0)] : niches);
@@ -257,14 +257,14 @@ export function buildEnd(p: Plan, l: End = endOf(p), inner = p.pier.x, wide = 13
   return turned;
 }
 /** The west or east wall, with half a pier on each side to carry the last arch, and half the shafts for the vaults. */
-export function buildNaveEnd(p: Plan, door?: Parameters<typeof buildEnd>[5]): Bay {
+export function buildNaveEnd(p: Plan, door?: Parameters<typeof buildEnd>[5], painted?: number[]): Bay {
   const at = { ...p, bay: 0 }, half = new Builder(), unseen = new Builder(), sites: Site[] = [], stone = new Builder(), blockers = new Builder(), all: Site[] = [];
   navePier(half, unseen, sites, at); vaultShafts(half, sites, at); aisleShafts(half, sites, at);
   for (const [side, mirror] of [['south', false], ['north', true]] as const) {
     stone.append(half, mirror); blockers.append(unseen, mirror);
     for (const s of sites) if (s.at[1] > -0.05) all.push({ ...s, address: `${side}/${s.address}`, at: mirror ? [-s.at[0], s.at[1], s.at[2]] : s.at, yaw: mirror ? Math.PI - s.yaw : s.yaw });
   }
-  stone.append(buildEnd(p, endOf(p), p.pier.x, 13, 9, door), false);
+  stone.append(buildEnd(p, endOf(p), p.pier.x, 13, 9, door, painted), false);
   return { stone, blockers, sites: all };
 }
 /** The circle that fills the head of the aisle window, touching the two lights below and the arch above. */

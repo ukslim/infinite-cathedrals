@@ -23,6 +23,7 @@ import type { Furniture } from './furnish';
 import { studio } from '../stations/studio';
 import { overridesOf } from '../overrides';
 import { orderOf } from './hang';
+import { LIME } from '../glass/fresco';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { eastEnd, farFromCrossing, PLACES, turned, type MeshName, type Part, type Room } from './layout';
 import { Pages, PAGES } from './pages';
@@ -90,7 +91,7 @@ export class Nave {
   /** What has come from the yard and not been taken in yet: that is spread over frames. */ private arrived: { size: number; take: () => void }[] = [];
   private gables!: Record<'north' | 'south', ReturnType<typeof gableOf>>;
   private held: Map<string, Held>; private weight = 0; /** Whether something in view is still to come, or to be made finer. */ private lacking = true; private survey?: Survey; private surveyed = '';
-  /** How many stations are still being painted, and how to stop that. */ private wet = 14; private callOff = () => {}; private panes!: Loaded; private paneRuns: Run[] = []; private sheets: Pane[] = []; private glazier!: Glazier;
+  /** How many stations are still being painted, and how to stop that. */ private wet = 14; /** Pieces of murals. */ private drying = 0; private callOff = () => {}; private panes!: Loaded; private paneRuns: Run[] = []; private sheets: Pane[] = []; private glazier!: Glazier;
   /** Inscriptions and painted boards. */ private pages: Pages[] = []; private pending = true;
   private grids: Record<Store, Pick<Voxels, 'dims' | 'voxel' | 'lo' | 'size'>>;
   private lights = all((): Light => ({ state: 'cold', round: 0 })); private volumes: Partial<Record<Store, GPUTexture>> = {};
@@ -319,7 +320,12 @@ export class Nave {
     this.lettering = d.createTexture({ size: [...held, rows], mipLevelCount: 9, format: 'r8unorm', usage: use });
     this.painting = d.createTexture({ size: [PANEL, PANEL, sets], mipLevelCount: 8, format: 'rgba8unorm-srgb', usage: use });
     this.pages = [new Pages(rows, this.furniture.written, (i, slot) => { drawLettering(page, letterings[i]); if (lean) small.getContext('2d')!.drawImage(page, 0, 0, ...held); d.queue.copyExternalImageToTexture({ source: lean ? small : page }, { texture: this.lettering, origin: [0, 0, slot] }, held); this.shrink(this.lettering, slot, 9, 'shrinkLetters'); }),
-      new Pages(sets, this.furniture.hung, (i, slot) => { drawBoard(panel, boards[i]); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, slot] }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); })];
+      new Pages(sets, this.furniture.hung, (i, slot) => { const board = boards[i]; if (board.kind === 'fresco') { this.fresco(i, slot); return; } drawBoard(panel, board); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, slot] }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); })];
+  }
+  /** A piece of a mural is painted by a mason, and is bare plaster until it comes. By then the visitor may have gone elsewhere, and its place been given away. */
+  private fresco(i: number, slot: number) {
+    const put = (data: Uint8Array<ArrayBuffer>) => { this.d.queue.writeTexture({ texture: this.painting, origin: [0, 0, slot] }, data, { bytesPerRow: PANEL * 4 }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); this.lastLook = ''; }, bare = new Uint8Array(PANEL * PANEL * 4); for (let o = 0; o < bare.length; o++) bare[o] = [...LIME, 255][o & 3]; put(bare); this.drying++;
+    this.works.fresco(i).then((data) => { if (!this.over && this.pages[1].slots[i] === slot) put(data); }, (e) => console.error(`A wall could not be painted: ${(e as Error).message}`)).finally(() => { this.drying--; });
   }
   /** The stations take a second or two to paint, so they are done to one side and hung as they are ready. */
   private commission() {
@@ -583,9 +589,9 @@ export class Nave {
   /** Start averaging afresh. */
   again() { this.accumulated = 0; this.last = undefined; }
   /** Nothing in view still to be cut, the eye used to the light, and enough frames averaged to be free of grain. */
-  get settled() { return !this.wet && !this.glazier.busy && !this.lacking && !this.pending && this.calm && this.adapted && this.samples > 15 && !this.carvings.waitingInView; }
+  get settled() { return !this.wet && !this.drying && !this.glazier.busy && !this.lacking && !this.pending && this.calm && this.adapted && this.samples > 15 && !this.carvings.waitingInView; }
   /** Drawing more would change nothing worth seeing. */
-  get finished() { return !this.wet && !this.glazier.busy && !this.lacking && this.calm && this.adapted && this.samples > 48 && this.accumulated > 60 && !this.carvings.waiting; }
+  get finished() { return !this.wet && !this.drying && !this.glazier.busy && !this.lacking && this.calm && this.adapted && this.samples > 48 && this.accumulated > 60 && !this.carvings.waiting; }
   /** Whether a candle flame shows large enough, in a picture `h` pixels high, for its movement to be seen. */
   flickers(k: Look, h: number): boolean {
     const b = eyeOf(k, 1), scale = (Math.tan(k.fov / 2) * 2) / h;

@@ -5,6 +5,7 @@
  * random stream was, and makes the same thing in earnest: a worker calls it for the one that is wanted. So a thing must take all it needs from the stream it gives
  * to `thing`, in the same order whether it is carved or not: nothing random inside a `grid`, and no choice that depends on the vertices.
  */
+import type { Fresco } from '../glass/fresco';
 import type { V3 } from '../capital';
 import { box, circle, cut, join, once, trace, type ProfilePoint } from '../geometry/profile';
 import { Blank, Builder, lerp, M } from '../geometry/mesh';
@@ -26,6 +27,7 @@ import { NICHE, standsOf, TABLE } from './lady';
 import { madeFor } from './modern';
 import { bracket, seatMary } from './mary';
 import { mother } from './mother';
+import { muralOf, plaster } from './murals';
 import { leftOf, saint } from './saints';
 import { hang, orderOf, whereIs } from './hang';
 import { Wall } from './wall';
@@ -44,7 +46,7 @@ export interface Spot { from: [number, number]; at: V3; zoom: number }
 export interface Thing { name: string; /** Roughly its middle. */ at: V3; /** No part of it is further from there than this. */ reach: number; /** Whether it shows one of the pictures of the stations, which are kept apart from the rest. */ pictured?: boolean; /** Makes it. */ carve: (b: Builder) => void }
 export interface Furniture {
   things: Thing[]; /** For each lettering and each board, whereabouts it is, so that the nearest can be written first. */ written: V3[]; hung: (V3 | undefined)[];
-  /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment)[]; families: Family[]; pictures: Pictures;
+  /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment | Fresco)[]; families: Family[]; pictures: Pictures;
   /** Height, middle and half-length of the table of water, when there is one. */ pool?: { at: V3; long: number };
   /** What a visitor cannot walk through. */ solid: Box[];
   spots: Record<string, Spot>;
@@ -57,7 +59,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     const back = r?.mark(), letters: number[] = []; given = letters; here = at;
     things.push({ name, at, reach, ...(pictured && { pictured }), carve: (b) => { back?.(); again = [...letters]; make(b); again = undefined; } }); return make(blank);
   };
-  const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
+  const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment | Fresco)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
   const bays: BayThings[] = Array.from({ length: CELLS }, () => ({ boxes: [], windows: [0, 0] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing'), last = p.reach + p.cross.quire, cy = p.cross.y;
   const { history } = p, pictures = picturesOf(p), armOf = (bay: number): Arm => (bay > p.reach ? 'quire' : 'nave');
   const letter = (l: Lettering, at?: V3) => { if (!at && again) return again.shift()!; written.push(at ?? here); const n = letterings.push(l) - 1; if (!at) given.push(n); return n; }; for (const _ of boards) hung.push(undefined);
@@ -183,6 +185,19 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     const man = r.int(0, 3), wife = (man + r.int(1, 3)) % 4, layer = boards.push({ kind: 'hatchment', man: families[man], wife: families[wife], died: r.chance(0.6) ? 'husband' : 'wife', seed: r.int(0, 1e6) }) - 1, x = p.wall.nave - (p.style === 'perp' ? 0.25 : 0), at: V3 = [side * x, (bay + 0.5) * p.bay, 7.75]; hung.push(at);
     thing(`hatchment ${bay}/${side}`, at, 1.1, undefined, (b) => { b.wear = 0.4; hatchment(new Wall(b, side, x, at[1], 0, at[2]), 0.66, layer); b.wear = 0; }); // hung over the shafts, where they run up from the floor
     if (bay === -2 && side === 1) spots.hatchment = { from: [-2.6, (bay - 0.35) * p.bay], at: [p.wall.nave, (bay + 0.5) * p.bay, 7.75], zoom: 3.2 };
+  }
+
+  // What is left of the paintings on the walls: at the west ends of the aisles, and on the plain piers of a Norman nave.
+  for (const { kind, side, lost, who } of history.murals) {
+    const far = -(p.reach + 0.5) * p.bay, plain = [-2, -3, -1, 0, -4, 1, 2, 3].filter((k) => ((k + p.cross.quire * 7 + Math.floor(p.warmth * 50)) & 1) === 1).slice(0, who.length), R = p.pier.core;
+    for (const [n, k] of (kind === 'piers' ? plain : [0]).entries()) {
+      const g = stream(p.salt, 'mural', kind, n), { dear, ...m } = muralOf(g, kind, who[n]), foot = kind === 'piers' ? 1.0 : 1.3, c: V3 = kind === 'piers' ? [side * p.pier.x, (k + 0.5) * p.bay, foot + m.high / 2] : [side * 8.4, far, foot + m.high / 2], lean = -side * 0.35;
+      // On a wall one looks west at it, so that left is south. On a pier one looks east, and a little outwards.
+      const at = (s: number, z: number, d: number): { p: V3; n: V3 } => { if (kind !== 'piers') return { p: [c[0] + m.wide / 2 - s, far + d, foot + z], n: [0, 1, 0] }; const t = (s - m.wide / 2) / R + lean, q: V3 = [Math.sin(t), -Math.cos(t), 0]; return { p: [c[0] + q[0] * (R + d), c[1] + q[1] * (R + d), foot + z], n: q }; };
+      const pages: number[] = []; for (let j = 0; j < m.up; j++) for (let i = 0; i < m.across; i++) { pages.push(boards.push({ kind: 'fresco', ...m, part: [i, j] }) - 1); hung.push(at(((i + 0.5) * m.wide) / m.across, ((j + 0.5) * m.high) / m.up, 0).p); }
+      thing(`mural ${kind} ${n}`, c, Math.hypot(m.wide, m.high) / 2 + 0.1, undefined, (b) => { if (b !== blank) plaster(b, m, at, pages, lost, dear); });
+      if (!n) spots[{ giant: 'christopher', passion: 'passion', piers: 'painted pier' }[kind]] = kind === 'piers' ? { from: [c[0] - side * 1.9, c[1] - 3.2], at: [c[0] - side * 0.3, c[1] - R, 2.7], zoom: 1.25 } : { from: [c[0] - side * 0.5, far + 6.4], at: [c[0], far, 3.75], zoom: 1.05 };
+    }
   }
 
   // The transepts: made as if beside a bay of the nave, then turned into place.

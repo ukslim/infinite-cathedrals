@@ -200,6 +200,24 @@ fn woven(in: Out, n: vec3f, px: f32) -> Surface {
   let rib = seen(0.0024, px); let warp = sin(along / 0.0048 * 2.0 * PI + select(0.0, PI, (i32(floor(v / 0.003)) & 1) == 1)); c *= 1.0 + 0.22 * rib * warp;
   return Surface(c, 0.95, normalize(n + vec3f(0.0, 0.35 * rib * cos(along / 0.0048 * 2.0 * PI), 0.25 * rib * sin(v / 0.003 * 2.0 * PI))));
 }
+/** A painting on old plaster. Its colours are soft, and its lines are kept as distances (`glass/fresco.ts`), so that they stay sharp through the binoculars. Paint has come away in flecks, and faded in patches. */
+fn fresco(in: Out, n: vec3f, px: f32, foot: vec2f) -> Surface {
+  let p = in.p; let size = f32(textureDimensions(painting).x); let texel = max(max(foot.x, foot.y) * size, 0.02); let page = pageOf(in.layer + 512); let lime = vec3f(0.5, 0.435, 0.32);
+  let t = select(vec4f(lime, 1.0), textureSampleLevel(painting, filtered, in.uv, max(page, 0), log2(max(texel, 1.0))), page >= 0);
+  let cloud = noise(p * 1.7 + 3.0) * 0.6 + noise(p * 5.3) * 0.4;
+  // Turned, a different way each time, so that flecks do not show the grid that noise is made on.
+  let p1 = vec3f(p.x * 0.8 + p.z * 0.6, p.y * 0.8 + p.z * 0.37, p.z * 0.8 - (p.x + p.y) * 0.6); let p2 = vec3f(p.x * 0.42 - p.z * 0.91, p.y * 0.42 - p.z * 0.63, p.z * 0.42 + (p.x + p.y) * 0.91) + 0.012 * noise(p1 * 47.0); let fine = seen(0.012, px); let finest = seen(0.004, px);
+  let grain = noise(p1 * 31.0) * 0.5 + mix(0.5, noise(p2 * 83.0 + 5.0), fine) * 0.34 + mix(0.5, noise(p1 * 240.0), finest) * 0.16;
+  // The line was put on with a brush that ran dry now and then.
+  let ink = clamp(0.5 - (t.a - 0.5) * 8.0 / max(texel, 0.35), 0.0, 1.0) * mix(0.62, 1.0, smoothstep(0.3, 0.55, grain + 0.25 * (cloud - 0.5)));
+  var wall = lime * (0.86 + 0.24 * cloud) * (0.9 + 0.2 * noise(p * 13.0)); wall = mix(wall, wall * vec3f(0.72, 0.62, 0.5), smoothstep(0.55, 0.8, noise(p * vec3f(3.0, 3.0, 1.1) + 9.0)) * 0.6); // damp has run down it
+  let rough = noise(p2 * 11.0 + 31.0); let faded = clamp(0.1 + 0.3 * in.wear + 0.35 * in.wear * smoothstep(0.4, 0.7, cloud), 0.0, 0.7); var c = mix(mix(t.rgb, vec3f(0.085, 0.027, 0.016), ink * 0.9) * (wall / lime), wall, faded);
+  let gone = smoothstep(0.0, 0.06, grain * 0.42 + rough * 0.26 + cloud * 0.75 - 0.93 + 0.3 * in.wear); c = mix(c, wall, gone * 0.85);
+  // Laid by hand, and crazed.
+  let crack = smoothstep(0.03, 0.0, abs(noise(p1 * 39.0 + 1.5 * noise(p2 * 21.0)) - 0.5)) * smoothstep(0.55, 0.75, noise(p * 4.7 + 12.0)) * fine * 0.16; c *= 1.0 - crack;
+  let bend = (vec3f(noise(p * 6.0 + 1.0), noise(p * 6.0 + 21.0), noise(p * 6.0 + 41.0)) - 0.5) * 0.09 + (vec3f(noise(p * 37.0), noise(p * 37.0 + 8.0), noise(p * 37.0 + 16.0)) - 0.5) * 0.06 * seen(0.027, px);
+  return Surface(c, 0.92, normalize(n + bend));
+}
 fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   let p = in.p; let warmth = F.planes.w;
   let shift = 13.7; // so that noise cells do not line up with the axes
@@ -428,6 +446,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     }
     case 16u: { return Surface(vec3f(0.13, 0.12, 0.13), 0.18, n); }
     case 30u: { return woven(in, n, px); }
+    case 31u: { return fresco(in, n, px, foot); }
     default: {}
   }
   s.colour = calm(s.colour) * F.stone.rgb;

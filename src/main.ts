@@ -62,7 +62,7 @@ async function start() {
     quire: () => { const c = works.plan.cross; stand(-0.8, c.y + c.half + 1.5, [0.3, c.y + c.half + 30, 7.6]); },
     floor: () => stand(-2.6, -1.2 * works.plan.bay, [1.5, 3, 0.2]),
   };
-  for (const name of ['screen', 'stalls', 'misericords', 'altar', 'saints', 'pavement', 'organ', 'south rose', 'north rose', 'window', 'victorian window', 'tomb', 'effigy', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window', 'chapter house', 'cloister', 'garden', 'lady chapel', 'mother and child', 'throne', 'font']) views[name] = () => { const s = works.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
+  for (const name of ['screen', 'stalls', 'misericords', 'altar', 'saints', 'pavement', 'organ', 'south rose', 'north rose', 'window', 'victorian window', 'tomb', 'effigy', 'ledger', 'tablet', 'candles', 'hatchment', 'sculpture', 'new window', 'chapter house', 'cloister', 'garden', 'lady chapel', 'mother and child', 'throne', 'font', 'christopher', 'passion', 'painted pier']) views[name] = () => { const s = works.furniture.spots[name]; if (s) stand(...s.from, s.at, s.zoom); };
   // Each press goes on to the next station, and from the last to the first.
   let station = 0; const visitStation = (n: number) => { const s = works.furniture.spots[`station ${n}`]; station = n; stand(...s.from, s.at, s.zoom); }; views.stations = () => visitStation((station % 14) + 1);
   for (const [name, go] of Object.entries(views)) { const b = document.createElement('button'); b.textContent = name[0].toUpperCase() + name.slice(1); b.onclick = go; b.dataset.view = name; $('views').append(b); }

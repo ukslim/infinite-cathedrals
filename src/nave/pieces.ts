@@ -5,6 +5,7 @@
 import type { V3 } from '../capital';
 import { Builder, VERTEX_BYTES, type Blocks, type Piece } from '../geometry/mesh';
 import { sheetOf } from '../glass/cartoon';
+import { fresco } from '../glass/fresco';
 import { buildAltar } from './altar';
 import { buildBay, buildEnd, buildNaveEnd, gableOf, type Bay, type Site } from './build';
 import { buildCentre, buildPair, halfDoorway, shutDoorway } from './chapter';
@@ -13,6 +14,7 @@ import { buildCorner, buildGarth, buildSlype, buildWalk, buildWalkPier, shutGate
 import { buildCrossing, buildFree, buildJunction } from './cross';
 import { buildFont } from './font';
 import { furnish, type Furniture } from './furnish';
+import { PANEL } from './inscriptions';
 import { layout, type MeshName, type Part, turned } from './layout';
 import { buildLadyBay, buildLadyEast, buildLadyWest } from './lady';
 import { buildOrgan } from './organ';
@@ -32,12 +34,12 @@ export type Air = 'bay' | 'quire' | 'cross' | 'aside' | 'walk' | 'lady';
 interface Mesh { vertices: ArrayBuffer; index: Uint32Array<ArrayBuffer>; count: number }
 export interface Cut extends Mesh, Omit<Blocks, 'index'> { /** Never drawn: only throws shade. */ roof?: Mesh; sites: Site[]; /** For the stores of light. */ shell?: Shell }
 export interface Carved extends Mesh { levels: Piece[]; /** The finest level that is really here. */ least: number; box: [V3, V3] }
-export type Order = { salt: string; lean: boolean; /** For trials: see `furnish`. */ crowd: number } & ({ kind: 'stone'; name: MeshName } | { kind: 'thing'; name: string; least: number } | { kind: 'air'; name: Air; shells: Partial<Record<MeshName, Shell>> } | { kind: 'rose'; /** Which picture in the windows. */ name: number } | { kind: 'cartoon'; /** Which layer. */ name: number });
-export type Made<K extends Order['kind']> = { stone: Cut; thing: Carved; air: Voxels; rose: Float32Array<ArrayBuffer>; cartoon: Uint8Array<ArrayBuffer> }[K];
+export type Order = { salt: string; lean: boolean; /** For trials: see `furnish`. */ crowd: number } & ({ kind: 'stone'; name: MeshName } | { kind: 'thing'; name: string; least: number } | { kind: 'air'; name: Air; shells: Partial<Record<MeshName, Shell>> } | { kind: 'rose'; /** Which picture in the windows. */ name: number } | { kind: 'cartoon'; /** Which layer. */ name: number } | { kind: 'fresco'; /** Which of the boards: a piece of a mural. */ name: number });
+export type Made<K extends Order['kind']> = { stone: Cut; thing: Carved; air: Voxels; rose: Float32Array<ArrayBuffer>; cartoon: Uint8Array<ArrayBuffer>; fresco: Uint8Array<ArrayBuffer> }[K];
 
 const bare = (stone: Builder): Partial<Bay> & { stone: Builder } => ({ stone });
 export const BUILD: Record<MeshName, (p: Plan) => Partial<Bay> & { stone: Builder }> = {
-  bay: buildBay, quire: (p) => buildBay(p.arms.quire), junction: (p) => buildJunction(p.arms.crossing), free: (p) => buildFree(p.arms.crossing), crossing: (p) => buildCrossing(p.arms.crossing), west: buildNaveEnd, east: (p) => { const { door, reach, thick, x } = p.lady; return buildNaveEnd(p.arms.quire, { arch: door, reach, thick, sides: halfDoorway(p.lady, -1), ...(x && { aside: -x }) }); },
+  bay: buildBay, quire: (p) => buildBay(p.arms.quire), junction: (p) => buildJunction(p.arms.crossing), free: (p) => buildFree(p.arms.crossing), crossing: (p) => buildCrossing(p.arms.crossing), west: (p) => buildNaveEnd(p, undefined, p.history.murals.filter((q) => q.kind !== 'piers').map((q) => q.side)), east: (p) => { const { door, reach, thick, x } = p.lady; return buildNaveEnd(p.arms.quire, { arch: door, reach, thick, sides: halfDoorway(p.lady, -1), ...(x && { aside: -x }) }); },
   screen: (p) => buildScreen(p.arms.crossing), stalls: (p) => buildStalls(p.arms.quire), turned: (p) => buildTurned(p.arms.quire), stallEnd: (p) => buildStallEnd(p.arms.quire), throne: buildThrone, font: buildFont, altar: (p) => buildAltar(p.arms.quire), organ: buildOrgan,
   sisters: (p) => bare(buildEnd(p.arms.crossing, gableOf(p.arms.crossing, 'north'), p.wall.nave, 5.6, 8)),
   gable: (p) => { const { door, reach, thick } = p.chapter; return bare(buildEnd(p.arms.crossing, gableOf(p.arms.crossing, 'south'), p.wall.nave, 5.6, 8, { arch: door, reach, thick, sides: halfDoorway(p.chapter, -1) })); },
@@ -86,10 +88,11 @@ export function mapAir(p: Plan, a: Air, shells: Partial<Record<MeshName, Shell>>
 }
 
 let last: Plan | undefined, inside: { p: Plan; crowd: number; f: Furniture } | undefined;
+const paintWall = ({ boards }: Furniture, salt: string, name: number) => { const f = boards[name]; if (f.kind !== 'fresco') throw new Error(`Board ${name} is no mural`); return fresco(salt, f, PANEL); };
 const within = (p: Plan, crowd: number) => (inside?.p === p && inside.crowd === crowd ? inside : (inside = { p, crowd, f: furnish(p, crowd) })).f;
 export function fulfil(o: Order): Made<Order['kind']> {
   const p = last?.salt === o.salt ? last : (last = planOf(o.salt));
-  return o.kind === 'stone' ? cutStone(p, o.name, o.lean) : o.kind === 'thing' ? carveThing(within(p, o.crowd), o.name, o.least) : o.kind === 'rose' ? picturesOf(p).maps[o.name]() : o.kind === 'cartoon' ? sheetOf(o.salt, picturesOf(p).saints, o.name, o.lean) : mapAir(p, o.name, o.shells);
+  return o.kind === 'stone' ? cutStone(p, o.name, o.lean) : o.kind === 'thing' ? carveThing(within(p, o.crowd), o.name, o.least) : o.kind === 'rose' ? picturesOf(p).maps[o.name]() : o.kind === 'fresco' ? paintWall(within(p, o.crowd), o.salt, o.name) : o.kind === 'cartoon' ? sheetOf(o.salt, picturesOf(p).saints, o.name, o.lean) : mapAir(p, o.name, o.shells);
 }
 /** The blocks of memory in an answer, which can be handed over instead of copied. */
 export function buffersOf(x: unknown, found: ArrayBuffer[] = []): ArrayBuffer[] {
