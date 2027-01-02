@@ -39,7 +39,7 @@ A [hatchment](https://en.wikipedia.org/wiki/Funerary_hatchment) is a neat exampl
 | Font | Square Tournai block, octagonal Perpendicular, or 17th-century marble with a tall cover | `font-winchester-tournai`, `font-canterbury` |
 | Sedilia, piscina | Row of seats and a basin in the south wall | |
 | [Easter sepulchre](https://en.wikipedia.org/wiki/Easter_Sepulchre) | Recess in the north wall of the chancel | |
-| Pulpit and lectern | Lectern often a brass eagle † | |
+| Pulpit and lectern | Lectern often a brass eagle † | Built. `lectern-fowey`, `choir-carlisle`, `pulpit-boston`, `pulpit-dartmouth`, `pulpit-fotheringhay`, `pulpit-croome` |
 | Organ case | Painted front, pipes in towers and flats | `organ-ely` |
 | Ironwork | Tomb railings, screens, hinges | `font-canterbury` |
 | Clock | Astronomical dial, or an iron frame without a dial | `clock-exeter`, `clock-salisbury` |

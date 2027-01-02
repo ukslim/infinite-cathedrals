@@ -101,7 +101,7 @@ function onEdges(b: Builder, line: P2[], z: number, f: (long: number, e: number,
   const { edge } = facings(line); edge.forEach((n, e) => { const long = Math.hypot(line[e + 1][0] - line[e][0], line[e + 1][1] - line[e][1]), side = new Builder(); f(long, e, side); if (side.verts.length) b.place(side, (Math.atan2(n[1], -n[0]) - Math.PI) / (Math.PI / 2), [-(line[e][0] + line[e + 1][0]) / 2, (line[e][1] + line[e + 1][1]) / 2, z]); });
 }
 /** A strap bent in the upright plane, `half` wide on each side of y, along points that are how far out and how high. */
-function strap(b: Builder, path: P2[], y: number | ((t: number) => number), half: (t: number) => number, thick: (t: number) => number, m: Material = M.dressed) {
+export function strap(b: Builder, path: P2[], y: number | ((t: number) => number), half: (t: number) => number, thick: (t: number) => number, m: Material = M.dressed) {
   const n = path.length - 1, at = typeof y === 'number' ? () => y : y, side = path.map((_, i): P2 => { const a = path[Math.max(0, i - 1)], c = path[Math.min(n, i + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return [-(c[1] - a[1]) / l, (c[0] - a[0]) / l]; });
   const put = (i: number, s: number, e: number): V3 => { const t = i / n, h = thick(t) / 2; return [-(path[i][0] + side[i][0] * h * s), at(t) + half(t) * e, path[i][1] + side[i][1] * h * s]; };
   for (const s of [-1, 1]) b.grid(n + 1, 3, m, (i, j) => ({ p: put(i, s, j - 1), n: [-side[i][0] * s, 0, side[i][1] * s], u: 0, v: 0, open: 0.95, layer: m !== M.brass && Math.abs(side[i][1]) > 0.7 ? 1 : 0 })); // brass with a layer is an organ pipe
@@ -109,7 +109,7 @@ function strap(b: Builder, path: P2[], y: number | ((t: number) => number), half
   for (const [i, s] of [[0, -1], [n, 1]]) b.grid(2, 2, m, (j, k) => ({ p: put(i, j * 2 - 1, k * 2 - 1), n: [-side[i][1] * s, 0, -side[i][0] * s], u: 0, v: 0, open: 1 }));
 }
 /** A line that winds inwards: from `from` (an angle) about a middle, `turns` times round. */
-const curl = (c: P2, r: number, from: number, turns: number, n = Math.ceil(Math.abs(turns) * 22)): P2[] => range(n + 1).map((i) => { const t = i / n, a = from + turns * TAU * t, q = r * lerp(1, 0.2, t ** 0.8); return [c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q]; });
+export const curl = (c: P2, r: number, from: number, turns: number, n = Math.ceil(Math.abs(turns) * 22)): P2[] => range(n + 1).map((i) => { const t = i / n, a = from + turns * TAU * t, q = r * lerp(1, 0.2, t ** 0.8); return [c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q]; });
 /** A board that stands across the row: its back edge and its front edge depend on the height. */
 function fin(b: Builder, y: number, half: number, zs: number[], back: (z: number) => number, front: (z: number) => number, m: Material = M.dressed) {
   for (const s of [-1, 1]) b.grid(zs.length, 2, m, (i, j) => ({ p: [-(j ? front(zs[i]) : back(zs[i])), y + s * half, zs[i]], n: [0, s, 0], u: 0, v: 0, open: 1 }));
@@ -152,7 +152,7 @@ function linen(b: Builder, y0: number, y1: number, z0: number, z1: number, folds
 /** A shield with somebody's arms on it. */
 function shield(b: Builder, g: Rng, y: number, z: number, half: number, x: number) { const layer = g.int(0, 3); b.grid(13, 9, M.painted, (k, j) => { const v = k / 12, w = half * heater(v), q = (j / 4 - 1) * w; return { p: [x - 0.012 - 0.016 * (1 - (q / half) ** 2), y + q, z + half * 1.265 - v * half * 2.53], n: unit([-1, (q / half) * 0.35, 0]), u: 0.5 - (q / half) * 0.5, v, open: 0.95, layer }; }); }
 /** A cushion, seen from above: `half` along the row, and from `o0` to `o1` out from the wall. */
-function cushion(b: Builder, o0: number, o1: number, half: number, z: number, high: number, layer: number) {
+export function cushion(b: Builder, o0: number, o1: number, half: number, z: number, high: number, layer: number) {
   const from = b.verts.length, c = (o0 + o1) / 2, d = (o1 - o0) / 2, soft = (t: number) => Math.max(0, 1 - Math.abs(t) ** 5) ** 0.42; skin(b, M.cloth, 16, 20, (u, v) => { const a = u * 2 - 1, e = v * 2 - 1, k = soft(a) * soft(e); return [-(c + a * d * (1 - 0.05 * (1 - k))), e * half, z + high * (0.12 + 0.88 * k)]; }, () => [-c, 0, z - 1], () => 0.9, layer);
   for (let i = from; i < b.verts.length; i++) { const v = b.verts[i]; v.u = v.p[1]; v.v = -v.p[0]; } tube(b, [[-o0, -half, z + 0.02], [-o1, -half, z + 0.02], [-o1, half, z + 0.02], [-o0, half, z + 0.02]], () => 0.011, M.brass, 6);
   for (const s of [-1, 1]) spun(b, [-o1, s * half, z - 0.1], [[0.001, 0], [0.02, 0.0], [0.016, 0.06], [0.008, 0.075], [0.016, 0.1], [0.001, 0.12]], M.brass, 8);
@@ -338,7 +338,7 @@ function modern(b: Builder, t: Throne, g: Rng): number {
 // ---- What is over it ----
 
 /** A column that winds like barley sugar. */
-function twist(b: Builder, at: V3, r: number, h: number, turns: number, m: Material = M.dressed) { const N = Math.ceil(turns * 16), n = 20; b.grid(N + 1, n + 1, m, (i, j) => { const t = i / N, a = (j / n) * TAU, w = t * turns * TAU, q = 0.32 * r * smooth(0, 0.05, t) * smooth(1, 0.95, t), k = r * (1 - 0.12 * Math.cos(2 * (a - w))); return { p: [at[0] + Math.cos(a) * k + Math.cos(w) * q, at[1] + Math.sin(a) * k + Math.sin(w) * q, at[2] + t * h], n: unit([Math.cos(a), Math.sin(a), -0.5 * Math.sin(a - w) * q * turns * TAU / h / r * 0.6]), u: 0, v: 0, open: 0.75 + 0.25 * Math.cos(a - w) }; }); }
+export function twist(b: Builder, at: V3, r: number, h: number, turns: number, m: Material = M.dressed) { const N = Math.ceil(Math.abs(turns) * 16), n = 20; b.grid(N + 1, n + 1, m, (i, j) => { const t = i / N, a = (j / n) * TAU, w = t * turns * TAU, q = 0.32 * r * smooth(0, 0.05, t) * smooth(1, 0.95, t), k = r * (1 - 0.12 * Math.cos(2 * (a - w))); return { p: [at[0] + Math.cos(a) * k + Math.cos(w) * q, at[1] + Math.sin(a) * k + Math.sin(w) * q, at[2] + t * h], n: unit([Math.cos(a), Math.sin(a), -0.5 * Math.sin(a - w) * q * turns * TAU / h / r * 0.6]), u: 0, v: 0, open: 0.75 + 0.25 * Math.cos(a - w) }; }); }
 const column = (b: Builder, t: Throne, at: V3, r: number, h: number, leaf: Material) => classicalColumn(b, t.cover.column, t.cover.order, at, r, h, leaf);
 /** A column with its base and capital, `h` tall in all. Its leaves and scrolls are of `leaf`. */
 export function classicalColumn(b: Builder, kind: Throne['cover']['column'], order: Throne['cover']['order'], at: V3, r: number, h: number, leaf: Material) {

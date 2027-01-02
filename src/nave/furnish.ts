@@ -16,7 +16,7 @@ import { box, circle, cut, join, once, trace, type ProfilePoint } from '../geome
 import { Blank, Builder, lerp, M } from '../geometry/mesh';
 import { stream, type Rng } from '../rng';
 import { familiesOf, type Family } from './families';
-import { brassText, ledgerText, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
+import { brassText, ledgerText, passage, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
 import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
 import { lay, type Estate } from './effigy';
@@ -28,6 +28,8 @@ import { ALTAR, altarAt, nichesOf, BACK, choirOf, organAt, DESK, PIECE, REACH, S
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
 import { fontOf } from './font';
+import { buildLectern, lecternAt, WIDE } from './lectern';
+import { buildPulpit, preachers, pulpitOf, REACH as AROUND } from './pulpit';
 import { CANDLES, throneOf } from './throne';
 import { SCREEN } from './screen';
 import { NICHE, standsOf, TABLE } from './lady';
@@ -83,6 +85,16 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     const far = lid === 'spire' ? 3.7 : lid === 'dome' ? 3.1 : 2.5, s = side || 1; spots.font = { from: [x - s * far * 0.72, y + far * 0.69], at: [x, y, lid === 'spire' ? foot + 1.55 : lid === 'dome' ? foot + 1.15 : foot + 0.52], zoom: 1 };
   }
   const pool = made.pool ?? font?.pool;
+
+  // The pulpit, by the last pier of the nave, with its stair and the board over it, and the lectern across from it.
+  {
+    const t = pulpitOf(p), [x, y] = t.at, q = 0.44, cell = bays[cellOf(p, x, y)]; for (const part of ['pulpit', 'stair', ...(t.board ? ['board' as const] : [])] as const) thing(`pulpit${part === 'pulpit' ? '' : ` ${part}`}`, [x, y, part === 'board' ? t.board! + 0.3 : t.rim * 0.55], part === 'board' ? 2.3 : part === 'stair' ? 1.9 : 1.75, undefined, (b) => { if (b !== blank) buildPulpit(b, p, part); });
+    for (const k of t.who.keys()) thing(`pulpit figure ${k}`, [x - t.side * 0.5, y, t.floor + 0.45], 0.8, undefined, (b) => { if (b !== blank) preachers(b, p, k); });
+    cell.boxes.push({ lo: [x - q, y - q, t.floor - 0.05], hi: [x + q, y + q, t.rim - 0.05] }); if (t.board) cell.boxes.push({ lo: [x - 0.55, y - 0.55, t.board + 0.04], hi: [x + 0.55, y + 0.55, t.board + 0.18] }); solid.push({ lo: [x - AROUND * 0.9, y - AROUND, 0], hi: [x + AROUND * 0.9, y + AROUND, 2.5] });
+    spots.pulpit = { from: [x - t.side * (t.board ? 4.1 : 3.3), y - (t.board ? 3.0 : 2.4)], at: [x, y, t.board ? 2.2 : t.rim * 0.56], zoom: 1 };
+    const [u, v] = lecternAt(p), r = stream(p.salt, 'lectern', 'words'); thing('lectern', [u, v, 1], 1.15, r, (b) => { const words = letter(passage(r, families[0])); if (b !== blank) buildLectern(b, p, words); });
+    solid.push({ lo: [u - WIDE, v - WIDE, 0], hi: [u + WIDE, v + WIDE, 1.8] }); const s = -Math.sign(u); spots.lectern = { from: [u + s * 1.15, v - 1.75], at: [u, v, 1.02], zoom: 1 }; spots.bible = { from: [u + 0.02, v + 0.98], at: [u, v + 0.16, 1.28], zoom: 1 };
+  }
 
   // Windows: what is left of the old glass, and perhaps one of the new. The more was broken, the more windows are filled with pieces.
   const modern: [number, 0 | 1] = [pictures.newIn === 'nave' ? g.pick([-3, -2, 1, 2, 3]) : p.reach + g.int(1, p.cross.quire - 1), g.chance(0.5) ? 0 : 1], common = (arm: Arm) => { const { whole, broken } = pictures.lower[arm]; return history.broken > 0.75 ? broken : whole[0]; };

@@ -470,3 +470,11 @@ Two kinds of high altar were left on the list, both Victorian or later, and both
 - Small figures have as many folds in their clothes as large ones, and lines drawn round each of them made them nearly black. In small scenes folds are now shading only, and lines are kept for faces and hands.
 - Six candlesticks stood in front of everybody's feet. Before the panel there are now two.
 - `64-gold-2-winged`, `64-gold-3-mosaic`, `64-gold-4-mosaic-from-the-rails`
+
+### A pulpit and a lectern
+Every real cathedral has both, and ours had neither. There are four kinds of pulpit, each from its own century: a goblet of stone or oak, Jacobean oak with little arches, dark wood with inlaid suns, and a Victorian one with saints round it on marble shafts. Across from it stands an eagle, a pelican or a double desk, with a Bible open at a passage that can be read. The Victorian saints are the ones carved for the altar, made small.
+- `65-pulpit-0-blank-slab`: the first stair stood on the ground, and was a blank wall to whoever came up the nave. Every stair now hangs on a string, with pillars under it.
+- `65-pulpit-1-crumpled-brass`: the first eagle looked wrapped in foil. Old gilding is dull and dented, and the eagle had been given the same brass. Cast brass that is rubbed every week is smooth, so it has a finish of its own.
+- `65-pulpit-2-black-underside`: a black wedge under the foot of the stair. The underside was lit as if it faced straight down, though it climbs more steeply than the steps do near the middle.
+- Ribbons lay across the text of the Bible, and the lions were hidden under the foot they carry.
+- `65-pulpit-3-four-kinds`, `65-pulpit-4-lecterns`

@@ -434,6 +434,11 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
         let mottle = noise(turned * 5.0) * 0.6 + noise(turned * 23.0) * 0.4; let green = smoothstep(0.75, 0.35, in.open) * smoothstep(0.35, 0.65, mottle);
         return Surface(mix(mix(vec3f(0.23, 0.135, 0.068), vec3f(0.4, 0.25, 0.125), smoothstep(0.35, 0.75, mottle)), vec3f(0.13, 0.17, 0.12), 0.6 * green), 0.42, normalize(n - (g - n * dot(g, n)) / e * 0.00022 * seen(0.03, px)));
       }
+      if (in.layer == 7) {
+        // Cast brass, turned and polished: even and bright where the cloth goes, brown where it does not.
+        let mottle = noise(turned * 9.0) * 0.6 + noise(turned * 37.0) * 0.4; let shut = smoothstep(0.8, 0.35, in.open + 0.25 * (mottle - 0.5)); let old = clamp(in.wear * 1.5, 0.0, 1.0); let tarnish = clamp(0.8 * shut + old * (0.25 + 0.5 * smoothstep(0.4, 0.75, mottle)), 0.0, 0.92);
+        return Surface(mix(vec3f(0.84, 0.59, 0.25), mix(vec3f(0.2, 0.125, 0.05), vec3f(0.17, 0.14, 0.07), old), tarnish), 0.27 + 0.2 * tarnish + 0.06 * mottle, scarred(p, normalize(n - (g - n * dot(g, n)) / e * 0.00007 * seen(0.03, px)), px, in.wear * 0.5));
+      }
       if (in.layer > 0) {
         // Organ pipes: smooth, streaked with dust, and from 1 to 3 painted with chevrons, lozenges or leaves climbing in turn.
         let streak = noise(vec3f(p.xy * 60.0, p.z * 2.0)); let gold = mix(vec3f(0.93, 0.6, 0.2), vec3f(0.5, 0.31, 0.11), clamp(0.55 * dull + 0.5 * streak - 0.1, 0.0, 1.0)); var c = gold;
@@ -521,6 +526,8 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     case 32u: { return brassed(in, n, px, foot); }
     case 34u: { return tempera(in, n, px, foot); }
     case 35u: { return cubes(in, n, px, foot); }
+    // A leaf of a book, browner towards its edges, with the heading in red.
+    case 36u: { let ink = lettering(in, foot); let q = vec2f(in.uv.x, fract(in.uv.y * 2.0)); let edge = max(smoothstep(0.1, 0.0, min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y) * 1.4)), 0.0); let sheet = mix(vec3f(0.69, 0.63, 0.5), vec3f(0.5, 0.4, 0.26), 0.55 * edge + 0.25 * (noise(p * 31.0) - 0.4)); let red = step(q.y, 0.112); return Surface(mix(sheet, mix(vec3f(0.03, 0.026, 0.024), vec3f(0.42, 0.05, 0.03), red), ink * 0.94), 0.85, n); }
     case 33u: { let trod = rubbed(p, in.wear); let cut = lettering(in, foot) * (1.0 - 0.7 * trod); let b = trodden(p, n, px, trod); if (cut > 0.5) { return Surface(mix(b.colour * 0.25, vec3f(0.016, 0.013, 0.01), cut), 0.6, n); } return Surface(b.colour * (1.0 - cut), b.rough, b.n); }
     default: {}
   }

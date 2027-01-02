@@ -25,7 +25,7 @@ function pebble(b: Builder, m: Material, c: V3, [rx, ry, rz]: V3, roll: number, 
 
 /** Stands on `at` and looks along -x. `high` is its height, and `room` how far it may reach to each side. */
 /** The `layer` of brass that has been let go brown. */
-export const BRONZE = 6;
+export const BRONZE = 6, /** Cast brass, polished every week. */ POLISHED = 7;
 export function mother(b: Builder, g: Rng, at: V3, high: number, room: number): string {
   const form = g.pick(['cloak', 'cloak', 'sheets', 'stones'] as const), side = g.chance(0.5) ? 1 : -1, m: Material = form === 'cloak' ? g.pick([M.brass, M.oak, M.white, M.alabaster, M.marble]) : form === 'sheets' ? g.pick([M.steel, M.brass, M.brass]) : g.pick([M.white, M.alabaster, M.marble]);
   const [x, y, z] = at, h = high, layer = m === M.brass ? BRONZE : m === M.oak ? 4 : undefined, plinth: Material = m === M.marble ? M.white : M.marble, p0 = 0.07; b.block([x - 0.15, y - Math.min(room, 0.24), z], [x + 0.13, y + Math.min(room, 0.24), z + p0], plinth);

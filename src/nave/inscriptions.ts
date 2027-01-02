@@ -5,7 +5,7 @@ import type { Estate } from './effigy';
 import { impaled, shield, type Family } from './families';
 
 export interface Line { size: number; text: string; gap?: number; italic?: boolean }
-export interface Lettering { form: 'ledger' | 'tablet' | 'oval' | 'brass'; /** Height over width. */ tall: number; lines: Line[]; family: Family }
+export interface Lettering { form: 'ledger' | 'tablet' | 'oval' | 'brass' | 'book'; /** Height over width. */ tall: number; lines: Line[]; family: Family }
 export interface Board { kind: 'arms'; family: Family }
 export interface Hatchment { kind: 'hatchment'; man: Family; wife: Family; died: 'husband' | 'wife'; seed: number }
 /** Sizes of the pictures the lettering and the painted boards are drawn into. */
@@ -50,6 +50,15 @@ export function brassText(salt: string, where: string, family: Family, who: Esta
   return { form: 'brass', tall: 0.2 / 0.78, family, lines: lines.map((text) => ({ size: 50, text })) };
 }
 
+/** Where the Bible has been left open. The first line of each is its heading. */
+const PASSAGES: [string, string][] = [
+  ['THE GOSPEL ACCORDING TO St. JOHN', 'IN the beginning was the Word, and the Word was with God, and the Word was God. The same was in the beginning with God. All things were made by him; and without him was not any thing made that was made. In him was life; and the life was the light of men. And the light shineth in darkness; and the darkness comprehended it not. There was a man sent from God, whose name was John. The same came for a witness, to bear witness of the Light, that all men through him might believe. He was not that Light, but was sent to bear witness of that Light. That was the true Light, which lighteth every man that cometh into the world. He was in the world, and the world was made by him, and the world knew him not. He came unto his own, and his own received him not. But as many as received him, to them gave he power to become the sons of God, even to them that believe on his name.'],
+  ['THE FIRST BOOK OF MOSES, CALLED GENESIS', 'IN the beginning God created the heaven and the earth. And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters. And God said, Let there be light: and there was light. And God saw the light, that it was good: and God divided the light from the darkness. And God called the light Day, and the darkness he called Night. And the evening and the morning were the first day. And God said, Let there be a firmament in the midst of the waters, and let it divide the waters from the waters. And God made the firmament, and divided the waters which were under the firmament from the waters which were above the firmament: and it was so. And God called the firmament Heaven. And the evening and the morning were the second day.'],
+  ['ECCLESIASTES, OR, THE PREACHER', 'TO every thing there is a season, and a time to every purpose under the heaven: A time to be born, and a time to die; a time to plant, and a time to pluck up that which is planted; A time to kill, and a time to heal; a time to break down, and a time to build up; A time to weep, and a time to laugh; a time to mourn, and a time to dance; A time to cast away stones, and a time to gather stones together; a time to embrace, and a time to refrain from embracing; A time to get, and a time to lose; a time to keep, and a time to cast away; A time to rend, and a time to sew; a time to keep silence, and a time to speak; A time to love, and a time to hate; a time of war, and a time of peace. What profit hath he that worketh in that wherein he laboureth?'],
+  ['THE BOOK OF PSALMS', 'HOW amiable are thy tabernacles, O LORD of hosts! My soul longeth, yea, even fainteth for the courts of the LORD: my heart and my flesh crieth out for the living God. Yea, the sparrow hath found an house, and the swallow a nest for herself, where she may lay her young, even thine altars, O LORD of hosts, my King, and my God. Blessed are they that dwell in thy house: they will be still praising thee. Selah. Blessed is the man whose strength is in thee; in whose heart are the ways of them. Who passing through the valley of Baca make it a well; the rain also filleth the pools. They go from strength to strength, every one of them in Zion appeareth before God. For a day in thy courts is better than a thousand. I had rather be a doorkeeper in the house of my God, than to dwell in the tents of wickedness.'],
+];
+export const passage = (g: Rng, family: Family): Lettering => ({ form: 'book', tall: 2, family, lines: g.pick(PASSAGES).map((text) => ({ size: 50, text })) });
+
 const FACE = '"Hoefler Text", "Baskerville", "Big Caslon", "Libre Caslon Text", Georgia, serif';
 /** Letters come out white on black: white where the stone is cut or coloured. The whole picture is used, whatever the shape of the stone, except for a brass. */
 export function drawLettering(c: HTMLCanvasElement, l: Lettering) {
@@ -58,6 +67,7 @@ export function drawLettering(c: HTMLCanvasElement, l: Lettering) {
   x.fillStyle = x.strokeStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   // So low a plate takes only the top of the picture, or it would be drawn eight times as sharp one way as the other, and smear.
   if (l.form === 'brass') { x.setTransform(PAGE[0] / W, 0, 0, PAGE[0] / W, 0, 0); const n = l.lines.length, step = (H - 22) / n, pen = Math.min(step / 9.6, 940 / Math.max(...l.lines.map((q) => lengthOf(q.text)))); l.lines.forEach((q, i) => inscribe(x, q.text, 30, 11 + step * (i + 0.5) + pen * 2.7, 940, pen)); return; }
+  if (l.form === 'book') { printed(x, l.lines[0].text, l.lines[1].text); return; }
   let top = H * 0.05, bottom = H * 0.95, room = (_: number) => W * 0.88;
   if (l.form === 'ledger') {
     x.lineWidth = 5; x.strokeRect(46, 46, W - 92, H - 92); x.lineWidth = 2; x.strokeRect(62, 62, W - 124, H - 124);
@@ -81,6 +91,17 @@ export function drawLettering(c: HTMLCanvasElement, l: Lettering) {
     const wide = x.measureText(q.text).width; if (wide > room(y)) { size *= room(y) / wide; font(q, size); }
     y += (q.size * 1.13 + (q.gap ?? 0)) * k; x.fillText(q.text, W / 2, y);
   }
+}
+/** Two pages, the left one in the upper half of the picture, each about as high as 1.45 times its width. The type is made as large as lets the text fill both. */
+function printed(x: CanvasRenderingContext2D, heading: string, text: string) {
+  const wide = 1000, high = 1000, tall = 1.45, in_ = 110, out = 90, top = 150, foot = 90, words = text.split(' '); x.textAlign = 'left'; x.save(); x.scale(1, 1 / tall); const H = high * tall, width = wide - in_ - out, room = H - (top + foot) * 1.2;
+  const set = (size: number) => { x.font = `${size}px ${FACE}`; x.font = `${size * 2.75}px ${FACE}`; const cap = Math.min(size * 2.3, x.measureText(text[0]).width) + size * 0.14; x.font = `${size}px ${FACE}`; const gap = x.measureText(' ').width, lead = size * 1.2, per = Math.floor(room / lead), lines: { w: string[]; wide: number; page: number; row: number; last: boolean; from: number }[] = []; let now: string[] = [], n = 0, i = 0; const from = () => (i < 2 ? cap : 0), put = (last: boolean) => { lines.push({ w: now, wide: n, page: Math.floor(i / per), row: i % per, last, from: from() }); i++; now = []; n = 0; };
+    for (const [k, w] of words.entries()) { const v = x.measureText(k ? w : w.slice(1)).width; if (now.length && n + v + now.length * gap * 0.85 > width - from()) put(false); now.push(k ? w : w.slice(1)); n += v; } put(true); return { lines, lead, per, gap }; };
+  let size = 70, all = set(size); while (size > 20 && all.lines.length > all.per * 2) { size *= 0.97; all = set(size); }
+  for (const page of [0, 1]) { const left = page ? in_ : out, y0 = page * H + top * 1.2; x.font = `${size * 0.72}px ${FACE}`; x.textAlign = 'center'; x.fillText(page ? heading.replace(/^THE /, '') : heading, left + width / 2, page * H + top * 0.78, width * 0.96); x.textAlign = 'left'; x.fillRect(left, page * H + top * 0.98, width, 2.5); x.font = `${size}px ${FACE}`;
+    for (const l of all.lines) if (l.page === page) { const space = l.last ? all.gap : (width - l.from - l.wide) / Math.max(1, l.w.length - 1); let at = left + l.from; for (const w of l.w) { x.fillText(w, at, y0 + (l.row + 0.8) * all.lead); at += x.measureText(w).width + space; } }
+    if (!page) { x.font = `${size * 2.75}px ${FACE}`; x.fillText(text[0], left - size * 0.05, y0 + all.lead * 1.8, size * 2.3); } }
+  x.restore();
 }
 /** Painted boards: a family's arms filling the square, or a hatchment, the lozenge hung up at a funeral. */
 export function drawBoard(c: HTMLCanvasElement, b: Board | Hatchment) {
