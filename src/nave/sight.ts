@@ -77,7 +77,7 @@ export class Sight {
   /** Whether the wall behind the high altar hides all of a doorway in the middle of the east wall. The floor's reflection of it is hidden just as well. */
   private screened(p: Plan, sides: number[], y: number): boolean {
     const wall = altarAt(p), [x, from, z] = this.e.at; if (p.lady.x || from > wall - 0.1) return false; const t = (wall - from) / (y - from), most = Math.max(z, crownOf(p.lady.door));
-    return z + (most - z) * t < 4.5 && sides.every((s) => Math.abs(x + (s - x) * t) < ALTAR.half - 0.05);
+    return z + (most - z) * t < ALTAR.wall(p) - 0.12 && sides.every((s) => Math.abs(x + (s - x) * t) < ALTAR.half - 0.05);
   }
   /** Nothing can be shown of these rooms yet. */
   shut(rooms: Room[]) { for (const r of rooms) this.rooms[r] = []; }

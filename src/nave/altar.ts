@@ -11,6 +11,7 @@ import { heater } from './memorials';
 import { foiled, trefoil } from './parts';
 import type { Plan } from './plan';
 import { SLIM, string } from './profiles';
+import { REREDOS } from './reredos';
 import { designOf, gildedCross } from './rood';
 import { leftOf, saint } from './saints';
 import { beam, lights } from './stalls';
@@ -20,7 +21,7 @@ type P2 = [number, number];
 const { half: W, deep: D, middle: C, steps, table } = ALTAR;
 const COLUMNS = 3;
 
-function reredos(p: Plan, b: Builder) {
+function niches(p: Plan, b: Builder) {
   const { altar, broken } = p.history, late = altar.style === 'perp', { sills: SILLS, pitch, R, a, deep, tall: TALL } = nichesOf(p), g = stream(p.salt, 'altar', 'reredos'), top = 4.62, coats = [0, 1, 2, 3].map((i) => (i + g.int(0, 3)) % 4), hues = g.pick([[0, 1], [1, 0], [0, 2]]);
   const wall = (y0: number, y1: number, z0: number, z1: number) => b.rect([0, y0, z0], [0, y1 - y0, 0], [0, 0, z1 - z0], [-1, 0, 0], M.dressed);
   const moulding = (y0: number, y1: number, z: number, k = 0.6) => b.run(string.map((q) => q.map((v) => ({ ...v, p: [v.p[0] * k, v.p[1] * k] as P2 }))), [0, y0, z], [0, y1, z], [-1, 0, 0], [0, 0, 1]);
@@ -122,7 +123,7 @@ function rails(b: Builder) {
 }
 /** Where the flames are, about the altar's own place. */
 export function buildAltar(p: Plan): Bay & { flames: V3[] } {
-  const b = new Builder(); b.wear = lerp(0.2, 0.5, p.history.broken); reredos(p, b);
+  const b = new Builder(); const { kind } = p.history.altar; b.wear = kind === 'niches' ? lerp(0.2, 0.5, p.history.broken) : 0.12; if (kind === 'niches') niches(p, b); else REREDOS[kind](p, b, (o, half, z0, z1) => retable(p, o, half, z0, z1));
   // Colour where it was given back, and bare stone where it was not.
   b.verts.forEach((v, i) => { if (b.mats[i] === M.limned && v.layer! < 4) v.layer = p.history.altar.restored ? v.layer! + 4 : BARE; });
   // Nothing here is in the stored light, so the shade in the hollows has to come with it.

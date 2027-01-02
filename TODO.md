@@ -29,6 +29,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Traces of history in the stone**: where it burned, where work stopped, a walled-up door, masons' marks.
 - **Norman chapter houses**, in about one building in seven.
 - **The heads of windows**: each opening in the stonework has a picture of its own, and the circles are better placed.
+- **High altars that differ**: oak columns with a gilded sun, a marble canopy, or curtains between posts with angels on them.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -73,14 +74,14 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 32 | **High altars that differ** | Medium | Claude's idea, after looking at many buildings side by side: behind every high altar stood the same two rows of niches. Add a canopy on columns, curtains between posts, a classical reredos in oak, mosaic, a painted panel. The history picks |
+| 32 | **More high altars** | Small | Three new kinds are built, see Done. Left over: a back of mosaic, and a painted panel with wings |
 | 31 | **More for the glass** | Medium | Fourteen older stories are done, and glass cut to fit the stonework at the heads of windows. Still to do: miracles, and the life of the saint of the place |
 
 ### Polish
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition. Last done 2 January 2027, after the glass at the heads of windows: five more buildings, eight views of each, nothing broken. The high altar was much the same in all of them: see 32 |
+| 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition. Last done 2 January 2027, after the glass at the heads of windows: five more buildings, eight views of each, nothing broken. The high altar was much the same in all of them, which led to 32 |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (865 since the cloister), but only an imitation phone had confirmed it. It runs there now, but twice the stations were black squares; they are now painted again when a worker is lost, which only an imitation phone has confirmed. On John's iPad, Safari and Chrome both stopped at "Fragment library could not be created": older WebKit refuses a shader that is given a switch it does not use. Fixed: John says it works on the iPad now. The cloister has been tried on neither. Unknown: how long phones load, how fast they draw. WebKit takes about 0.4 s to compile each of some 80 shaders even on the Mac, so a first visit on an iPad may be slow |
 
@@ -120,6 +121,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 30, first half: Norman chapter houses after Bristol's, with crossed arches, woven walls and ribs with teeth | `2cda286` |
 | 31, second part: a picture for every opening in the head of a window, with the families' arms, and better tracery round them | `c26e3a4` |
 | 24: speed measured in every room with the graphics chip idle: 4 to 12 ms a frame at 1920×1080, the quire 8 to 10, the chapter house and Lady Chapel 5 to 6. 16: the stutter after loading is gone, but for five late frames on a first visit, while shaders are compiled | `6995149` |
+| 32, first part: high altars that differ. Half the buildings keep the wall of niches; the others have oak with columns and a pediment, a marble canopy on four columns, or curtains between gilded posts with angels | not committed yet |
 | 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |

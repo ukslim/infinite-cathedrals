@@ -18,13 +18,13 @@ describe('saints', () => {
   });
   it('are told of, and nobody has two places', () => {
     let filled = 0, seen = new Set<string>(); for (let i = 0; i < 60; i++) {
-      const h = historyOf(`n${i}`), { spared, saints, restored } = h.altar, all = [...spared, ...(saints?.who ?? [])].map((q) => q.who); expect(spared.length).toBeGreaterThan(0); expect(new Set(all).size).toBe(all.length); all.forEach((w) => seen.add(w));
+      const h = historyOf(`n${i}`), { spared, saints, restored } = h.altar, all = [...spared, ...(saints?.who ?? [])].map((q) => q.who); expect(spared.length > 0).toBe(h.altar.kind === 'niches'); expect(new Set(all).size).toBe(all.length); all.forEach((w) => seen.add(w));
       for (const row of [spared, saints?.who ?? []]) expect(new Set(row.map((q) => `${q.s}${q.i}`)).size).toBe(row.length);
       if (saints) { filled++; expect(restored).toBeDefined(); expect(saints.who.length).toBe(6); expect(saints.who.some((q) => q.who === localSaint(h.saint))).toBe(true); expect(h.events.some((e) => e.see === 'saints' && e.text.includes(`St ${h.saint}`))).toBe(true); }
     }
-    expect(filled).toBeGreaterThan(12); expect(filled).toBeLessThan(45); expect(seen.size).toBeGreaterThan(12);
+    expect(filled).toBeGreaterThan(5); expect(filled).toBeLessThan(28); expect(seen.size).toBeGreaterThan(12);
   });
   it('stand behind the altar, where a visitor can look at them', () => {
-    for (let i = 0; i < 12; i++) { const p = planOf(`n${i}`), f = furnish(p), them = f.things.filter((t) => t.name.startsWith('saint ')), { altar } = p.history; expect(them.length).toBe(altar.spared.length + (altar.saints?.who.length ?? 0)); for (const t of them) { expect(Math.abs(t.at[0])).toBeLessThan(ALTAR.half - nichesOf(p).a); expect(t.at[1]).toBe(altarAt(p)); } expect(f.spots.saints.from[1]).toBeLessThan(altarAt(p) - ALTAR.rail - 0.3); }
+    for (let i = 0; i < 24; i++) { const p = planOf(`n${i}`), f = furnish(p), them = f.things.filter((t) => t.name.startsWith('saint ')), { altar } = p.history; expect(them.length).toBe(altar.spared.length + (altar.saints?.who.length ?? 0)); for (const t of them) { expect(Math.abs(t.at[0])).toBeLessThan(ALTAR.half - nichesOf(p).a); expect(t.at[1]).toBe(altarAt(p)); } if (altar.kind !== 'niches') { expect(f.spots.saints).toBeUndefined(); continue; } expect(f.spots.saints.from[1]).toBeLessThan(altarAt(p) - ALTAR.rail - 0.3); }
   });
 });

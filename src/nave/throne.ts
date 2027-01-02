@@ -90,7 +90,7 @@ function facings(line: P2[]) {
 }
 const inset = (line: P2[], d: number): P2[] => { const { mitre } = facings(line); return line.map((p, i) => [p[0] - mitre[i][0] * d, p[1] - mitre[i][1] * d]); };
 /** Carries a moulding round a plan. Its x is how far it stands out and its y how high. */
-function around(b: Builder, line: P2[], profile: Profile, z: number, m: Material = M.dressed) {
+export function around(b: Builder, line: P2[], profile: Profile, z: number, m: Material = M.dressed) {
   const { edge, mitre } = facings(line), soft = line.length > 8;
   for (const run of profile) for (let e = 0; e < edge.length; e++) b.grid(2, run.length, m, (i, j) => { const q = run[j], v = line[e + i], k = mitre[e + i], n = soft && e + i > 1 && e + i < edge.length - 1 ? unit([k[0], k[1], 0]) : edge[e]; return { p: [-(v[0] + k[0] * q.p[0]), v[1] + k[1] * q.p[0], z + q.p[1]], n: unit([-n[0] * q.n[0], n[1] * q.n[0], q.n[1]]), u: 0, v: 0, open: q.open, layer: 1 }; });
 }
@@ -104,7 +104,7 @@ function onEdges(b: Builder, line: P2[], z: number, f: (long: number, e: number,
 function strap(b: Builder, path: P2[], y: number | ((t: number) => number), half: (t: number) => number, thick: (t: number) => number, m: Material = M.dressed) {
   const n = path.length - 1, at = typeof y === 'number' ? () => y : y, side = path.map((_, i): P2 => { const a = path[Math.max(0, i - 1)], c = path[Math.min(n, i + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return [-(c[1] - a[1]) / l, (c[0] - a[0]) / l]; });
   const put = (i: number, s: number, e: number): V3 => { const t = i / n, h = thick(t) / 2; return [-(path[i][0] + side[i][0] * h * s), at(t) + half(t) * e, path[i][1] + side[i][1] * h * s]; };
-  for (const s of [-1, 1]) b.grid(n + 1, 3, m, (i, j) => ({ p: put(i, s, j - 1), n: [-side[i][0] * s, 0, side[i][1] * s], u: 0, v: 0, open: 0.95, layer: Math.abs(side[i][1]) > 0.7 ? 1 : 0 }));
+  for (const s of [-1, 1]) b.grid(n + 1, 3, m, (i, j) => ({ p: put(i, s, j - 1), n: [-side[i][0] * s, 0, side[i][1] * s], u: 0, v: 0, open: 0.95, layer: m !== M.brass && Math.abs(side[i][1]) > 0.7 ? 1 : 0 })); // brass with a layer is an organ pipe
   for (const e of [-1, 1]) b.grid(n + 1, 2, m, (i, j) => ({ p: put(i, j * 2 - 1, e), n: [0, e, 0], u: 0, v: 0, open: 1 }));
   for (const [i, s] of [[0, -1], [n, 1]]) b.grid(2, 2, m, (j, k) => ({ p: put(i, j * 2 - 1, k * 2 - 1), n: [-side[i][1] * s, 0, -side[i][0] * s], u: 0, v: 0, open: 1 }));
 }
@@ -120,7 +120,7 @@ function fin(b: Builder, y: number, half: number, zs: number[], back: (z: number
 export function clad(b: Builder, { m, layer }: Stuff, wear: number) { b.verts.forEach((v, i) => { if (b.mats[i] === M.dressed) { b.mats[i] = m; v.layer = m === M.oak ? (layer ?? 0) + ((v.layer ?? 0) & 1) : layer; } else if (b.mats[i] === M.limned && m !== M.dressed) v.layer = v.layer === BARE ? BARE : (v.layer ?? 0) | 4; v.wear ??= wear; }); }
 /** A turned piece from points that are its radius and height, smoothed. */
 export const spun = (b: Builder, at: V3, pts: P2[], m: Material = M.dressed, n = 20) => b.turn(rounded(pts, 3), at, m, n);
-function knob(b: Builder, kind: Knob, at: V3, k: number, m: Material = M.dressed) {
+export function knob(b: Builder, kind: Knob, at: V3, k: number, m: Material = M.dressed) {
   if (kind === 'poppyhead') poppyhead(b, at, k); else if (kind === 'pinnacle') pinnacle(b, at, k * 0.2, k * 0.55, k * 1.1, m, 3); else if (kind === 'leaf') finial(b, [at[0], at[1], at[2] + k * 0.1], k * 0.6, m);
   else if (kind === 'ball') spun(b, at, [[0.1, -0.01], [0.17, 0.03], [0.09, 0.1], [0.12, 0.16], [0.24, 0.3], [0.27, 0.42], [0.2, 0.58], [0.07, 0.68], [0.04, 0.74], [0.001, 0.76]].map(([r, z]) => [r * k, z * k]), m);
   else if (kind === 'urn') spun(b, at, [[0.17, -0.01], [0.17, 0.05], [0.07, 0.12], [0.07, 0.2], [0.2, 0.36], [0.27, 0.55], [0.24, 0.66], [0.27, 0.7], [0.16, 0.78], [0.08, 0.84], [0.11, 0.95], [0.05, 1.12], [0.001, 1.2]].map(([r, z]) => [r * k, z * k]), m);
@@ -339,8 +339,10 @@ function modern(b: Builder, t: Throne, g: Rng): number {
 
 /** A column that winds like barley sugar. */
 function twist(b: Builder, at: V3, r: number, h: number, turns: number, m: Material = M.dressed) { const N = Math.ceil(turns * 16), n = 20; b.grid(N + 1, n + 1, m, (i, j) => { const t = i / N, a = (j / n) * TAU, w = t * turns * TAU, q = 0.32 * r * smooth(0, 0.05, t) * smooth(1, 0.95, t), k = r * (1 - 0.12 * Math.cos(2 * (a - w))); return { p: [at[0] + Math.cos(a) * k + Math.cos(w) * q, at[1] + Math.sin(a) * k + Math.sin(w) * q, at[2] + t * h], n: unit([Math.cos(a), Math.sin(a), -0.5 * Math.sin(a - w) * q * turns * TAU / h / r * 0.6]), u: 0, v: 0, open: 0.75 + 0.25 * Math.cos(a - w) }; }); }
-function column(b: Builder, t: Throne, at: V3, r: number, h: number, leaf: Material) {
-  const { column: kind, order } = t.cover, [x, y, z] = at, cap = order === 'corinthian' ? r * 2.6 : order === 'ionic' ? r * 1.1 : r * 0.9, foot = r * 1.1, up = h - cap;
+const column = (b: Builder, t: Throne, at: V3, r: number, h: number, leaf: Material) => classicalColumn(b, t.cover.column, t.cover.order, at, r, h, leaf);
+/** A column with its base and capital, `h` tall in all. Its leaves and scrolls are of `leaf`. */
+export function classicalColumn(b: Builder, kind: Throne['cover']['column'], order: Throne['cover']['order'], at: V3, r: number, h: number, leaf: Material) {
+  const [x, y, z] = at, cap = order === 'corinthian' ? r * 2.6 : order === 'ionic' ? r * 1.1 : r * 0.9, foot = r * 1.1, up = h - cap;
   b.block([x - r * 1.5, y - r * 1.5, z], [x + r * 1.5, y + r * 1.5, z + foot * 0.4], M.dressed); spun(b, [x, y, z + foot * 0.4], [[1.42, 0], [1.46, 0.12], [1.3, 0.24], [1.12, 0.32], [1.2, 0.45], [1.1, 0.55], [1.0, 0.62]].map(([a, c]) => [a * r, c * r]), M.dressed, 28);
   const z0 = z + foot * 0.4 + 0.6 * r, long = z + up - z0; if (kind === 'square') { b.block([x - r * 0.9, y - r * 0.9, z0 - r * 0.62], [x + r * 0.9, y + r * 0.9, z + up], M.dressed); const f = new Builder(); follow(f, scaled(SLIM, 0.3), onWall([[-r * 0.55, z0 + 0.06], [-r * 0.55, z + up - 0.06], [r * 0.55, z + up - 0.06], [r * 0.55, z0 + 0.06], [-r * 0.55, z0 + 0.06]])); for (let k = 0; k < 4; k++) b.place(f, k, [x - [1, 0, -1, 0][k] * r * 0.9, y - [0, 1, 0, -1][k] * r * 0.9]); }
   else if (kind === 'twisted') twist(b, [x, y, z0 - 0.01], r * 0.86, long + 0.02, long / (r * 5.2)); else { const n = kind === 'fluted' ? 96 : 24, N = 8; b.grid(N + 1, n + 1, M.dressed, (i, j) => { const q = i / N, a = (j / n) * TAU, f = kind === 'fluted' ? 0.09 * Math.abs(Math.sin(a * 8)) ** 0.6 : 0, k = r * (0.98 - 0.13 * q ** 1.6) * (1 - 0.09 + f + (kind === 'fluted' ? 0 : 0.09)), e = kind === 'fluted' ? 0.5 * Math.cos(a * 8) * Math.sign(Math.sin(a * 8)) : 0; return { p: [x + Math.cos(a) * k, y + Math.sin(a) * k, z0 + q * long], n: unit([Math.cos(a) + Math.sin(a) * e, Math.sin(a) - Math.cos(a) * e, 0]), u: 0, v: 0, open: kind === 'fluted' ? 0.55 + 0.45 * Math.abs(Math.sin(a * 8)) : 1 }; }); }
@@ -351,11 +353,17 @@ function column(b: Builder, t: Throne, at: V3, r: number, h: number, leaf: Mater
   b.block([x - r * 1.35, y - r * 1.35, z + h - r * 0.28], [x + r * 1.35, y + r * 1.35, z + h], M.dressed);
 }
 /** A pointed or a round gable over the front, or two curves that stop short of one another. */
-function fronton(b: Builder, g: Rng, kind: 'pediment' | 'round' | 'swans', half: number, z: number, leaf: Material) {
+export function fronton(b: Builder, g: Rng, kind: 'pediment' | 'round' | 'swans', half: number, z: number, leaf: Material) {
   const h = half * (kind === 'pediment' ? g.range(0.42, 0.62) : 0.5), n = 25, line: P2[] = range(n).map((i) => { const q = (i / (n - 1)) * 2 - 1; return [q * half, kind === 'pediment' ? h * (1 - Math.abs(q)) : h * (Math.sqrt(1.5625 - q * q) - 0.75) * 2]; }), D = 0.34, lip = flat([[0, -0.06], [0.03, -0.055], [0.04, -0.02], [0.09, 0.01], [0.1, 0.05], [0, 0.055]]);
   if (kind === 'swans') for (const e of [-1, 1]) { const r = half * 0.15, f = new Builder(), path = [...range(20).map((i): P2 => { const q = i / 19; return [half * (1 - 0.74 * q), h * 1.05 * smooth(-0.15, 1, q) - 0.02]; }), ...curl([half * 0.26 - r * 0.1, h * 1.05 - r - 0.02], r, Math.PI / 2 - 0.15, 1.3)]; strap(f, path, 0, () => D / 2, (q) => lerp(0.13, 0.03, q)); flower(f, [-(half * 0.26 - r * 0.1), -D / 2 - 0.005, h * 1.05 - r - 0.02], r * 0.5, [0, -1, 0], leaf); b.place(f, e, [D / 2, 0, z]); }
   else { b.grid(n, 2, M.dressed, (i, j) => ({ p: [0.03, line[i][0], z + j * line[i][1]], n: [-1, 0, 0], u: 0, v: 0, open: 0.8 })); b.grid(n, 2, M.dressed, (i, j) => ({ p: [D, line[i][0], z + j * line[i][1]], n: [1, 0, 0], u: 0, v: 0, open: 1 }));
-    for (let i = 1; i < n; i++) { const [a, c] = [line[i - 1], line[i]], up = unit([0, a[1] - c[1], c[0] - a[0]]); b.run(lip, [0.03, a[0], z + a[1]], [0.03, c[0], z + c[1]], [-1, 0, 0], up); b.grid(2, 2, M.dressed, (k, j) => ({ p: [j ? D : 0.03, (k ? c : a)[0], z + (k ? c : a)[1] + 0.05], n: up, u: 0, v: 0, open: 1, layer: 1 })); }
+    // The moulding over it bends with the curve in one piece; a pointed one is two straight pieces that meet in a mitre.
+    const edge = range(n - 1).map((i): P2 => { const [a, c] = [line[i], line[i + 1]], l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [(a[1] - c[1]) / l, (c[0] - a[0]) / l]; }), ups = range(n).map((i): P2 => { const a = edge[Math.max(0, i - 1)], c = edge[Math.min(n - 2, i)], k = 1 + a[0] * c[0] + a[1] * c[1]; return [(a[0] + c[0]) / k, (a[1] + c[1]) / k]; });
+    for (const [from, to] of kind === 'round' ? [[0, n - 1]] : [[0, (n - 1) / 2], [(n - 1) / 2, n - 1]]) {
+      const face = (i: number) => (kind === 'round' ? ups[i] : edge[from]), count = to - from + 1;
+      for (const run of lip) b.grid(count, run.length, M.dressed, (k, j) => { const i = from + k, q = run[j], u = ups[i], f = face(i); return { p: [0.03 - q.p[0], line[i][0] + u[0] * q.p[1], z + line[i][1] + u[1] * q.p[1]], n: unit([-q.n[0], f[0] * q.n[1], f[1] * q.n[1]]), u: 0, v: 0, open: q.open, layer: 1 }; });
+      b.grid(count, 2, M.dressed, (k, j) => { const i = from + k, u = ups[i], f = face(i); return { p: [j ? D : 0.03, line[i][0] + u[0] * 0.05, z + line[i][1] + u[1] * 0.05], n: [0, f[0], f[1]], u: 0, v: 0, open: 1, layer: 1 }; });
+    }
     if (g.chance(0.5)) shield(b, g, 0, z + h * 0.42, h * 0.2, 0.03); else { for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, r = h * (i % 2 ? 0.34 : 0.26); tube(b, [[0.02, 0, z + h * 0.4], [0.015, Math.cos(a) * r, z + h * 0.4 + Math.sin(a) * r]], (q) => 0.014 * (1 - 0.8 * q), leaf, 5); } } }
   return z + h;
 }

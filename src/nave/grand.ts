@@ -25,12 +25,12 @@ export const SIZE = { half: LONG + EDGE, wide: SHORT + EDGE, solid: { gables: 2.
 /** The edge of an opening, from one face of a side through to the other: a roll at each corner, with a hollow either side of it. */
 export const THROUGH = once(() => trace(join(cut(box(0, 0, T, 1), circle(0.056, 0, 0.022), circle(0, 0.056, 0.022), circle(T - 0.056, 0, 0.022), circle(T, 0.056, 0.022)), circle(0.022, 0.022, 0.025), circle(T - 0.022, 0.022, 0.025)), -0.03, -0.03, T + 0.03, 0.078, 0.003, 0.0004)), /** How far that moulding spreads over the wall. */ OUT = 0.074;
 /** One side: a wall with arches in it, both of its faces, from `z0` up to `top`. */
-function pierced(b: Builder, L: number, z0: number, top: number, arches: { y: number; arch: Arch }[], legs: boolean) {
+export function pierced(b: Builder, L: number, z0: number, top: number, arches: { y: number; arch: Arch }[], legs: boolean) {
   const holes = arches.map((q) => ({ ...q, out: OUT, sill: z0 })); b.wall(0, -1, -L, L, z0, top, holes, M.dressed); b.wall(T, 1, -L, L, z0, top, holes, M.dressed);
   for (const { y, arch } of arches) b.arch(THROUGH(), arch, 0, 1, y, M.dressed, legs ? z0 : undefined);
 }
 /** A gable on a side: what of it rises over the wall, its moulded edges with leaves up them, and a flower on its point. */
-function gabled(b: Builder, y: number, half: number, from: number, tip: number, top: number, leaf: number, count: number) {
+export function gabled(b: Builder, y: number, half: number, from: number, tip: number, top: number, leaf: number, count: number) {
   const w = (half * (tip - top)) / (tip - from), line = onWall([[y - half, from], [y, tip], [y + half, from]], 0.022);
   if (w > 0) for (const [x, n] of [[0, -1], [T * 0.7, 1]]) b.grid(3, 2, M.dressed, (i, j) => ({ p: [x, y + (i - 1) * w, j && i === 1 ? tip : top - 0.01], n: [n, 0, 0], u: 0, v: 0, open: 0.95 }));
   if (w > 0) for (const s of [-1, 1]) b.grid(2, 2, M.dressed, (i, j) => ({ p: [j ? T * 0.7 : 0, y + (i ? 0 : s * w), i ? tip : top], n: unit([0, s * (tip - from), half]), u: 0, v: 0, open: 0.95 }));

@@ -428,3 +428,12 @@ Above its lights, a great window breaks up into circles, nets and small panels. 
 - In the openings: stories and family arms in large ones, heads and flowers in small ones, and in upright panels a saint apiece. The arms are those on the tombs.
 - First the gaps beside the circles were bare red, and a head in a large circle was as wide as a table. Small saints stood behind the lobes of netted tracery, and were moved to the panels.
 - `59-tracery-2-each-its-own`
+
+### High altars that differ
+Five buildings side by side, eight views of each, showed nothing broken, but the same altar five times: two rows of niches with the saints knocked out. In real cathedrals hardly two are alike, since most lost that wall in 1548 and each later century had its own idea of what should stand there. Now half keep it, and the history of the others says who carted it off and what came instead.
+- Three forms: oak with columns, a pediment and a gilded sun, about 1700; a marble canopy on four columns, like the Victorian one at Peterborough; and curtains between four gilded posts with an angel on each, as they were liked about 1910. Columns and gables came from the bishops' thrones, vault and gables from the canopied tombs, and the angels are the saints' John with wings.
+- `60-altar-0-first-oak`: dark, plain, and with daylight between the cornice and the gable. The cornice now runs straight across, and the panels have gilded edges.
+- With a lower wall behind the altar, the tops of the arcade on the east wall stuck out over it. The old wall had always hidden them. The new one is as high as it has to be.
+- `60-altar-1-red-scrolls`: scrolls with red mouths. Brass has a number that says which kind it is, and the scrolls had been given the one for organ pipes. Gilded scrolls on the thrones had the same fault, and nobody had noticed.
+- `60-altar-2-prawns`: palm branches made of the leaves that grow on gables. They are now made of their own leaves, along a stalk.
+- `60-altar-3-riddels`, `60-altar-4-ciborium`, `60-altar-5-classical`
