@@ -523,3 +523,9 @@ Carlisle has a barrel of boards over its choir, painted blue with gold stars; Ma
 - `71-ceiling-2-angel-like-plaster`: in the palest oak it looked like plaster, and the trumpeter's arms hid his face. The wreath on the bracket was a heap.
 - `71-ceiling-3-angel-of-oak`: warm oak for the robe, pale for the face and hands, and gold on the hair, as the real ones had.
 - `71-ceiling-4-beams`, `71-ceiling-5-stars`
+
+### Flags nobody may mend
+Nearly every English cathedral has the colours of the county's regiment in an aisle, given when they were worn out and then left to fall to pieces. Two buildings in three now have some, of an invented regiment with its own number, facings and battles.
+- `72-colours-1-mirrored`: from behind, the battles were written backwards. Real colours read from both sides, so each face now has a picture of its own. The dashes on the dark flag were its two faces changing places in the folds, and a net over the silk looked like graph paper.
+- `72-colours-2-light-through`: silk is thin. Once light was let through from behind, a window threw its colours on the flag and they showed on our side.
+- `72-colours-3-salisbury`, `72-colours-4-painted-flat`

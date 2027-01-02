@@ -11,7 +11,7 @@ const salts = ['wells', ...Array.from({ length: 24 }, (_, i) => `salt ${i}`)], a
 describe('furnishing', () => {
   // One building at a time: all of them together are more than a test may hold in memory.
   it.each(all.map((q) => [q.s, q] as const))('is sound, with every part of a tomb under its lid, and every tablet under the sill, over the bench and clear of the shafts: %s', (_, { s, plan }) => {
-    const f = furnished(plan, (t) => t.name !== 'walled-up door' /* older than the bench, and behind it: see traces.test.ts */ && !t.name.startsWith('monument') /* stands on the floor, in front of it: see monument.test.ts */), solid = f.solid.filter((q) => Math.abs(q.lo[0] + q.hi[0]) > 1 && q.hi[0] - q.lo[0] > 0.6), { x: lx, half } = plan.lady, last = plan.lady.y - 1;
+    const f = furnished(plan, (t) => t.name !== 'walled-up door' /* older than the bench, and behind it: see traces.test.ts */ && !t.name.startsWith('monument') /* stands on the floor, in front of it: see monument.test.ts */ && !t.name.startsWith('colour ') /* on the shafts between windows: see colours.test.ts */), solid = f.solid.filter((q) => Math.abs(q.lo[0] + q.hi[0]) > 1 && q.hi[0] - q.lo[0] > 0.6), { x: lx, half } = plan.lady, last = plan.lady.y - 1;
     expect(f.letterings.length).toBeLessThan(200); expect(f.boards.length).toBeLessThan(200);
     f.mesh.verts.forEach((v, i) => {
       if (!v.p.every(Number.isFinite) || Math.abs(Math.hypot(...v.n) - 1) > 0.02) throw new Error(`${s}: bad vertex ${JSON.stringify(v)}`);

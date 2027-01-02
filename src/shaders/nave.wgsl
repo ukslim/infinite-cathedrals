@@ -539,6 +539,14 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     case 36u: { let ink = lettering(in, foot); let q = vec2f(in.uv.x, fract(in.uv.y * 2.0)); let edge = max(smoothstep(0.1, 0.0, min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y) * 1.4)), 0.0); let sheet = mix(vec3f(0.69, 0.63, 0.5), vec3f(0.5, 0.4, 0.26), 0.55 * edge + 0.25 * (noise(p * 31.0) - 0.4)); let red = step(q.y, 0.112); return Surface(mix(sheet, mix(vec3f(0.03, 0.026, 0.024), vec3f(0.42, 0.05, 0.03), red), ink * 0.94), 0.85, n); }
     case 33u: { let trod = rubbed(p, in.wear); let cut = lettering(in, foot) * (1.0 - 0.7 * trod); let b = trodden(p, n, px, trod); if (cut > 0.5) { return Surface(mix(b.colour * 0.25, vec3f(0.016, 0.013, 0.01), cut), 0.6, n); } return Surface(b.colour * (1.0 - cut), b.rough, b.n); }
     case 37u: { return dial(in, n, px); }
+    case 38u: {
+      // Old silk: faded most where the light has been, brown with dust in its folds, and split into threads.
+      let l = log2(max(max(foot.x, foot.y) * f32(textureDimensions(painting).x), 1.0)); let page = pageOf(in.layer + 512); var c = select(vec3f(0.24, 0.2, 0.15), textureSampleLevel(painting, filtered, in.uv, max(page, 0), l).rgb, page >= 0);
+      let blotch = noise(vec3f(in.uv * 5.0, f32(in.layer))) * 0.6 + noise(vec3f(in.uv * 17.0, f32(in.layer) + 4.0)) * 0.4; let fade = clamp(0.14 + in.wear * (0.3 + 0.7 * blotch), 0.0, 0.85);
+      c = mix(c, vec3f(dot(c, vec3f(0.3, 0.5, 0.2))) * vec3f(0.95, 0.8, 0.58) + vec3f(0.13, 0.1, 0.062), fade); c *= mix(vec3f(1.0), vec3f(0.78, 0.67, 0.52), in.wear * smoothstep(0.45, 0.8, noise(vec3f(in.uv * 9.0, 2.0))));
+      let thread = seen(0.003, px) * (noise(vec3f(in.uv.x * 30.0, in.uv.y * 900.0, 1.0)) - 0.5);
+      return Surface(c * (1.0 + 0.7 * thread) * (0.75 + 0.25 * in.open), 0.75, n);
+    }
     default: {}
   }
   s.colour = calm(s.colour) * F.stone.rgb; if (!ASIDE && in.wear == 0.0) { s.colour *= told(p, lies, tone); }
@@ -595,9 +603,10 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
     c = s.colour * (along(hall, r, 0.95) * 1.1 * bars * clamp(in.open, 0.0, 1.0) + near * 0.12);
   }
   if (in.material == 12u) { c += vec3f(1.0, 0.45, 0.13) * 0.55 * exp(-in.uv.y / 0.022); } // wax glows below its flame
-  let nl = dot(s.n, F.sun);
-  if (nl > 0.0 && dot(n0, F.sun) > -0.05) {
-    let q = in.p + n0 * 0.012;
+  if (in.material == 38u) { c += s.colour * sqrt(s.colour) * (ambient(in.p - n0 * 0.01, -n0, s.colour, in.open, j) + lamps(in.p, -s.n) / PI) * 0.9; } // silk lets through what falls on the back of it, in a deeper colour
+  let nl = select(dot(s.n, F.sun), abs(dot(s.n, F.sun)) * 0.8, in.material == 38u && dot(n0, F.sun) < 0.0);
+  if (nl > 0.0 && (dot(n0, F.sun) > -0.05 || in.material == 38u)) {
+    let q = in.p + n0 * select(0.012, -0.012, dot(n0, F.sun) <= -0.05);
     let ray = sunRay(q); let g = ray.colour;
     if (max(g.r, max(g.g, g.b)) > 0.001) {
       let e = F.sunColour * g * sunShadow(q + n0 * select(0.0, 0.02, ray.wide), ray.wide, j) * tombSun(q) * nl;

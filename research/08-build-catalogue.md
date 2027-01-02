@@ -92,7 +92,7 @@ Build these first. Everything else is assembled from them.
 | Iron-frame clock | Gears, sim | 2 | C |
 | Wall painting with losses | 2D figure, damage | 3 | B |
 | Painted panel with gold | 2D figure, metal shading | 4 | C |
-| Flags and hangings | Cloth, heraldry | 2 | C |
+| Flags and hangings (regimental colours built: `colours.ts`) | Cloth, heraldry | 2 | C |
 | Candles and candle stands | Instance | 1 | B |
 | Modern commissions | See [07](07-modern-works.md) | 1 to 3 | B |
 

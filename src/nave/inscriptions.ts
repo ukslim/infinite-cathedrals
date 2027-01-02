@@ -1,4 +1,5 @@
 /** What the stones say, and how it is set out. */
+import { drawColour, type Colour } from './regiment';
 import type { History } from './history';
 import { stream, type Rng } from '../rng';
 import { inscribe, lengthOf } from './blackletter';
@@ -129,8 +130,9 @@ function printed(x: CanvasRenderingContext2D, heading: string, text: string) {
   x.restore();
 }
 /** Painted boards: a family's arms filling the square, or a hatchment, the lozenge hung up at a funeral. */
-export function drawBoard(c: HTMLCanvasElement, b: Board | Hatchment) {
+export function drawBoard(c: HTMLCanvasElement, b: Board | Hatchment | Colour) {
   const x = c.getContext('2d')!, S = PANEL; x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over';
+  if (b.kind === 'colour') { drawColour(x, S, b); return; }
   if (b.kind === 'arms') { x.fillStyle = b.family.arms.field; x.fillRect(0, 0, S, S); x.save(); x.translate(S / 2, S * 0.455); x.scale(1, 0.79); shield(x, b.family.arms, 0, 0, S * 0.5, undefined, 0, true); x.restore(); return; }
   // The ground is black behind whoever has died, and white behind whoever is left.
   x.fillStyle = b.died === 'husband' ? '#14110f' : '#cfc7b4'; x.fillRect(0, 0, S / 2, S); x.fillStyle = b.died === 'wife' ? '#14110f' : '#cfc7b4'; x.fillRect(S / 2, 0, S / 2, S);

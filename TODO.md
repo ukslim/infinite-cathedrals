@@ -1,6 +1,6 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **42**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **43**. Sizes compare items with each other.
 
 ## Order of work
 
@@ -40,6 +40,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Monuments on the walls** of the aisles, one to three in every building: a couple on their knees, a bust, a woman weeping at an urn.
 - **The tree of Jesse**, a window with the family tree of Christ, in somewhat more than half of the buildings.
 - **Ceilings of oak** over one arm in two buildings out of five: a barrel painted blue with gold stars, the same in bare oak, or beams with an angel at every foot.
+- **Regimental colours**: old silk flags in tatters on poles along an aisle, in two buildings out of three.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -88,7 +89,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition. Last done 2 January 2027, after the shrines: three more buildings, six views of each. Banners hid the carved heads from the view that shows one, which now stands elsewhere. The time before, all high altars were much alike, which led to 32; this time it was the cloisters, which led to 33 |
+| 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition. Last done 2 January 2027, after the ceilings: four more buildings (selby, ottery, beverley, 88), six views of each, with nothing to mend. After the shrines, banners hid the carved heads from the view that shows one, which now stands elsewhere. The time before, all high altars were much alike, which led to 32; this time it was the cloisters, which led to 33 |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (865 since the cloister), but only an imitation phone had confirmed it. It runs there now, but twice the stations were black squares; they are now painted again when a worker is lost, which only an imitation phone has confirmed. On John's iPad, Safari and Chrome both stopped at "Fragment library could not be created": older WebKit refuses a shader that is given a switch it does not use. Fixed: John says it works on the iPad now. The cloister has been tried on neither. Unknown: how long phones load, how fast they draw. WebKit takes about 0.4 s to compile each of some 80 shaders even on the Mac, so a first visit on an iPad may be slow |
 | 36 | **The works of a clock**: an iron frame on the floor, as at Salisbury, with wheels that turn | Medium | The wheels would be the first solid things to move, and need turning in the shader |
@@ -144,3 +145,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 39: marble monuments on the walls of the aisles: a kneeling couple, a bust before an obelisk, a mourner at an urn, each with an epitaph | `ae8258d` |
 | 40: a tree of Jesse in the great east window or in the Lady Chapel's: the sleeper, his vine, David, kings, prophets, Mary and Christ | `439290f` |
 | 41: ceilings of oak in place of a vault: a boarded barrel, often painted with stars, and beams with angels who hold shields, scrolls, lutes, harps and trumpets | `670551e` |
+| 42: the colours of the county's regiment, laid up in an aisle of the nave: torn silk that the sun shines through, with battle honours that read from both sides | not committed yet |

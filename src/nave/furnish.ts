@@ -25,7 +25,9 @@ import { CHANTRY, chantry, over, PARTS, SHAPES } from './chantry';
 import { stand } from './statue';
 import { buildClock, clockOf } from './clock';
 import { angelsOf, carveAngel } from './angel';
+import { flagsOf, FOOT, hangFlag, POLE } from './colours';
 import { carveHead, headsOf } from './heads';
+import type { Colour } from './regiment';
 import { pavementOf } from './pavement';
 import { shrine, shrineOf } from './shrine';
 import { MONUMENT, monument, TALL } from './monument';
@@ -60,7 +62,7 @@ export interface Spot { from: [number, number]; at: V3; zoom: number }
 export interface Thing { name: string; /** Roughly its middle. */ at: V3; /** No part of it is further from there than this. */ reach: number; /** Whether it shows one of the pictures of the stations, which are kept apart from the rest. */ pictured?: boolean; /** Makes it. */ carve: (b: Builder) => void }
 export interface Furniture {
   things: Thing[]; /** For each lettering and each board, whereabouts it is, so that the nearest can be written first. */ written: V3[]; hung: (V3 | undefined)[];
-  /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment | Fresco | Brass | Gilt)[]; families: Family[]; pictures: Pictures;
+  /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment | Colour | Fresco | Brass | Gilt)[]; families: Family[]; pictures: Pictures;
   /** Height, middle and half-length of the table of water, when there is one. */ pool?: { at: V3; long: number };
   /** What a visitor cannot walk through. */ solid: Box[];
   spots: Record<string, Spot>;
@@ -73,7 +75,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     const back = r?.mark(), letters: number[] = []; given = letters; here = at;
     things.push({ name, at, reach, ...(pictured && { pictured }), carve: (b) => { back?.(); again = [...letters]; make(b); again = undefined; } }); return make(blank);
   };
-  const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment | Fresco | Brass | Gilt)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
+  const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment | Colour | Fresco | Brass | Gilt)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
   const bays: BayThings[] = Array.from({ length: CELLS + 1 }, () => ({ boxes: [], windows: [0, 0] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing'), last = p.reach + p.cross.quire, cy = p.cross.y;
   const { history } = p, pictures = picturesOf(p), armOf = (bay: number): Arm => (bay > p.reach ? 'quire' : 'nave');
   const letter = (l: Lettering, at?: V3) => { if (!at && again) return again.shift()!; written.push(at ?? here); const n = letterings.push(l) - 1; if (!at) given.push(n); return n; }; for (const _ of boards) hung.push(undefined);
@@ -251,6 +253,12 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     }
   }
 
+  // The colours of the regiment, on the piers of an aisle wall.
+  {
+    const s = history.colours?.side, flags = flagsOf(p, pictures.weather !== undefined && (modern[1] ? -1 : 1) === s ? modern[0] : undefined);
+    for (const f of flags) { const mid: V3 = [f.at[0] - f.side * 1.3, f.at[1] + f.side * f.lean * 1.3, FOOT + 0.6], faces: [number, number] = [boards.push(f.colour) - 1, boards.push({ ...f.colour, back: true }) - 1]; hung.push(mid, mid); thing(f.name, mid, 1.7, undefined, (b) => { if (b !== blank) hangFlag(b, p.salt, f, faces); }); }
+    if (flags.length) { const mid = flags[flags.length > 4 ? 2 : 0].at, x = mid[0] - s! * POLE.long * 0.55; spots.colours = { from: [x - s! * 1.1, mid[1] - 3.4], at: [x + s! * 0.1, mid[1] + 0.4, FOOT + 0.35], zoom: 1.05 }; }
+  }
   // Hatchments, high on the nave walls over the piers.
   for (let bay = -p.reach; bay < p.reach; bay++) for (const side of [1, -1] as const) {
     const r = stream(p.salt, 'nave', `pier ${bay}`, side, 'hatchment');
