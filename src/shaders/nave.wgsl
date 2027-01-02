@@ -34,6 +34,36 @@ fn rooted(p: vec3f) -> vec3f { return vec3f(p.xy, p.z - select(0.0, 0.4, F.extra
 fn turned(uv: vec2f) -> vec2f { return vec2f(1.0 - uv.x, uv.y); }
 
 struct Surface { colour: vec3f, rough: f32, n: vec3f }
+/** Which way along a wall its blocks are counted: 1 or -1 times `cross(up, normal)`. */
+var<private> runs: f32;
+/** From here to the middle of the block, along the wall and up. */
+fn within(u: f32, z: f32, high: f32, wide: f32) -> vec2f { let row = floor(z / high); let r = hash3(vec3i(i32(row), 7, 1)); let w = wide * (0.8 + 0.5 * r); let s = u / w + r * 7.0; return vec2f((floor(s) + 0.5 - s) * w, (row + 0.5) * high - z); }
+/** What happened here, as it shows in the stone: a tint. `y` is how far along the building the block lies. */
+fn told(p: vec3f, y: f32, tone: f32) -> vec3f {
+  var c = vec3f(1.0); let f = F.trace[0];
+  if (y < F.trace[1].y) { let kind = i32(F.trace[1].z); c = select(select(vec3f(0.8, 0.87, 0.96), vec3f(1.0, 0.9, 0.75), kind == 1), vec3f(0.84, 0.93, 0.79), kind == 2); }
+  if (f.z <= 0.0) { return c; }
+  let x = select(p.x, abs(p.x), F.trace[1].x > 0.5); let d = length(vec3f(x - f.x, p.y - f.y, max(p.z - 1.0, 0.0) * f.z / f.w)) / f.z;
+  // Iron in the stone turns pink at some 300 degrees, and the stone goes grey where it was hotter. Some blocks have been replaced since.
+  if (d > 1.0 || tone < 0.12) { return c; }
+  let lick = noise(vec3f(p.xy * 1.3, p.z * 0.55) + 31.0) * 0.6 + noise(p * 4.1) * 0.4; let heat = (1.0 - d) * 1.9 + (lick - 0.5) * 1.5 + (tone - 0.6) * 0.5;
+  c *= mix(vec3f(1.0), vec3f(1.0, 0.76, 0.68), smoothstep(0.15, 1.1, heat)); c = mix(c, vec3f(0.74, 0.66, 0.62), 0.7 * smoothstep(1.15, 1.7, heat));
+  return c * (1.0 - 0.45 * smoothstep(0.3, 0.9, p.z / f.w) * smoothstep(0.1, 0.5, heat) * lick * 1.5); // soot, where the smoke went
+}
+/** Three or four strokes each, on a square that runs from -1 to 1. */
+const STROKES = array<vec4f, 40>(vec4f(0, -1, 0, 1), vec4f(0, 1, -0.6, 0.3), vec4f(0, 1, 0.6, 0.3), vec4f(0, 1, 0, 0), vec4f(-0.7, 1, 0.7, -1), vec4f(0.7, 1, -0.7, -1), vec4f(-0.7, 1, 0.7, 1), vec4f(-0.7, -1, 0.7, -1),
+  vec4f(0, 1, 0, -1), vec4f(-0.6, 0.4, 0.6, 0.4), vec4f(-0.5, -1, 0.5, -1), vec4f(0, 1, 0, 0), vec4f(-0.9, 1, -0.45, -1), vec4f(-0.45, -1, 0, 0.6), vec4f(0, 0.6, 0.45, -1), vec4f(0.45, -1, 0.9, 1),
+  vec4f(0, 1, 0, -1), vec4f(-0.87, 0.5, 0.87, -0.5), vec4f(-0.87, -0.5, 0.87, 0.5), vec4f(0, 1, 0, 0), vec4f(-0.7, -0.2, 0.7, -0.2), vec4f(0.7, -0.2, 0, 1), vec4f(0, 1, -0.7, -0.2), vec4f(0, -0.2, 0, -1),
+  vec4f(-0.4, -1, -0.4, 1), vec4f(-0.4, 1, 0.6, 0.5), vec4f(0.6, 0.5, -0.4, 0), vec4f(-0.4, 1, -0.4, 0), vec4f(-0.7, 1, 0.7, 1), vec4f(0.7, 1, -0.7, -1), vec4f(-0.7, -1, 0.7, -1), vec4f(-0.4, 0, 0.4, 0),
+  vec4f(0, -1, 0, 1), vec4f(0, -1, -0.8, 0.8), vec4f(0, -1, 0.8, 0.8), vec4f(0, 1, 0, 0), vec4f(-1, -0.6, 0.5, 0.6), vec4f(0.5, 0.6, 1, 0), vec4f(1, 0, 0.5, -0.6), vec4f(0.5, -0.6, -1, 0.6));
+/** A mason's mark in the middle of some blocks: which way it is to the nearest stroke, and how far, in metres. `m` is from the middle of the block. */
+fn signed(m: vec2f, block: f32, often: f32) -> vec3f {
+  let draw_ = fract(block * 91.7); if (draw_ > often) { return vec3f(0.0, 0.0, 1.0); }
+  let who = fract(block * 37.3); let which = (i32(who * who * 6.99) * 3 + i32(F.trace[1].w)) % 10; let turn = (fract(block * 53.1) - 0.5) * 0.7 + select(0.0, 1.5708, fract(block * 71.9) < 0.2); let size = 0.034 * (0.85 + 0.4 * fract(block * 13.7));
+  let c = cos(turn); let s = sin(turn); let q = vec2f(c * m.x + s * m.y, -s * m.x + c * m.y) / size - vec2f(fract(block * 17.0) - 0.5, fract(block * 29.0) - 0.5) * 1.2; var best = vec2f(9.0);
+  if (dot(q, q) < 4.0) { for (var i = 0; i < 4; i++) { let l = STROKES[which * 4 + i]; let a = q - l.xy; let b = l.zw - l.xy; let e = a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0); if (dot(e, e) < dot(best, best)) { best = e; } } }
+  return vec3f(vec2f(c * best.x - s * best.y, s * best.x + c * best.y) * size, length(best) * size);
+}
 fn joint(d: f32, px: f32) -> f32 { return (1.0 - smoothstep(0.0012, 0.0032 + px, d)) * min(0.006 / px, 1.0); }
 /** Squared blocks in level courses. Returns tone, joint and a number for the block. */
 fn courses(u: f32, z: f32, high: f32, wide: f32, px: f32) -> vec3f {
@@ -256,7 +286,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
   let p = in.p; let warmth = F.planes.w;
   let shift = 13.7; // so that noise cells do not line up with the axes
   var s = limestone(p + shift, px, warmth);
-  var tone = 0.5; var gap = 0.0; var tooled = 0.5; var rough = 0.85;
+  var lies = p.y; var tone = 0.5; var gap = 0.0; var tooled = 0.5; var rough = 0.85;
   var n = n0;
   switch (in.material) {
     case 1u: {
@@ -286,7 +316,14 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
       let board = abs(fract(along / 0.27) - 0.5); let crack = smoothstep(0.004 + px, 0.0, (0.5 - board) * 0.27) * min(0.006 / px, 1.0);
       return Surface(mix(wood, lozenges(in.uv, px, bayOf(p)) * (0.75 + 0.3 * grain), kept * 0.92) * (1.0 - 0.7 * crack), 0.6, n);
     }
-    case 0u: { let c = courses(in.uv.x, p.z, 0.29, 0.62, px); tone = c.x; gap = c.y; tooled = 0.8; }
+    case 0u: {
+      if (in.layer > 0) { let c = courses(in.uv.x, p.z + 0.02 * noise(vec3f(in.uv.x * 2.0, 3.0, 1.0)), 0.15, 0.27, px); tone = c.x; gap = min(c.y * 1.3, 1.0); tooled = 1.2; s.colour *= 0.82 + 0.3 * fract(tone * 7.7); break; }
+      let c = courses(in.uv.x, p.z, 0.29, 0.62, px); tone = c.x; gap = c.y; tooled = 0.8;
+      if (!ASIDE && in.wear == 0.0) {
+        let m = within(in.uv.x, p.z, 0.29, 0.62); let t = vec3f(-n0.y, n0.x, 0.0) * runs; lies = p.y + t.y * m.x;
+        if (px < 0.006 && abs(n0.z) < 0.3) { let near_ = length(vec2f(p.x - F.trace[2].x, p.y - F.trace[2].y)); let k = signed(-m, tone, select(0.05, 0.6, near_ < 2.4)); let cut = smoothstep(0.0042, 0.0014, k.z) * seen(0.012, px); s.colour *= 1.0 - 0.42 * cut; if (k.z > 0.0004) { n = normalize(n + (t * k.x + vec3f(0.0, 0.0, 1.0) * k.y) / k.z * 0.9 * cut); } }
+      }
+    }
     case 2u: {
       let k = floor(in.uv.x / 0.37 + 0.45); tone = hash3(vec3i(i32(k), i32(floor(p.x * 0.7)), 5));
       let f = abs(fract(in.uv.x / 0.37 + 0.45) - 0.5); gap = joint((0.5 - f) * 0.37, px); tooled = 0.3;
@@ -485,7 +522,7 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     case 33u: { let trod = rubbed(p, in.wear); let cut = lettering(in, foot) * (1.0 - 0.7 * trod); let b = trodden(p, n, px, trod); if (cut > 0.5) { return Surface(mix(b.colour * 0.25, vec3f(0.016, 0.013, 0.01), cut), 0.6, n); } return Surface(b.colour * (1.0 - cut), b.rough, b.n); }
     default: {}
   }
-  s.colour = calm(s.colour) * F.stone.rgb;
+  s.colour = calm(s.colour) * F.stone.rgb; if (!ASIDE && in.wear == 0.0) { s.colour *= told(p, lies, tone); }
   if (in.wear > 0.0) {
     let a = aged(p, in.wear); s.colour *= mix(vec3f(1.0), vec3f(0.62, 0.56, 0.47), a * 0.8); s.colour = mix(s.colour, s.colour * vec3f(0.34, 0.29, 0.23), in.wear * clamp(1.0 - in.open, 0.0, 1.0));
     s.colour = mix(s.colour, s.colour * 0.55, in.wear * smoothstep(0.35, 0.0, p.z) * 0.6); n = scarred(p, n, px, in.wear); // boots and mops along the foot
@@ -521,6 +558,7 @@ fn hold(c: vec3f) -> vec4f { let e = clamp(c, vec3f(0.0), vec3f(4000.0)); return
 
 @fragment fn fs(in: Out) -> @location(0) vec4f {
   let foot = fwidth(in.uv) * F.mirror.y; // before any branch, as derivatives must be
+  let level = vec3f(-in.n.y, in.n.x, 0.0); runs = select(-1.0, 1.0, dot(vec2f(dpdx(in.uv.x), dpdy(in.uv.x)), vec2f(dot(dpdx(in.p), level), dot(dpdy(in.p), level))) > 0.0);
   if (WALK && in.material == 28u) { return hold(heavens(normalize(in.p - F.eye), true)); }
   if (in.material == 13u) { return vec4f(hold(mix(vec3f(5.0, 2.6, 0.9), vec3f(3.2, 1.1, 0.22), in.uv.y) * (0.35 + 0.65 * smoothstep(0.0, 0.3, in.uv.y)) * (0.96 + 0.04 * sin(F.mirror.w * 3.7 + in.p.x * 30.0))).rgb, 0.3); }
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;

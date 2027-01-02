@@ -29,6 +29,7 @@ import { eastEnd, farFromCrossing, PLACES, turned, type MeshName, type Part, typ
 import { Pages, PAGES } from './pages';
 import { ERRORS, fieldOf, FINE, LEAN, type Carved, type Cut } from './pieces';
 import { packPavement, pavementOf } from './pavement';
+import { packTraces, tracesOf } from './traces';
 import type { Plan } from './plan';
 import { apart, meet, onLevel, Sight, type Eye } from './sight';
 import { gridOf, type Shell, type Voxels } from './voxels';
@@ -40,7 +41,7 @@ export interface Sun { dir: V3; colour: V3; day: number }
 
 /** The average colour of plain stone in daylight here, against its brightness. */
 const WARM = [1.25, 0.93, 0.67];
-const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7072, WIDE = 4096, ASIDE = 2048;
+const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7120, WIDE = 4096, ASIDE = 2048;
 const VERTEX: GPUVertexBufferLayout = { arrayStride: VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'unorm16x2' }, { shaderLocation: 2, offset: 16, format: 'uint32' }, { shaderLocation: 3, offset: 20, format: 'float32x2' }] };
 /** Points at which bounced light is gathered: in one bay, in the crossing with its transepts, in the chapter house, in the cloister, and in the Lady chapel. */
 const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54], aside: [44, 36, 28], walk: [52, 68, 12], lady: [26, 56, 28] };
@@ -439,7 +440,7 @@ export class Nave {
   }
 
   /** What never changes in a frame: where each piece stands, and what is in each bay. */
-  private standing?: number[]; private get fixed(): number[] { return (this.standing ??= [...packPavement(pavementOf(this.plan)), ...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [...turned(q.quarters), ...q.at] : [1, 0, 0, 0]; }).flat(),
+  private standing?: number[]; private get fixed(): number[] { return (this.standing ??= [...packPavement(pavementOf(this.plan)), ...packTraces(tracesOf(this.plan)), ...Array.from({ length: PLACES }, (_, i) => { const q = this.parts[i]; return q ? [...turned(q.quarters), ...q.at] : [1, 0, 0, 0]; }).flat(),
       ...this.furniture.bays.flatMap((b) => [...[0, 1].flatMap((i) => { const q = b.boxes[i]; return q ? [...q.lo, 0, ...q.hi, 0] : [0, 0, -60, 0, 0, 0, -59, 0]; }), ...(b.ledger ? [b.ledger.x, b.ledger.y, b.ledger.half, b.ledger.layer] : [0, 0, 0, -1]), ...(b.candles ? [...b.candles.at, b.candles.strength] : [0, 0, 0, 0]), ...b.windows, b.ledger?.wear ?? 0, 0])]); }
 
   private frameGroup(which: number, apart?: Apart) { return apart ? this.apartGroups[apart]![this.side[apart]][which] : this.groups[this.side.bay][this.side.cross][which]; }

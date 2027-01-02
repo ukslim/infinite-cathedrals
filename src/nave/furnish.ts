@@ -5,6 +5,7 @@
  * random stream was, and makes the same thing in earnest: a worker calls it for the one that is wanted. So a thing must take all it needs from the stream it gives
  * to `thing`, in the same order whether it is carved or not: nothing random inside a `grid`, and no choice that depends on the vertices.
  */
+import { tracesOf, walledDoor } from './traces';
 import { PLATE, SLAB as STONE, type Brass } from '../glass/brass';
 import type { Fresco } from '../glass/fresco';
 import type { V3 } from '../capital';
@@ -178,9 +179,16 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     spots[`station ${n + 1}`] = { from: [side * (p.aisle.outer - 1.75), y + 0.02], at: [side * p.aisle.outer, y, middle], zoom: 1.15 };
   }
 
+  // What can be read in the stone. Only the walled-up door needs making.
+  const { fire, join, door, marks } = tracesOf(p), wallAt = p.aisle.outer;
+  if (door) { const { side, y } = door; taken.add(`${door.bay}/${side}`); thing('walled-up door', [side * wallAt, y, 1.15], 1.5, stream(p.salt, 'quire', 'door'), (b) => { if (b === blank) return; const own = new Builder(); walledDoor(own, p, stream(p.salt, 'quire', 'door')); b.place(own, side > 0 ? 0 : 2, [side * wallAt, y, 0]); }); spots['walled-up door'] = { from: [side * (wallAt - 2.6), y - 0.9], at: [side * wallAt, y, 1.15], zoom: 1.1 }; }
+  if (fire) { const [x, y] = fire.at, s = Math.sign(x), { where } = history.traces.fire!; spots['burned stone'] = where === 'arch' ? { from: [-1.6, y - 7.5], at: [x, y, 5.2], zoom: 1 } : where === 'aisle' ? { from: [s * (wallAt - 3.4), y - 2.9], at: [s * wallAt, y, 2.3], zoom: 0.9 } : { from: [x - s * 6.4, y - 1.2], at: [x, y, 3], zoom: 0.95 }; }
+  if (join) spots.join = { from: [wallAt - 3.1, join.y - 1.1], at: [wallAt, join.y, 2.4], zoom: 0.95 };
+  if (history.events.some((e) => e.see === 'mason marks')) { const [x, y] = marks.at, s = Math.sign(x); spots['mason marks'] = { from: [s * (wallAt - 1.7), y], at: [x, y, 1.5], zoom: 1.5 }; }
+
   // Tablets along the aisle walls, between the bench and the sill, one or two to a bay, and to the sides of a station.
   for (let bay = -p.reach; bay <= last; bay++) for (const side of [1, -1] as const) {
-    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tablets'), n = bay === 0 && side === 1 ? 2 : r.pick(bay > p.reach ? [0, 0, 1] : [0, 1, 1, 2, 2]);
+    const r = stream(p.salt, 'nave', `bay ${bay}`, side, 'tablets'), n = bay === 0 && side === 1 ? 2 : [door, marks].some((q) => q?.bay === bay && q.side === side) ? 0 : r.pick(bay > p.reach ? [0, 0, 1] : [0, 1, 1, 2, 2]);
     for (let i = 0; i < n; i++) {
       const beside = taken.has(`${bay}/${side}`), s = beside ? (n === 1 ? r.pick([-1, 1]) : i * 2 - 1) * r.range(1.14, 1.2) : n === 1 ? r.range(-0.6, 0.6) : (i - 0.5) * r.range(1.75, 1.95), z = r.range(1.24, 1.3);
       thing(`tablet ${bay}/${side}/${i}`, [side * p.aisle.outer, bayAt(p, bay) - side * s, z], 1.1, r, (b) => tablet(new Wall(b, side, p.aisle.outer, bayAt(p, bay), s, z), r, (form, tall) => { const l = tabletText(p.salt, `bay ${bay}/${side}/tablet ${i}`, families, form, tall); return { layer: letter(l), coat: families.indexOf(l.family) }; }));

@@ -26,6 +26,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Canopied tombs** in the nave: gables on marble shafts, one tall gable a side, or a cage of small canopies.
 - **The chantry chapel** in a transept of most buildings, which one can walk into.
 - **Older stories in the windows**: Noah, Jonah, the Magi and eleven more.
+- **Traces of history in the stone**: where it burned, where work stopped, a walled-up door, masons' marks.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -65,7 +66,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
 | 30 | **Norman chapter houses** | Medium | Ours are all of 1246 or later. Bristol's is a Norman hall with walls covered in zigzags and crossing arches; Worcester's is round inside, with one pier |
-| 20 | **More traces of history**: scorched stone, blocked arches, a change of plan halfway down a wall, mason's marks | Medium | The events exist, but only styles, glass, wear, walls and floors show them |
 
 ### Figures and art
 
@@ -115,6 +115,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 29: Mary as she used to be carved: crowned, enthroned, or with her dead son; old ones found again, and Victorian ones | `cad9a7a` |
 | 14, second half: a chantry chapel in a transept, to walk into: the founder in its wall, an altar under the real window, saints and a fan vault | `726f753` |
 | 31, first half: fourteen older stories for the windows, from Adam and Eve to Palm Sunday, finer lead round small things, and no more square in the middle of four-lobed panels | `1fe5141` |
+| 20: traces of history in the stone: pink where it burned, a join where work on the nave stopped, a walled-up door, and masons' marks | not committed yet |
 | 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |

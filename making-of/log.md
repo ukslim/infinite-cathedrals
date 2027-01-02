@@ -407,3 +407,9 @@ The windows knew only the fourteen Stations of the Cross. Now they also have Ada
 - In the same picture a red square covers Daniel's face, in the panel at the top right. Every panel with four lobes had one in its middle, and had had it for weeks: the sum for the distance to the edge is wrong at the very centre, where the edge seems near. It took a face in that spot for anyone to notice.
 - Windows begin with Adam, with the Annunciation or with the Passion, and read from the bottom up, as they did.
 - `56-tales-2-in-place`
+
+### What the stone remembers
+The history told of fires and empty treasuries, but only the styles showed it. Now the stone does. Limestone with iron in it turns pink at about 300 degrees, and grey where it was hotter still, so an old fire can be seen for ever. Blocks replaced since are pale among the pink ones. Where money ran out in the middle of the nave, the stone changes colour along a line with teeth in it, as the last course of each side was left. A door is walled up with smaller stones than the wall's. And masons cut their marks on the blocks, to be paid for them: ten marks, of three or four strokes each. Almost all of it is a tint worked out at every pixel, and costs nothing that can be measured.
+- `57-traces-0-first-try`: a brick wall, more than a burned one. The pink is now half as strong. A tablet hung just where the marks were, and the point of the door went through the sill.
+- The marks must not be cut in half by a joint, so the shader has to know which block it is in and where the middle of that is.
+- `57-traces-1-in-place`. Top: piers before the quire of ely, which the burning quire turned pink, with the later screen untouched; the join in lincoln; a late door. Bottom: a Norman door, with a mark beside it; masons' marks; where soldiers cooked a sheep.
