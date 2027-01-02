@@ -34,10 +34,10 @@ const SEAT = DOWN + 0.5;
 /** Where the cloth over her knees runs, from the waist to the ground: height, how far in front, which way it faces there (height, front), and half its width. */
 const LAP = line([[0, 0.6, 0.11, 0.55, 0.8, 0.16], [0.16, 0.565, 0.16, 0.97, 0.22, 0.2], [0.42, 0.575, 0.36, 0.95, 0.3, 0.225], [0.54, 0.53, 0.435, 0.55, 0.83, 0.23], [0.66, 0.4, 0.43, 0.06, 1, 0.225], [0.86, 0.17, 0.425, -0.03, 1, 0.24], [1, 0.012, 0.45, -0.1, 1, 0.262]]);
 /** Somebody in robes, a mantle and a veil, sitting. `apart` is how far her knees are from each other, and `old` has the folds lie in rings, as they did in the 12th century. */
-export function sitting(c: Carver, seed: number, head: Frame, crowned: boolean, mood: Parameters<typeof hairy>[4], apart: number, old: boolean) {
+export function sitting(c: Carver, seed: number, head: Frame, crowned: boolean, mood: Parameters<typeof hairy>[4], apart: number, old: boolean, /** Somebody else than her. */ who: Parameters<typeof hairy>[2] = { kind: 'woman', hair: 'veil', ...(crowned && { hat: 'crown' as const }) }) {
   const { g } = c, n = g.range(3.2, 4.2);
   c.mark('robe'); trunk(c, ROBE, () => SEAT - 0.02, 1.47, (y, a) => { const w = fold(a * n * 1.5 + 0.4 * noise(a * 2, y * 5 + seed)); return { d: 0.01 * w * smooth(1.36, 1.12, y) + 0.012 * bell(y - 1.06, 0.03) - 0.008 * bell(y - 1.02, 0.016), v: 0.5 + 0.5 * w }; }, 50, 130, 2.5);
-  opened(c, seed, SEAT - 0.06); hairy(c, head, { kind: 'woman', hair: 'veil', ...(crowned && { hat: 'crown' as const }) }, seed, mood, 1, true);
+  opened(c, seed, SEAT - 0.06); hairy(c, head, who, seed, mood, 1, true);
   for (const v of c.b.verts) v.p = [v.p[0], v.p[1] - DOWN, v.p[2]]; for (const s of c.strokes) s.pts = s.pts.map(([x, y, z]): V3 => [x, y - DOWN, z]);
   // The mantle over her knees. Each leg stands out; the cloth sags between them, and falls from the knees to the ground.
   const cloth = (u: number, a: number): { p: V3; w: number } => {

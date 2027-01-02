@@ -141,6 +141,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     cell(y - 0.3).candles = { at: [0, y - 1.0, 2.5], strength: ALTAR.six(p) ? 5 : 3 };
     solid.push({ lo: [-ALTAR.half, y - 0.1, 0], hi: [ALTAR.half, y + ALTAR.deep, 5] }, { lo: [-ALTAR.wide, y - ALTAR.reach, 0], hi: [ALTAR.wide, y - 0.1, 5] }); for (const s of [-1, 1]) solid.push({ lo: [s > 0 ? 0.6 : -ALTAR.railed, y - ALTAR.rail - 0.05, 0], hi: [s > 0 ? ALTAR.railed : -0.6, y - ALTAR.rail + 0.05, 0.8] });
     spots.altar = history.altar.kind === 'ciborium' ? { from: [-0.9, y - 8.4], at: [0, y, 3.9], zoom: 0.85 } : { from: [-0.7, y - 6.6], at: [0, y, history.altar.kind === 'classical' ? 2.8 : 2.5], zoom: 1 };
+    if (history.jesse?.where === 'east') { const end = cy + p.cross.half + p.cross.quire * p.bay; spots['tree of Jesse'] = { from: [0.45, end - 13], at: [0, end, p.arms.quire.style === 'norman' ? 9.6 : 8.9], zoom: 1.15 }; }
     // Whoever is still whole in its niches, or was put there since. The wall is built facing west along its own x, then turned (`layout.ts`).
     const { sills, tall, a, at: across } = nichesOf(p), { spared, saints } = history.altar;
     for (const [row, them] of [saints?.who ?? [], spared].entries()) for (const { s, i, who } of them) {
@@ -352,6 +353,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
       } else { own.wear = 0.6; saint(own, r, [0.1, 0, 0], 1.75, 0.42, 'headless'); } b.place(own, 1, [l.x, last, foot]);
     });
     if (history.lady.figure.kind !== 'broken') spots['mother and child'] = { from: [l.x - 0.9, last - 3.6], at: [l.x, last, foot + (['throne', 'pity'].includes(history.lady.figure.kind) ? 0.62 : 0.85)], zoom: 2.6 };
+    if (history.jesse?.where === 'lady') spots['tree of Jesse'] = { from: [l.x + 0.5, last - 6.6], at: [l.x, last + 0.3, 6.5], zoom: 1.1 };
     spots['lady chapel'] = { from: [l.x - 1.1, l.y + 1.3], at: [l.x + 0.25, last, 4.1], zoom: 1 };
   }
   { const h = p.chapter; spots['chapter house'] = h.hall ? { from: [h.x - h.wall + 1.5, h.y - h.hall.half * 0.28], at: [h.x + h.wall, h.y + h.hall.half * 0.1, 5.2], zoom: 1 } : { from: [h.x - h.wall + 1.75, h.y - 3.5], at: [h.x + 3.6, h.y - 1.0, 4.7], zoom: 1 }; }

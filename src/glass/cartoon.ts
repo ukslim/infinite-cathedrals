@@ -12,6 +12,7 @@ import { stream, type Rng } from '../rng';
 import type { Piece } from '../stations/figure';
 import { blur, distance } from '../stations/raster';
 import { COUNT as STATIONS, sceneOf } from '../stations/story';
+import { KIN, kin } from './jesse';
 import { deedOf, MIRACLES, type Kind } from './miracles';
 import { COUNT as TALES, taleOf } from './tales';
 
@@ -36,8 +37,8 @@ function draw(line: Float32Array, w: number, h: number, pts: [number, number][],
 /** Somebody standing, seen from in front, turned a little by `yaw`. */
 export function saintly(g: Rng, name: Saint, yaw = 0): Cartoon { const c = new Carver(M.dressed, g, 0, 0.75); carveSaint(c, name); shade(c.b, -0.24); return drawnFrom(c, yaw); }
 /** Draws whatever has been carved, as it looks from in front. `y0` is the height at the foot of the drawing. */
-export function drawnFrom(c: Carver, yaw = 0, y0 = TALL.y0): Cartoon {
-  const { w, h, x0, metre } = TALL, { b } = c, { verts, index } = b, n = w * h, far = new Float32Array(n).fill(-9), part = new Uint8Array(n), nx = new Float32Array(n), ny = new Float32Array(n), light = new Float32Array(n).fill(1), cy = Math.cos(yaw), sy = Math.sin(yaw);
+export function drawnFrom(c: Carver, yaw = 0, y0 = TALL.y0, sheet: Omit<typeof TALL, 'y0'> = TALL): Cartoon {
+  const { w, h, x0, metre } = sheet, { b } = c, { verts, index } = b, n = w * h, far = new Float32Array(n).fill(-9), part = new Uint8Array(n), nx = new Float32Array(n), ny = new Float32Array(n), light = new Float32Array(n).fill(1), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const of = new Uint8Array(verts.length); c.parts.forEach(([from, p], i) => of.fill(GLASS[p], from, c.parts[i + 1]?.[0] ?? verts.length));
   const turned = (p: V3): V3 => [p[0] * cy + p[2] * sy, p[1], p[2] * cy - p[0] * sy], X = verts.map((v) => turned(v.p)), N = verts.map((v) => turned(v.n)), px = (x: number) => (x - x0) / metre, py = (y: number) => h - (y - y0) / metre;
   for (let f = 0; f < index.length; f += 3) {
@@ -99,12 +100,12 @@ function finish(w: number, h: number, part: Uint8Array, lines: (line: Float32Arr
   return { w, h, data };
 }
 
-/** How many layers a building's cartoons fill: one for each saint, and one for every two stories. */
-export const layersOf = (saints: number) => saints + STORIES / 2;
+/** How many layers a building's cartoons fill: one for each saint, one for every two stories, and those of a tree of Jesse if it has one. */
+export const layersOf = (saints: number, tree = false) => saints + STORIES / 2 + (tree ? KIN : 0);
 /** Layer `n`, ready for the chip: a saint, or two scenes one above the other. Phones get them at half the size. */
 export function sheetOf(salt: string, saints: Saint[], n: number, lean: boolean): Uint8Array<ArrayBuffer> {
   const { w, h } = TALL; let data: Uint8Array<ArrayBuffer>;
-  if (n < saints.length) ({ data } = saintly(stream(salt, 'glass', saints[n]), saints[n])); else { data = new Uint8Array(w * h * 4); for (const k of [0, 1]) data.set(story(stream(salt, 'glass', 'scene', (n - saints.length) * 2 + k), (n - saints.length) * 2 + k, /* the saint of the place comes second */ saints[1] as Kind).data, k * w * (h / 2) * 4); }
+  if (n < saints.length) ({ data } = saintly(stream(salt, 'glass', saints[n]), saints[n])); else if (n >= layersOf(saints.length)) data = kin(salt, n - layersOf(saints.length)); else { data = new Uint8Array(w * h * 4); for (const k of [0, 1]) data.set(story(stream(salt, 'glass', 'scene', (n - saints.length) * 2 + k), (n - saints.length) * 2 + k, /* the saint of the place comes second */ saints[1] as Kind).data, k * w * (h / 2) * 4); }
   if (!lean) return data;
   const small = new Uint8Array(data.length / 4); for (let y = 0; y < h / 2; y++) for (let x = 0; x < w / 2; x++) { const o = (y * w * 2 + x * 2) * 4, to = (y * (w / 2) + x) * 4; small[to] = data[o]; for (let c = 1; c < 4; c++) small[to + c] = (data[o + c] + data[o + 4 + c] + data[o + w * 4 + c] + data[o + w * 4 + 4 + c]) >> 2; }
   return small;

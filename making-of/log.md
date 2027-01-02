@@ -509,3 +509,10 @@ After the Reformation nobody asked for prayers any more, and the rich were remem
 - `69-monuments-2-spaniel-wig`: a wig made of a few ringlets at each side looked like a spaniel's ears. One sheet of hair was no better. `69-monuments-3-wig-dressed`: it is now made as it was worn, from a parting, in 76 locks that curl as they hang.
 - A test found that candle stands had moved: they look for a tomb to stand by, and had taken the monuments for tombs.
 - `69-monuments-4-three-kinds`
+
+### A family tree in glass
+Jesse lies asleep at the foot of the window, a vine grows out of his side, and his descendants sit in its loops: David with a harp, kings, the prophets who had foretold it, Mary, and Christ at the top. English glaziers made these windows from the 12th century on, and the best that is left is at Wells. The people are carved like our statues and then drawn in lead and paint; the vine is grown by the shader to fit whatever stonework is there.
+- `70-jesse-0-the-family`: the cartoons, as they came out at the first attempt. Jesse had his eyes wide open. The drawing of a face had never had to shut them before.
+- `70-jesse-1-hidden-by-the-altar`: the first window was a fine row of kings, and the one man it is named after was behind the high altar. He is now only over altars that are low, on top of a row of shields, or else in the Lady Chapel.
+- `70-jesse-2-beheaded-by-the-wall`: a Norman east end is six windows, and the stone between them went through people's necks. `70-jesse-3-one-loop-to-an-opening`: the loops now begin and end with each opening.
+- `70-jesse-4-grown`

@@ -39,10 +39,10 @@ export class Glazier {
   private cartoons: GPUTexture; private maps = new Map<number, GPUTexture>(); private none: GPUTexture; private soft: GPUSampler; private drawn = false; private waiting: number; private queue: number[] = []; private over = false; private lately = 0; private size: [number, number];
 
   constructor(private d: GPUDevice, private works: Works, private t: Tools) {
-    const { lean } = works, { designs, maps, mapOf, saints } = works.furniture.pictures, T = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, w = lean ? TALL.w / 2 : TALL.w, h = lean ? TALL.h / 2 : TALL.h;
+    const { lean } = works, { designs, maps, mapOf, saints, tree } = works.furniture.pictures, sheets = layersOf(saints.length, tree !== undefined), T = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, w = lean ? TALL.w / 2 : TALL.w, h = lean ? TALL.h / 2 : TALL.h;
     this.size = lean ? [GLASS[0] / 2, GLASS[1] / 2] : GLASS; this.soft = d.createSampler({ magFilter: 'linear', minFilter: 'linear' });
     this.glass = d.createTexture({ size: [...this.size, designs.length + 1], mipLevelCount: LEVELS, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-    this.cartoons = d.createTexture({ size: [w, h, layersOf(saints.length)], format: 'rgba8unorm', usage: T }); this.none = d.createTexture({ size: [1, 1], format: 'rgba32float', usage: T });
+    this.cartoons = d.createTexture({ size: [w, h, sheets], format: 'rgba8unorm', usage: T }); this.none = d.createTexture({ size: [1, 1], format: 'rgba32float', usage: T });
     // A round window waits for its map. The others show a plain pattern in their heads until theirs has come.
     designs.forEach((_, i) => { if (!maps[mapOf[i]]?.round) this.paint(i); });
     maps.forEach(({ size, round }, k) => {
@@ -50,8 +50,8 @@ export class Glazier {
       works.rose(k).then((map) => { if (this.over) return; const [w, h] = size(lean), cells = d.createTexture({ size: [w, h], format: 'rgba32float', usage: T }); d.queue.writeTexture({ texture: cells }, map, { bytesPerRow: w * 16 }, [w, h]); this.maps.set(k, cells); if (round) { layers.forEach((i) => this.paint(i)); this.bare--; } else this.plain--; if (this.drawn) this.queue.push(...layers); t.changed(); }, t.failed);
     });
     const done = () => { if (--this.waiting || this.over) return; this.drawn = true; this.queue = designs.map((_, i) => i).filter((i) => !(i in mapOf) || this.maps.has(mapOf[i])); t.changed(); };
-    this.waiting = layersOf(saints.length);
-    for (let n = 0; n < layersOf(saints.length); n++) works.cartoon(n).then((data) => { if (this.over) return; d.queue.writeTexture({ texture: this.cartoons, origin: [0, 0, n] }, data, { bytesPerRow: w * 4 }, [w, h]); done(); }, (e) => { console.error(`A cartoon could not be drawn: ${(e as Error).message}`); done(); });
+    this.waiting = sheets;
+    for (let n = 0; n < sheets; n++) works.cartoon(n).then((data) => { if (this.over) return; d.queue.writeTexture({ texture: this.cartoons, origin: [0, 0, n] }, data, { bytesPerRow: w * 4 }, [w, h]); done(); }, (e) => { console.error(`A cartoon could not be drawn: ${(e as Error).message}`); done(); });
   }
   /** Whether any window is still to be painted for good. */
   get busy() { return this.bare > 0 || this.plain > 0 || this.waiting > 0 || this.queue.length > 0; }

@@ -102,7 +102,7 @@ export function hairy(c: Carver, head: Frame, who: Pick<Looks, 'kind' | 'hair' |
     c.sheet(50, 110, (u, v) => at(u, lerp(-S, S, v)), (u, v) => { const r = root(lerp(-S, S, v)); return head([r[0] * 0.3, r[1] - 0.05 * u, -0.06]); }, (u, v) => 0.5 + 0.5 * wave(u, lerp(-S, S, v)));
     for (const e of [-1, 1]) for (let i = 0; i < 3; i++) lock([head([e * 0.003, -0.049 - i * 0.003, 0.037]), head([e * 0.016, -0.053 - i * 0.004, 0.038]), head([e * 0.03, -0.066 - i * 0.004, 0.03]), head([e * 0.038, -0.086, 0.025]), head([e * (0.04 + i * 0.004), -0.103, 0.025])], 0.0058);
   }
-  c.mark('skin'); const s = headOf({ ...somebody(g, who.kind), shut: g.range(0.05, 0.4), grieving: g.range(0, 0.5), smiling: g.range(0, 0.25), ...mood }); weather(s, Math.round(1 + c.wear * 6), (_, __, z) => 0.35 + 0.65 * smooth(-0.02, 0.04, z)); c.strokes.push(...strokesOf(s).map((q) => ({ ...q, pts: q.pts.map(head) }))); c.skin(s, head, false, who.hair === 'veil' ? (p) => p[1] < 0.075 && Math.abs(p[0]) < (p[1] < -0.07 ? 0.066 : 0.083) && p[2] > -0.07 : undefined);
+  c.mark('skin'); const s = headOf({ ...somebody(g, who.kind), shut: g.range(0.05, 0.4), grieving: g.range(0, 0.5), smiling: g.range(0, 0.25), ...mood }); weather(s, Math.round(1 + c.wear * 6), (_, __, z) => 0.35 + 0.65 * smooth(-0.02, 0.04, z)); c.strokes.push(...strokesOf(s, (mood.shut ?? 0) > 0.95).map((q) => ({ ...q, pts: q.pts.map(head) }))); c.skin(s, head, false, who.hair === 'veil' ? (p) => p[1] < 0.075 && Math.abs(p[0]) < (p[1] < -0.07 ? 0.066 : 0.083) && p[2] > -0.07 : undefined);
   c.mark('white'); if (who.hair === 'veil') c.sheet(20, 60, (u, v) => { const a = lerp(0.95, 2 * Math.PI - 0.95, v), y = lerp(0.1, -0.14, u), h = Math.max(0, y - C[1]) / R[1], r = 0.97 * Math.sqrt(1 - h * h); return head([Math.sin(a) * R[0] * r, y, C[2] + Math.cos(a) * R[2] * r]); }, (u) => head([0, lerp(0.1, -0.14, u), C[2]]), () => 0.7); // a cap under the veil
   if (who.hair === 'veil') veiled(c, head, seed, g.chance(0.5), plain);
   if (who.hat === 'mitre') mitre(c, head, g.range(0.17, 0.25));
@@ -124,7 +124,7 @@ export function hairy(c: Carver, head: Frame, who: Pick<Looks, 'kind' | 'hair' |
 function shell(c: Carver, o: V3, r: number) { c.sheet(12, 60, (u, v) => { const a = lerp(-1.25, 1.25, v), q = u * r * (1 + 0.05 * Math.abs(Math.sin(a * 9))); return [o[0] + Math.sin(a) * q * 1.9 * 0.62, o[1] - r * 0.6 + Math.cos(a) * q * 1.2, o[2] + 0.35 * r * (1 - (2 * u - 1) ** 2) + 0.002 * Math.cos(a * 18) * u]; }, () => [o[0], o[1], o[2] - 1]); }
 
 /** What the closed hand holds. Its own y runs up through the fist, and z looks outwards. `tall` is how far the hand is above the ground. */
-function held(c: Carver, what: Grip, f: Frame, e: number, tall: number) {
+export function held(c: Carver, what: Grip, f: Frame, e: number, tall: number) {
   const { g } = c, rod = (y0: number, y1: number, r: number, bump?: (t: number, a: number) => number) => c.limb([[f([0, y0, 0]), r], [f([0, (y0 + y1) / 2, 0]), r], [f([0, y1, 0]), r]], 24, 12, bump);
   if (what === 'keys') for (const s of [0, 1]) {
     const tip = s ? 0.24 : -0.12, q = frame(f([0, 0, s * 0.018]), unit(add(f([Math.cos(tip), -Math.sin(tip), 0]), by(f([0, 0, 0]), -1))), unit(add(f([Math.sin(tip), Math.cos(tip), 0]), by(f([0, 0, 0]), -1))), unit(add(f([0, 0, 1]), by(f([0, 0, 0]), -1))));
@@ -149,7 +149,7 @@ function held(c: Carver, what: Grip, f: Frame, e: number, tall: number) {
   void g;
 }
 /** What rests on the open hand. The palm is at the origin. */
-function carried(c: Carver, what: Carry, f: Frame, e: number) {
+export function carried(c: Carver, what: Carry, f: Frame, e: number) {
   const { g } = c, gable = (x0: number, x1: number, y: number, w: number, h: number) => { const m = f([(x0 + x1) / 2, y - 0.05, 0]); for (const s of [-1, 1]) c.sheet(8, 12, (u, v) => f([lerp(x0, x1, v), y + h * u + 0.0012 * (Math.round(u * 8) % 2), s * (w * (1 - u) + 0.004)]), () => m); for (const x of [x0, x1]) c.sheet(1, 2, (u, v) => f([x, y + h * u * (1 - Math.abs(2 * v - 1)), (2 * v - 1) * w]), () => m); }, arches = (x0: number, x1: number, n: number, y0: number, y1: number, z: number) => { for (let i = 0; i < n; i++) { const x = lerp(x0, x1, (i + 0.5) / n), w = ((x1 - x0) / n) * 0.27; for (const s of [-1, 1]) c.limb(([[-1, 0], [-1, 0.62], [-0.6, 0.88], [0, 1], [0.6, 0.88], [1, 0.62], [1, 0]] as [number, number][]).map(([k, t]): [V3, number] => [f([x + k * w, lerp(y0, y1, t), s * z]), 0.0032]), 16, 6); } };
   if (what === 'book') { // Upright on the palm, leaning against the chest, with its clasps to the outside.
     const t = -0.25, q = (p: V3) => f([p[0], p[1] * Math.cos(t) - p[2] * Math.sin(t), p[1] * Math.sin(t) + p[2] * Math.cos(t)]), w = 0.068, h = 0.195, f0 = f; f = (p) => f0([p[0], p[1] + 0.004, p[2] - 0.03]); for (const z of [-0.022, 0.022]) { box(c, q, [-w, 0, z - 0.005], [w, h, z + 0.005]); } box(c, q, [-w * 0.95, 0.006, -0.018], [w * 0.95, h - 0.006, 0.018]);

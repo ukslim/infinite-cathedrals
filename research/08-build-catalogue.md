@@ -66,7 +66,7 @@ Build these first. Everything else is assembled from them.
 | Medallion window with pattern borders | Grammar + 2D figure | 4 | B |
 | Shattered mosaic window | Fragments of other windows | 2 | A |
 | Canopied saints | Grammar + 2D figure | 4 | B |
-| Jesse tree | Growth + 2D figure | 4 | C |
+| Jesse tree (built) | Growth + 2D figure | 4 | C |
 | Rose window | Tracery + any fill | 3 | C |
 | Abstract modern window | Field or sim → leaded pieces | 2 | B |
 
