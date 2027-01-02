@@ -8,8 +8,9 @@ import { type Arch, Builder, crownOf, lerp, M, onArch, unit } from '../geometry/
 import { stream } from '../rng';
 import type { Bay, Site } from './build';
 import { BENCH, gable, JAMB, passageOf, SEAT, seating, SPRING } from './chapter';
+import { normanWall } from './norman';
 import { both, ground, shafts, shut, upper, vaultBay } from './lady';
-import { buds, nookShaft, plainCapital } from './parts';
+import { buds, chevron, nookShaft, plainCapital } from './parts';
 import type { Chapter, Hall, Plan } from './plan';
 import { base as baseOf, rib, SLIM, slab, string } from './profiles';
 import { dress, finial, flat, flower, follow, onWall, pinnacle, scaled } from './tabernacle';
@@ -63,18 +64,20 @@ function wagon(stone: Builder, p: Plan, l: Hall) {
 /** Slender shafts beside the windows, before tracery made them look old-fashioned. */
 const beside = (b: Builder, l: Hall, w: Arch, sill: number) => { if (l.style === 'early') for (const s of [-1, 1]) nookShaft(b, 0.02, s * (w.a + 0.2), sill + 0.02, w.spring + 0.02, 0.055); };
 
+/** What covers the walls of a Norman one: each has both, one on its sides and the other at its ends. */
+const patternOf = (p: Plan) => (stream(p.salt, 'chapter', 'pattern').chance(0.65) ? 'woven' : 'zigzag');
 /** One bay, about its middle. */
 export function buildHallBay(p: Plan): Bay {
   const [c, l] = hallOf(p), h = l.bay / 2, stone = new Builder(), blockers = new Builder(), side = new Builder(), own: Site[] = [], sites: Site[] = [], oak = l.vault === 'wagon', { at, step: wide } = oak ? row(-h, h) : row(-h + SPARE, h - SPARE);
   seating(side, { ...c, marble: l.marble }, h + 0.005, at, wide, false, oak); step(side, STEP.out, -h - 0.005, h + 0.005);
-  upper(side, l, h + 0.005, l.window, l.sill, l.bars, false, SEAT.string, oak ? l.spring + 0.1 : undefined); beside(side, l, l.window, l.sill); if (!oak) shafts(side, l, own, 0, h, 'shaft', SEAT.string);
+  if (l.style === 'norman') normanWall(side, l, h + 0.005, SEAT.string, { a: h, r: (h * h + (l.along - l.spring) ** 2) / (2 * h), spring: l.spring }, l.window, l.sill, patternOf(p), 0.42); else upper(side, l, h + 0.005, l.window, l.sill, l.bars, false, SEAT.string, oak ? l.spring + 0.1 : undefined); beside(side, l, l.window, l.sill); if (!oak) shafts(side, l, own, 0, h, 'shaft', SEAT.string);
   { const moved = new Builder(); moved.place(side, 0, [l.half, 0]); stone.append(moved); stone.append(moved, true); } sites.push(...both(own.map((s) => ({ ...s, at: [s.at[0] + l.half, s.at[1], s.at[2]] as V3 }))));
   if (oak) wagon(stone, p, l); else sites.push(...vaultBay(stone, l)); ground(stone, l, -h, h); shut(blockers, l);
   return { stone, blockers, sites };
 }
 /** What both ends have above their seats. The wall faces -x at x = 0, with its middle at y = 0. */
-function head(b: Builder, l: Hall, own: Site[], blind: boolean) {
-  const w = l.half, oak = l.vault === 'wagon'; upper(b, l, w + 0.01, l.east, l.low, l.eastBars, blind, SEAT.string); beside(b, l, l.east, l.low);
+function head(b: Builder, p: Plan, l: Hall, own: Site[], blind: boolean) {
+  const w = l.half, oak = l.vault === 'wagon'; if (l.style === 'norman') normanWall(b, l, w + 0.01, SEAT.string, { a: w, r: (w * w + (l.across - l.spring) ** 2) / (2 * w), spring: l.spring }, blind ? undefined : l.east, l.low, patternOf(p) === 'woven' ? 'zigzag' : 'woven', 0.45); else upper(b, l, w + 0.01, l.east, l.low, l.eastBars, blind, SEAT.string); beside(b, l, l.east, l.low);
   for (const s of [-1, 1]) { if (!oak) shafts(b, l, own, -0.02, s * (w - 0.14), s > 0 ? 'left' : 'right', SEAT.string); if (l.vault !== 'fan' && !oak) carry(b, arcOf([-0.01, s * w, l.spring], [-0.01, 0, l.across]), rib(0.24, 0.24)); }
   // The roof ends on a rib against the wall.
   if (oak) { const from = new Builder(), arch = wagonOf(l); for (const s of [-1, 1]) carry(from, { length: onArch(arch, 1).along, at: (t) => { const q = onArch(arch, t); return [-0.02, s * q.y, l.spring + q.z]; }, up: (t) => { const q = onArch(arch, Math.min(t, 0.9999)); return [0, s * q.ny, q.nz]; } }, rib(0.18, 0.18)); clad(from, { m: M.oak, layer: 4 }, 0.15); b.append(from); }
@@ -85,23 +88,26 @@ export function buildHallDoor(p: Plan): Bay {
   const [c, l] = hallOf(p), stone = new Builder(), blockers = new Builder(), b = new Builder(), own: Site[] = [], gap = c.door.a + c.reach + 0.17, { at, step: wide } = row(gap, l.half - 0.42), x = l.half + l.deep, top = l.ridge + 0.28;
   seating(b, { ...c, marble: l.marble }, l.half + 0.01, [...at.map((y) => -y).reverse(), ...at], wide, true); for (const s of [-1, 1]) step(b, STEP.out, s > 0 ? gap - 0.05 : -l.half, s > 0 ? l.half : 0.05 - gap);
   for (const s of [-1, 1]) b.rect([-STEP.out, s * (gap - 0.05), 0], [STEP.out - SEAT.out, 0, 0], [0, 0, STEP.high], [0, -s, 0], M.dressed);
-  head(b, l, own, true); stone.place(b, 3);
+  head(b, p, l, own, true); stone.place(b, 3);
   { const o = new Builder(), near = new Builder(); o.wall(-0.62, -1, -x, x, 4.4, top, [], M.blocker); near.place(o, 1); blockers.append(near); blockers.rect([-x, -0.62, top], [2 * x, 0, 0], [0, 0.66, 0], [0, 0, 1], M.blocker); for (const s of [-1, 1]) blockers.rect([s * (x + 0.005), -0.62, -0.2], [0, 0.66, 0], [0, 0, top + 0.2], [s, 0, 0], M.blocker); }
   return { stone, blockers, sites: turned(own, 3) };
 }
 /** The far wall, its inner face at y = 0: the great window, and under it a row of seats with a better one in the middle. */
 export function buildHallEnd(p: Plan): Bay {
   const [c, l] = hallOf(p), stone = new Builder(), blockers = new Builder(), b = new Builder(), own: Site[] = [], { at, step: wide } = row(BEST + 0.03, l.half - 0.42), x = l.half + l.deep, top = l.ridge + 0.28, m = l.marble ? M.marble : M.dressed;
-  const a = BEST - 0.13, spring = SPRING[c.style] + 0.02, arch: Arch = { a, r: a * (c.style === 'early' ? 1.75 : c.style === 'decorated' ? 1.45 : 1.2), spring }, foot = SEAT.high + 0.02, w = BEST + 0.07, tip = SEAT.string + 0.62, from = spring + 0.34, out = 0.24;
+  const a = BEST - 0.13, spring = SPRING[c.style] + 0.02, arch: Arch = { a, r: a * (c.style === 'norman' ? 1 : c.style === 'early' ? 1.75 : c.style === 'decorated' ? 1.45 : 1.2), spring }, foot = SEAT.high + 0.02, w = BEST + 0.07, tip = SEAT.string + 0.62, from = spring + 0.34, out = 0.24;
   seating(b, { ...c, marble: l.marble }, l.half + 0.01, [...at.map((y) => -y).reverse(), ...at], wide, false, false, arch); step(b, STEP.far, -l.half, l.half);
   // The good seat: deeper, higher, and under a gable that comes forward.
   b.wear = 0.35; b.arch(JAMB, arch, 0, 1, 0, M.dressed, foot); b.rect([SEAT.deep, -a - 0.1, foot - 0.1], [0, 2 * a + 0.2, 0], [0, 0, crownOf(arch) + 0.2 - foot], [-1, 0, 0], M.ashlar);
   b.block([-0.34, -a + 0.02, foot], [SEAT.deep + 0.02, a - 0.02, foot + 0.11], M.dressed); b.run(scaled(BENCH, 0.8), [0, -a, foot + 0.12], [0, a, foot + 0.12], [-1, 0, 0], [0, 0, 1]);
-  const rake = [0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25, 0].map((t, i): [number, number] => [(i < 4 ? -1 : 1) * w * (1 - t), lerp(from, tip, t)]); gable(b, 0, w, from, tip, arch, out);
-  follow(b, scaled(SLIM, 1.2), onWall(rake, out + 0.03)); dress(b, onWall(rake, out + 0.05), 0.13, 5, 0.19); flower(b, [-out, 0, lerp(crownOf(arch), tip, 0.42)], 0.11);
-  for (const s of [-1, 1]) { const y = s * w, q = -out + 0.07; b.turn(baseOf(0.05, 0.45), [q, y, foot], m, 20); b.shaft([q, y, foot + 0.08], 0.05, from - 0.2, m, 16); plainCapital(b, c.style, [q, y, from - 0.2], 0.05, 0.2); b.turn(slab(0.09, 0.05), [q, y, from - 0.01], M.dressed, 24); pinnacle(b, [q, y, from + 0.03], 0.06, 0.62, 0.6, M.dressed, 3); }
-  if (c.style === 'early') buds(b, [-1, 1].map((s): V3 => [-out, s * 0.24, crownOf(arch) + 0.12]), 0.06); finial(b, [-out + 0.02, 0, tip + 0.1], 0.14); b.wear = 0;
-  head(b, l, own, false); stone.place(b, 1); ground(stone, l, -0.05, 0.4);
+  if (c.style === 'norman') { chevron(b, arch, -0.02, 0, 0.16, 0.1, 0.03, 2); for (const s of [-1, 1]) nookShaft(b, -0.06, s * (a + 0.14), foot, spring, 0.055); } else {
+    const rake = [0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25, 0].map((t, i): [number, number] => [(i < 4 ? -1 : 1) * w * (1 - t), lerp(from, tip, t)]); gable(b, 0, w, from, tip, arch, out);
+    follow(b, scaled(SLIM, 1.2), onWall(rake, out + 0.03)); dress(b, onWall(rake, out + 0.05), 0.13, 5, 0.19); flower(b, [-out, 0, lerp(crownOf(arch), tip, 0.42)], 0.11);
+    for (const s of [-1, 1]) { const y = s * w, q = -out + 0.07; b.turn(baseOf(0.05, 0.45), [q, y, foot], m, 20); b.shaft([q, y, foot + 0.08], 0.05, from - 0.2, m, 16); plainCapital(b, c.style, [q, y, from - 0.2], 0.05, 0.2); b.turn(slab(0.09, 0.05), [q, y, from - 0.01], M.dressed, 24); pinnacle(b, [q, y, from + 0.03], 0.06, 0.62, 0.6, M.dressed, 3); }
+    if (c.style === 'early') buds(b, [-1, 1].map((s): V3 => [-out, s * 0.24, crownOf(arch) + 0.12]), 0.06); finial(b, [-out + 0.02, 0, tip + 0.1], 0.14);
+  }
+  b.wear = 0;
+  head(b, p, l, own, false); stone.place(b, 1); ground(stone, l, -0.05, 0.4);
   { const o = new Builder(), whole = new Builder(); o.wall(l.deep, 1, -x, x, -0.2, top, [{ y: 0, arch: l.east, out: 0, sill: l.low + 0.1 }], M.blocker); whole.place(o, 1); blockers.append(whole); }
   blockers.rect([-x, -0.05, top], [2 * x, 0, 0], [0, l.deep + 0.1, 0], [0, 0, 1], M.blocker); for (const s of [-1, 1]) blockers.rect([s * x, -0.05, -0.2], [0, l.deep + 0.1, 0], [0, 0, top + 0.2], [s, 0, 0], M.blocker);
   return { stone, blockers, sites: turned(own, 1) };

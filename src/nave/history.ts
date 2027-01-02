@@ -21,7 +21,7 @@ export interface History {
   /** The oak stalls of the choir, and when the wall behind them was painted with stars, if it was. */ stalls: { style: 'decorated' | 'perp'; year: number; painted?: number };
   /** The carved wall behind the high altar, and when it was put right, if it was: its niches are painted again then, and it has more candles. */ altar: { style: 'decorated' | 'perp'; year: number; restored?: number; /** Old saints in the upper row that were missed: which side of the middle, how far along, and who. */ spared: Niche[]; /** New ones for the lower row, and when they came. */ saints?: { year: number; who: Niche[] } };
   /** The organ, and where it stands: on the screen, unless a cross has that place. */ organ: { style: 'classical' | 'gothic'; year: number; place: 'screen' | 'north' };
-  /** The house where the canons met, beyond the south transept. */ chapter: { style: 'early' | 'decorated' | 'perp'; year: number; /** Whether its vault stands on a pier in the middle. */ pier: boolean; /** Eight, or ten as at Lincoln, or four: a long hall, as most of them were. */ sides: 4 | 8 | 10; /** Over a hall: a vault, or a wagon roof of oak. */ oak: boolean };
+  /** The house where the canons met, beyond the south transept. */ chapter: { style: Style; year: number; /** Whether its vault stands on a pier in the middle. */ pier: boolean; /** Eight, or ten as at Lincoln, or four: a long hall, as most of them were. */ sides: 4 | 8 | 10; /** Over a hall: a vault, or a wagon roof of oak. */ oak: boolean };
   /** The cloister, whether its vault is made of fans, and what lies in the middle of its garden: the stump of a cross, a well, or a labyrinth in the grass. */ cloister: { style: 'early' | 'decorated' | 'perp'; year: number; fan: boolean; garth: 'cross' | 'well' | 'maze' };
   /** The year a spire was put on the tower, if it has one still. */ spire?: number;
   /** The chapel of Our Lady, beyond the east wall: what is in its side windows and in the one over its altar, and what stands over the altar: a new work, what was left of the old, or Mary as she used to be carved: crowned, with the child on her arm, on a throne, or with her dead son. Some of those are old, and were `found` again. */ lady: { style: 'early' | 'decorated' | 'perp'; year: number; glass: 'clear' | 'old' | 'broken'; east: 'star' | 'old' | 'broken'; figure: { kind: 'new' | 'broken' | 'queen' | 'throne' | 'pity'; year: number; found?: number }; /** Which aisle it opens from, where the altar leaves no way through the middle. */ side: 1 | -1 };
@@ -157,9 +157,11 @@ function walked(h: History, g: Rng): History {
 export const seatsRound = ({ sides }: History['chapter']) => (sides === 10 ? 9 * 5 : 7 * 6) + 2;
 /** The canons built themselves somewhere to meet. Many such houses of the years about 1300 have eight sides, which were the fashion; the rest are mostly plain halls. */
 function housed(h: History, g: Rng): History {
-  const style = g.pick(['early', 'early', 'decorated', 'decorated', 'decorated', 'perp'] as const), year = style === 'early' ? g.int(1246, 1271) : style === 'decorated' ? g.int(1286, 1346) : g.int(1372, 1466), stands = g.chance(0.7);
-  const [sides, oak, which] = g.aside((r) => [r.pick([8, 8, 8, 8, 10, 10, 4, 4, 4] as const), r.chance(0.55), r.pick([0, 1, 2])] as const), pier = stands && sides !== 4;
-  h.chapter = { style, year, pier, sides, oak };
+  let style: Style = g.pick(['early', 'early', 'decorated', 'decorated', 'decorated', 'perp'] as const), year = style === 'early' ? g.int(1246, 1271) : style === 'decorated' ? g.int(1286, 1346) : g.int(1372, 1466), stands = g.chance(0.7);
+  const [sides, oak, which, first, when] = g.aside((r) => [r.pick([8, 8, 8, 8, 10, 10, 4, 4, 4] as const), r.chance(0.55), r.pick([0, 1, 2]), r.chance(0.55), r.int(1142, 1168)] as const), pier = stands && sides !== 4;
+  // Some of the first builders had one at once, and it was never replaced: it was the best room they had.
+  if (sides === 4 && first && h.events[0].year < 1135) { style = 'norman'; year = when; }
+  h.chapter = { style, year, pier, sides, oak: oak && style !== 'norman' };
   const text = g.pick([
     `The canons build themselves a house with ${sides === 10 ? 'ten' : 'eight'} sides to meet in, so that nobody can be said to sit at the bottom of the table.`,
     `A chapter house is finished beyond the south transept. It has ${seatsRound(h.chapter)} seats and an echo, and no one can now claim not to have heard.`,
@@ -168,8 +170,12 @@ function housed(h: History, g: Rng): History {
     `The canons build themselves a long room to meet in. There is one good seat, at the far end, and it is clear to everyone whose it is.`,
     `A chapter house is finished beyond the south transept. A man at one end of it can be heard at the other, and it is asked whether this can be put right.`,
     `The chapter, tired of meeting in the damp, moves into a new house of its own. ${oak ? 'The roof is all oak stars. Whoever is being told off is found to be counting them.' : 'It is the same width all the way along, which the mason is asked to explain, and does.'}`,
+  ][which], norman = [
+    `The canons have a room to meet in, and its mason cannot leave a wall alone. Every stone of it is cut in zigzags or woven like a basket, and the canons sit in the middle of this and try to attend.`,
+    `A chapter house is finished beyond the south transept. The mason who carved its walls is asked what he would do if he were given more money, and asks where the ceiling is.`,
+    `The chapter moves into a house of its own, with seats like a row of pigeon-holes. Above them no hand\u2019s breadth of wall is plain, for the mason is paid by the day.`,
   ][which];
-  h.events.push({ year, see: 'chapter house', text: sides === 4 ? hall : text });
+  h.events.push({ year, see: 'chapter house', text: style === 'norman' ? norman : sides === 4 ? hall : text });
   if (g.chance(0.45)) h.events.push({ year: g.int(1651, 1658), see: 'chapter house', text: g.pick(['The chapter house is let to a man who keeps hay in it.', 'There being no chapter, the chapter house is used for drilling the militia, and the tiles suffer.', 'The chapter house is a school for three winters. Names are cut in the seats.']) });
   h.events.sort((a, b) => a.year - b.year);
   return h;

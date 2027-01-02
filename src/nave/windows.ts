@@ -49,10 +49,10 @@ export function picturesOf(p: Plan): Pictures {
   const lit = ([a, z0, z1]: [number, number, number], kind: number, w: Arch, sill: number, { lights, transoms = [] }: Bars, red: boolean, h: Rng, rich: number | [number, number], when: number) => { const pitch = (2 * w.a) / lights; return add([a, z0, z1, kind, w.a, pitch / 2, w.spring, sill + 0.1, lights, pitch, transoms[0] ?? 0, red ? 1 : 0, transoms[1] ?? 0, 0, h.range(1, 40), typeof rich === 'number' ? rich : h.range(...rich)], when); };
   // Pale glass for a room where people had to read, or stories in bands.
   const meeting = (): Pick<Pictures, 'chapter' | 'beside' | 'head'> => {
-    const c = p.chapter, l = c.hall, h = stream(p.salt, 'chapter', 'glass'), pale = [DRAW.quarries, DRAW.roundels], kind = c.style === 'perp' ? DRAW.canopies : c.style === 'early' ? h.pick(pale) : h.pick([DRAW.quarries, DRAW.bands, DRAW.bands]), red = h.chance(0.4);
+    const c = p.chapter, l = c.hall, h = stream(p.salt, 'chapter', 'glass'), pale = [DRAW.quarries, DRAW.roundels], kind = c.style === 'perp' ? DRAW.canopies : c.style === 'early' || c.style === 'norman' ? h.pick(pale) : h.pick([DRAW.quarries, DRAW.bands, DRAW.bands]), red = h.chance(0.4);
     if (!l) { const chapter = lit(chapterPane(c), kind, c.window, c.sill, c.bars, red, h, [0.3, 0.9], WHEN[c.style]); return { chapter, beside: chapter, head: chapter }; }
     const side = (red: boolean) => lit(ladyPanes(l).side, h.aside((r) => r.chance(0.5)) ? DRAW.quarries : kind, l.window, l.sill, l.bars, red, h, [0.2, 0.6], WHEN[c.style]);
-    return { chapter: side(red), beside: side(!red), head: lit(ladyPanes(l).east, c.style === 'perp' ? DRAW.canopies : c.style === 'early' ? DRAW.roundels : DRAW.bands, l.east, l.low, l.eastBars, !red, h, 0.9, WHEN[c.style]) };
+    return { chapter: side(red), beside: side(!red), head: lit(ladyPanes(l).east, c.style === 'perp' ? DRAW.canopies : c.style === 'early' || c.style === 'norman' ? DRAW.roundels : DRAW.bands, l.east, l.low, l.eastBars, !red, h, 0.9, WHEN[c.style]) };
   };
   const hers = (): Pictures['lady'] => {
     const l = p.lady, h = stream(p.salt, 'lady', 'glass'), { glass, east } = p.history.lady, D = DRAW, old = l.style === 'perp' ? D.canopies : l.style === 'early' ? D.roundels : D.bands, ruby = h.chance(0.5);

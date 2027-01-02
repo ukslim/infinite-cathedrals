@@ -5,6 +5,7 @@
  * Bowls are built about the upright line through their middle, with z = 0 on top of the steps. A side of one is drawn as if on a wall at x = 0 that faces -x, as
  * everything in tabernacle.ts is, and then turned into its place, or bent round.
  */
+import { pillar } from './norman';
 import type { Shows, V3 } from '../capital';
 import { Builder, lerp, M, unit, type Arch, type Material } from '../geometry/mesh';
 import { once, trace, type Profile } from '../geometry/profile';
@@ -91,11 +92,6 @@ function cable(b: Builder, R: number, z: number, r: number, strands: number, m: 
 const roll = (b: Builder, line: P2[], r: number, out = 0, m: Material = M.dressed) => tube(b, onWall(line, out), () => r, m, 7);
 const arcOf = (y: number, a: number, z: number, n = 14): P2[] => range(n + 1).map((i) => { const t = Math.PI * (1 - i / n); return [y + Math.cos(t) * a, z + Math.sin(t) * a]; });
 const ringOf = (y: number, z: number, r: number, n = 32): P2[] => range(n + 1).map((i) => [y + Math.cos((i / n) * TAU) * r, z + Math.sin((i / n) * TAU) * r]);
-/** A column with a spiral cut in it, or a plain one, from z0 to z1. */
-function pillar(b: Builder, x: number, y: number, r: number, z0: number, z1: number, m: Material, twist = 0) {
-  if (!twist) { b.shaft([x, y, z0], r, z1, m, 20); return; }
-  const N = 40, K = 24; b.grid(N + 1, K + 1, m, (i, j) => { const t = i / N, a = (j / K) * TAU, w = 4 * a + twist * TAU * t, q = r * (1 - 0.14 * (0.5 - 0.5 * Math.cos(w)) ** 2), d = 0.35 * Math.sin(w) * (0.5 - 0.5 * Math.cos(w)); return { p: [x + Math.cos(a) * q, y + Math.sin(a) * q, lerp(z0, z1, t)], n: unit([Math.cos(a) - Math.sin(a) * d * 2, Math.sin(a) + Math.cos(a) * d * 2, d * 0.5]), u: 0, v: 0, open: 0.6 + 0.4 * (0.5 + 0.5 * Math.cos(w)) }; });
-}
 /** What it stands on. The Victorians liked black and white, and so did the age before them. */
 function steps(f: Font, g: Rng): Builder {
   const b = new Builder(), { n, sides, inner, chequered } = f.steps, panelled = (f.kind === 'perp' || f.kind === 'gothic') && g.chance(0.6);

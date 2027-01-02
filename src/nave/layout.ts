@@ -130,6 +130,6 @@ function cloister(p: Plan, add: (q: Part) => void) {
   for (let i = 1; i < c.ends.length; i++) { const m = (c.ends[i] - c.ends[i - 1]) / 2 + 0.5; put(i > 1 ? 'outArm' : 'outJoin', 'outside', `outside of the transept ${i}`, 1, [armAt(p, i), c.y], [-f.high - 1.5, -m, low], [0.2, m + 0.3, roof]); }
   put('outGable', 'outside', 'outside of the south gable', 2, [f.gable, c.y], [-1, -f.high - 1.4, low - 0.3], [2, f.high + 1.4, spires]);
   put('outTower', 'outside', 'outside of the tower', 0, [0, c.y], [-f.tower - 1.2, -f.tower - 1.2, low], [f.tower + 1.2, f.tower + 1.2, c.tower.ridge + (k.spire ? 42 : 20)]);
-  { const r = (h.wall + 1.12) / Math.cos(Math.PI / h.sides) + 1.45, [x, y] = h.hall ? [h.wall + 2.4, h.corner + 3.2] : [r, r]; put('outHouse', 'outside', 'outside of the chapter house', 0, [h.x, h.y], [-x, -y, low - 1.3], [x, y, h.ridge + (h.hall ? 9 : 11)]); }
+  { const r = (h.wall + 1.12) / Math.cos(Math.PI / h.sides) + 1.45, [x, y] = h.hall ? [h.wall + 2.4, h.corner + 3.2] : [r, r]; put('outHouse', 'outside', 'outside of the chapter house', 0, [h.x, h.y], [-x, -y, low - 1.3], [x, y, h.ridge + (h.style === 'norman' ? 10.5 : h.hall ? 9 : 11)]); }
   put('sky', 'sky', 'sky', 0, [k.x, k.y], [-400, -400, -60], [400, 400, 401]);
 }

@@ -11,13 +11,14 @@ import { buds, drawTracery, foiled, plainCapital, round, traceryOf, trefoil } fr
 import type { Hall, Lady, Plan } from './plan';
 import { base as baseOf, rib, ring, SLIM, slab, splay, string } from './profiles';
 import { canopy, cresting, flat, flower, follow, nodding, ogee, onWall, pedestal, scaled, wheel } from './tabernacle';
+import { toothed } from './norman';
 import { arcOf, carry, fan, vault } from './vaults';
 
 type P2 = [number, number];
 /** Height of the string over the seats, and of the floor of a seat. */
 const LINE = 3.95, FOOT = SEAT.high + 0.02, DEEP = 0.6, SPLAY = 0.3, TOP = 0.14, CAP = 0.262 * 0.8;
 /** Where the arches over the seats spring, and how high they rise. */
-const SEATED = { early: { spring: 2.5, rise: 0 }, decorated: { spring: 2.12, rise: 0.98 }, perp: { spring: 2.62, rise: 0 } };
+const SEATED = { /** There are no Norman ones. */ norman: { spring: 2.9, rise: 0 }, early: { spring: 2.5, rise: 0 }, decorated: { spring: 2.12, rise: 0.98 }, perp: { spring: 2.62, rise: 0 } };
 /** The altar: how far its steps come forward and half their width; the table; and half the width of the carved wall behind it. */
 export const TABLE = { reach: 1.95, wide: 2.0, near: 0.34, deep: 0.78, half: 1.15, high: 1.0, step: 0.13, back: 2.05 };
 /** The niche over it, for what stands there. */
@@ -71,10 +72,10 @@ export function upper(b: Builder, l: Hall, half: number, w: Arch, sill: number, 
 }
 /** Three shafts that carry the vault, standing on the bench at `y` against a wall at x = 0 that faces -x. */
 export function shafts(b: Builder, l: Hall, sites: Site[], x: number, y: number, name: string, line = LINE) {
-  const cap = l.spring - TOP - CAP, m = l.marble ? M.marble : M.dressed, carved = l.style !== 'perp';
+  const cap = l.spring - TOP - CAP, m = l.marble ? M.marble : M.dressed, carved = l.style !== 'perp' && l.style !== 'norman';
   for (const k of [0, -1, 1]) {
     const r = k ? 0.052 : 0.08, at: V3 = [x - (k ? 0.065 : 0.13), y + k * 0.15, 0]; b.turn(baseOf(r, 0.62), [at[0], at[1], SEAT.high + 0.03], M.dressed, 28); b.shaft([at[0], at[1], SEAT.high + 0.15], r, cap + (k || !carved ? 0 : -0.012), k ? M.dressed : m);
-    for (const z of [line, (line + l.spring) / 2 + 0.3]) b.turn(ring(r), [at[0], at[1], z], M.dressed, 28);
+    if (l.style !== 'norman') for (const z of [line, (line + l.spring) / 2 + 0.3]) b.turn(ring(r), [at[0], at[1], z], M.dressed, 28);
     if (k || !carved) plainCapital(b, l.style, [at[0], at[1], cap], r, CAP + 0.01); else sites.push({ address: `${name} capital`, kind: 'capital', at: [at[0], at[1], cap], yaw: Math.PI, scale: 0.8, marble: false, core: [0, 0, 0], slab: 0 });
   }
   b.turn(slab(0.36, TOP), [x - 0.05, y, l.spring - TOP], M.dressed, 48);
@@ -95,6 +96,7 @@ export function buildLadyBay(p: Plan): Bay {
 }
 /** The vault over one bay, and the bosses on it. */
 export function vaultBay(stone: Builder, l: Hall): Site[] {
+  if (l.style === 'norman') { const r = rib(0.42, 0.3); vault(stone, -l.half, l.half, l.bay, l.spring, l.ridge, l.across, l.along, rib(0.5, 0.34), r, { x0: true, x1: true }, false, 'none', (c) => toothed(stone, c, 0.3)); return []; }
   const big = rib(0.24, 0.24), small = rib(0.17, 0.19), sides = { x0: true, x1: true };
   const joints = l.vault === 'fan' ? fan(stone, -l.half, l.half, l.bay, l.spring, l.ridge, big, sides) : vault(stone, -l.half, l.half, l.bay, l.spring, l.ridge, l.across, l.along, big, small, sides, true, l.vault === 'star' || l.vault === 'net' ? l.vault : 'none');
   return joints.map((q, i) => boss(q, `boss ${i}`, i ? (Math.abs(q[0]) < 0.1 ? 0.85 : 0.65) : 1.15));

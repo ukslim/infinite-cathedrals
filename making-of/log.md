@@ -413,3 +413,10 @@ The history told of fires and empty treasuries, but only the styles showed it. N
 - `57-traces-0-first-try`: a brick wall, more than a burned one. The pink is now half as strong. A tablet hung just where the marks were, and the point of the door went through the sill.
 - The marks must not be cut in half by a joint, so the shader has to know which block it is in and where the middle of that is.
 - `57-traces-1-in-place`. Top: piers before the quire of ely, which the burning quire turned pink, with the later screen untouched; the join in lincoln; a late door. Bottom: a Norman door, with a mark beside it; masons' marks; where soldiers cooked a sheep.
+
+### A Norman chapter house
+After Bristol's, of about 1160, whose mason could not leave a wall alone. Round seats in a row, then round arches that cross one another on shafts by turns smooth and twisted, a rope under those, and above them the whole wall woven like a basket or cut in zigzags. Even the ribs of the vault have teeth. The weaving is real: two families of slanting bands, each rising and sinking by a cosine, so that they pass over and under. Any line can be cut off where it leaves a shape, so the pattern runs right up to the arch of the vault and round the window.
+- It was right at the first try but for one thing. `58-norman-0-shafts-on-air`: a visitor looks up at it, and saw the shafts standing on nothing. The ledge under them slopes more than it seems to from above. Each now has a block of its own to stand on.
+- Two lots drawn with `Rng.aside` one after the other were the same lot, so nothing could ever be both long and Norman, and 400 buildings had none.
+- It has fewer points than the others, and takes a quarter of the time of the eight-sided ones.
+- `58-norman-1-in-place`

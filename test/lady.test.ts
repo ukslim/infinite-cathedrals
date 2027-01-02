@@ -23,7 +23,7 @@ describe('the Lady chapel', () => {
       const l = p.lady, under = (w: Arch, half: number, top: number) => { for (let i = 0; i <= 20; i++) { const y = (w.a * i) / 20; expect(clearOf(l, half, y, top) - heightAt(w, y), `${s}: ${y.toFixed(2)} of ${w.a.toFixed(2)}`).toBeGreaterThan(0.2); } };
       under(l.window, l.bay / 2, l.along); under(l.east, l.half, l.across); expect(crownOf(l.door) + l.reach, s).toBeLessThan(3.95); expect(layout(p).length, s).toBeLessThan(PLACES);
       expect(l.y + l.passage[0] - 2 * l.thick, s).toBeCloseTo(eastEnd(p), 5); const seats = seatsIn(l, -l.bay / 2 + 0.2, l.bay / 2 - 0.2).at.length; expect(Math.abs(seats - l.seats), s).toBeLessThan(2);
-      const n = standsOf(l).length; expect(n, s).toBe({ early: 4, decorated: 6 + 2 * l.bays * (seats - 1), perp: 6 }[l.style]);
+      const n = standsOf(l).length; expect(n, s).toBe({ norman: 0, early: 4, decorated: 6 + 2 * l.bays * (seats - 1), perp: 6 }[l.style]);
     }
   });
   it.each(kinds.map((q) => [`${q.p.lady.style}, ${q.p.lady.vault}: ${q.s}`, q] as const))('is sealed, and sound in every triangle: %s', (_, { p }) => {

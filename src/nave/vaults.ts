@@ -42,7 +42,7 @@ interface Sides { x0: boolean; x1: boolean; /** Both cross ribs, for a vault tha
  * Ribbed vault over a rectangle: arches on the sides, two crossing diagonals, and webs between them. `star` adds a rib to the middle of each half of the
  * crown (tiercerons), and `net` short ribs that link those (liernes). Returns the places where ribs meet at the crown, the middle first.
  */
-export function vault(b: Builder, x0: number, x1: number, bay: number, spring: number, ridge: number, across: number, along: number, big: Profile, small: Profile, sides: Sides, ridgeRib = false, more: 'none' | 'star' | 'net' = 'none'): V3[] {
+export function vault(b: Builder, x0: number, x1: number, bay: number, spring: number, ridge: number, across: number, along: number, big: Profile, small: Profile, sides: Sides, ridgeRib = false, more: 'none' | 'star' | 'net' = 'none', /** Ornament for the ribs that cross the room. */ also?: (c: Curve) => void): V3[] {
   const y0 = -bay / 2, y1 = bay / 2, cx = (x0 + x1) / 2, top: V3 = [cx, 0, ridge], joints: V3[] = [top], extra = more !== 'none';
   const ribAlong = (c: Curve, p: Profile) => carry(b, c, p);
   /** A short rib over the surface, through some points. */
@@ -55,7 +55,7 @@ export function vault(b: Builder, x0: number, x1: number, bay: number, spring: n
   }
   for (const y of [y0, y1]) for (const x of [x0, x1]) {
     const s: V3 = [x, y, spring], diagonal = arcOf(s, top), cross_ = arcOf(s, [cx, y, across]), wall = arcOf(s, [x, 0, along]);
-    ribAlong(diagonal, small);
+    ribAlong(diagonal, small); also?.(diagonal);
     if (y === y1 || sides.alone) ribAlong(cross_, big); // the next bay brings the other one
     if (x === x0 ? sides.x0 : sides.x1) ribAlong(wall, small);
     if (!extra) { web(cross_, diagonal); web(diagonal, wall); continue; }

@@ -18,7 +18,7 @@ const turnOf = (c: Chapter) => (2 * Math.PI) / c.sides;
 /** Height of the bench, how far it stands out, how deep the seats are let into the wall, and the string that runs over them. */
 export const SEAT = { high: 0.5, out: 0.42, deep: 0.3, string: 4.12 };
 /** Where the arches over the seats spring: low if gables stand on them, and high where there is only a row of flowers to come. */
-export const SPRING = { early: 2.55, decorated: 2.25, perp: 2.95 };
+export const SPRING = { norman: 3.06, early: 2.55, decorated: 2.25, perp: 2.95 };
 const DEEP = 0.6, SPLAY = 0.3, CAP = 0.262 * 0.78, TOP = 0.16;
 /** The side of a small opening, deep enough to sit under. The hollow on its face must come back to the wall before it ends (0.0965), or there is a crack to look through. */
 export const JAMB = trace(join(cut(box(0, 0, 1, 1), circle(0.088, 0, 0.036), circle(0, 0.052, 0.036)), circle(0.036, 0.036, 0.04)), -0.04, -0.04, SEAT.deep + 0.03, 0.0965, 0.004, 0.0004);
@@ -60,7 +60,7 @@ export function gable(b: Builder, y: number, w: number, foot: number, tip: numbe
 type Seated = Pick<Chapter, 'sides' | 'style' | 'marble' | 'door' | 'reach' | 'thick'>;
 /** The lower part of a wall from -h to h in the plane x = 0, with a seat at each of the places `at`. `on`: the seats run on past both ends, into the next piece. `best` is an opening in the middle for a better seat. */
 export function seating(b: Builder, c: Seated, h: number, at: number[], step: number, door: boolean, on = false, best?: Arch) {
-  const a = step / 2 - 0.075, k = c.style === 'early' ? 1.75 : c.style === 'decorated' ? 1.45 : 1.2, S = { ...SEAT, spring: SPRING[c.style] }, arch: Arch = { a, r: a * k, spring: S.spring }, foot = S.high + 0.02;
+  const norman = c.style === 'norman', a = step / 2 - (norman ? 0.055 : 0.075), k = norman ? 1 : c.style === 'early' ? 1.75 : c.style === 'decorated' ? 1.45 : 1.2, S = { ...SEAT, spring: SPRING[c.style] }, arch: Arch = { a, r: a * k, spring: S.spring }, foot = S.high + 0.02;
   // Seven centuries of backs have rubbed it.
   b.wear = 0.3;
   const holes = at.map((y) => ({ y, arch, out: 0.094, sill: foot })), gate = best ? { y: 0, arch: best, out: 0.094, sill: foot } : { y: 0, arch: c.door, out: c.reach, sill: 0 };
@@ -75,8 +75,10 @@ export function seating(b: Builder, c: Seated, h: number, at: number[], step: nu
   for (const y of at) {
     b.arch(JAMB, arch, 0, 1, y, M.dressed, foot); b.rect([S.deep, y - step / 2, foot - 0.1], [0, step, 0], [0, 0, S.string - foot], [-1, 0, 0], M.ashlar);
     if (c.style === 'perp') drawTracery(b, traceryOf(arch, foot, { kind: 'panel', lights: 2, transoms: [1.95] }), S.deep - 0.06, y);
-    else follow(b, scaled(SLIM, 0.85), onWall([[y - a, foot], ...trefoil(y, a, S.spring + 0.02), [y + a, foot]], -0.13));
+    else if (!norman) follow(b, scaled(SLIM, 0.85), onWall([[y - a, foot], ...trefoil(y, a, S.spring + 0.02), [y + a, foot]], -0.13));
   }
+  // The oldest have nothing but the roll round each of them.
+  if (norman) { b.wear = 0; return; }
   // Shafts between the seats, on the bench.
   const posts = [...new Set(at.flatMap((y) => [y - step / 2, y + step / 2]).map((y) => +y.toFixed(4)))].slice(on ? 1 : 0), m = c.marble ? M.marble : M.dressed, r = 0.042;
   for (const y of posts) {
@@ -167,9 +169,9 @@ export function buildPair(p: Plan, door = false): Bay {
 /** A low passage from one room to another, along x: walls with small blind arches, a vault of its own, and the backs of the walls it joins. Each end has half a doorway, and the room it leads to has the rest. */
 export function passageOf(c: Walled & Pick<Chapter, 'door' | 'reach' | 'narrow' | 'marble' | 'passage'>, floor: typeof M.tile | typeof M.floor, /** Whether there is a doorway in the north side too. */ way: boolean, /** Where its vault springs. */ k = 2.55): Bay {
   const stone = new Builder(), blockers = new Builder(), sites: Site[] = [], [x0, x1] = c.passage, long = x1 - x0, mid = (x0 + x1) / 2, m = c.marble ? M.marble : M.dressed, tile = (at: [number, number]) => ({ p: [at[0], at[1], 0] as V3, n: [0, 0, 1] as V3, u: at[0], v: at[1], open: 1 });
-  const w = c.narrow, side = new Builder(), half = long / 2 + 0.01, count = Math.round(long / 1.05), step = long / count, a = step / 2 - 0.1, arch: Arch = { a, r: a * 1.6, spring: 1.95 }, high = k + 1.95;
+  const w = c.narrow, side = new Builder(), half = long / 2 + 0.01, count = Math.round(long / 1.05), step = long / count, a = step / 2 - 0.1, arch: Arch = { a, r: a * (c.style === 'norman' ? 1 : 1.6), spring: 1.95 }, high = k + 1.95;
   const holes = Array.from({ length: count }, (_, i) => ({ y: (i + 0.5) * step - long / 2, arch, out: 0.09, sill: 0.5 }));
-  side.wall(0, -1, -half, half, 0, high, holes); for (const q of holes) { side.arch(JAMB, arch, 0, 1, q.y, M.dressed, 0.5); follow(side, scaled(SLIM, 0.8), onWall([[q.y - a, 0.5], ...trefoil(q.y, a, 1.97), [q.y + a, 0.5]], -0.12)); }
+  side.wall(0, -1, -half, half, 0, high, holes); for (const q of holes) { side.arch(JAMB, arch, 0, 1, q.y, M.dressed, 0.5); if (c.style !== 'norman') follow(side, scaled(SLIM, 0.8), onWall([[q.y - a, 0.5], ...trefoil(q.y, a, 1.97), [q.y + a, 0.5]], -0.12)); }
   side.rect([0.2, -half, 0.4], [0, 2 * half, 0], [0, 0, high - 0.5], [-1, 0, 0], M.ashlar); side.rect([-0.01, -half, 0.5], [0.25, 0, 0], [0, 2 * half, 0], [0, 0, 1], M.dressed);
   { const at = new Builder(); at.place(side, 0, [w, 0]); stone.place(at, 1, [mid, 0]); }
   // On the other side, the same, or the way to the cloister.
