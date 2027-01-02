@@ -128,4 +128,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |
 | 30, the rest: a round Norman chapter house like Worcester's, and no more smudges beside broad ribs | `5f67840` |
 | 33: a Norman cloister, with arches on pairs of shafts and a roof of oak | `ce13041` |
-| 32, the rest: a painted and gilded panel with wings, and a wall of gold mosaic, behind some high altars | not committed yet |
+| 32, the rest: a painted and gilded panel with wings, and a wall of gold mosaic, behind some high altars | `c75b074` |
