@@ -16,7 +16,7 @@ import { box, circle, cut, join, once, trace, type ProfilePoint } from '../geome
 import { Blank, Builder, lerp, M } from '../geometry/mesh';
 import { stream, type Rng } from '../rng';
 import { familiesOf, type Family } from './families';
-import { brassText, ledgerText, mottoOf, passage, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
+import { brassText, ledgerText, shrineText, mottoOf, passage, tabletText, type Board, type Hatchment, type Lettering } from './inscriptions';
 import { chestTomb, copedStone, tube, type Box } from './memorials';
 import type { Arm } from './history';
 import { lay, type Estate } from './effigy';
@@ -26,6 +26,7 @@ import { stand } from './statue';
 import { buildClock, clockOf } from './clock';
 import { carveHead, headsOf } from './heads';
 import { pavementOf } from './pavement';
+import { shrine, shrineOf } from './shrine';
 import { ALTAR, altarAt, nichesOf, BACK, choirOf, organAt, DESK, PIECE, REACH, STALL, BACKED } from './choir';
 import { armAt, bayAt, CELLS, cellOf, MIDDLE } from './layout';
 import type { Plan } from './plan';
@@ -44,8 +45,8 @@ import { hang, orderOf, whereIs } from './hang';
 import { Wall } from './wall';
 import { picturesOf, type Pictures } from './windows';
 
-/** The last cell of the eastern arm, which is never the altar's, also stands for the Lady chapel. The shader knows it too. */
-const LADY = 15;
+/** After the cells of the church comes one for the candles of the Lady chapel. The shader knows it too. */
+const LADY = CELLS;
 export interface BayThings {
   /** Up to two solid things, for shade. */ boxes: Box[];
   /** Middle, half its width, and the picture of its lettering. */ ledger?: { x: number; y: number; half: number; layer: number; /** 0 to 1. */ wear: number };
@@ -71,7 +72,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     things.push({ name, at, reach, ...(pictured && { pictured }), carve: (b) => { back?.(); again = [...letters]; make(b); again = undefined; } }); return make(blank);
   };
   const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment | Fresco | Brass | Gilt)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
-  const bays: BayThings[] = Array.from({ length: CELLS }, () => ({ boxes: [], windows: [0, 0] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing'), last = p.reach + p.cross.quire, cy = p.cross.y;
+  const bays: BayThings[] = Array.from({ length: CELLS + 1 }, () => ({ boxes: [], windows: [0, 0] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing'), last = p.reach + p.cross.quire, cy = p.cross.y;
   const { history } = p, pictures = picturesOf(p), armOf = (bay: number): Arm => (bay > p.reach ? 'quire' : 'nave');
   const letter = (l: Lettering, at?: V3) => { if (!at && again) return again.shift()!; written.push(at ?? here); const n = letterings.push(l) - 1; if (!at) given.push(n); return n; }; for (const _ of boards) hung.push(undefined);
 
@@ -156,6 +157,13 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     }
     if (saints || spared.length) { const { s, i } = saints ? saints.who[2] : spared[0], x = -across(s, i); spots.saints = saints ? { from: [x * 0.86, y - ALTAR.rail - 0.75], at: [Math.sign(x) * (ALTAR.middle + 1.25), y, 1.7], zoom: 1.5 } : { from: [x * 0.7, y - ALTAR.rail - 1.2], at: [x, y, sills[1] + tall * 0.66], zoom: 3.4 }; }
   }
+  // What is left of the shrine, in the room behind it. The candles burn at the end where people come from.
+  const hallowed = shrineOf(p);
+  if (hallowed) {
+    const { at: [x, y], half, wide, body, gone, candles, top } = hallowed, cell = bays[cellOf(p, x, y)]; for (const part of ['body', ...(top === 'bare' ? [] : ['top' as const]), 'candles'] as const) thing(part === 'body' ? 'shrine' : `shrine ${part}`, [x, y + (gone && part === 'candles' ? half : 0), part === 'top' ? body.high + 0.5 : gone ? 0.3 : 1.3], part === 'top' ? 1.35 : gone ? (part === 'candles' ? 0.7 : 1.85) : 2.2, undefined, (b) => { if (b === blank) return; const own = new Builder(); shrine(own, p, part); b.place(own, 0, [x, y]); });
+    if (gone) solid.push({ lo: [x - 0.15, y + half - 0.15, 0], hi: [x + 0.15, y + half + 0.2, 0.8] }); else { const [cx, cy, z0, z1] = body.core; cell.boxes.push({ lo: [x - cx, y - cy, z0], hi: [x + cx, y + cy, z1] }); solid.push({ lo: [x - wide, y - half, 0], hi: [x + wide, y + half, 3] }); }
+    cell.candles = { at: [x, y + candles[0][1] + (gone ? 0 : 0.12), candles[0][2] + (gone ? 0.42 : 0.3)], strength: gone ? 2.5 : 4 }; spots.shrine = gone ? { from: [0.75, y - 1.75], at: [0, y + 0.55, 0.2], zoom: 0.95 } : { from: [3.15, y + 2.0], at: [0, y - 0.05, 1.45], zoom: 0.9 };
+  }
   { const [x, y, z] = organAt(p), on = p.history.organ.place === 'screen'; spots.organ = on ? { from: [-1.5, y - 8.5], at: [0, y, z + 2.1], zoom: 1.25 } : { from: [1.1, y + 1.6], at: [x, y, z + 1.7], zoom: 1 }; }
   const carpet = pavementOf(p); if (carpet.kind !== 'plain') spots.pavement = { from: [0.35, Math.max(carpet.from + 0.4, carpet.wide - 3.4)], at: [0, carpet.wide + 0.5, 0], zoom: 0.9 };
   spots.stalls = { from: [-0.5, choir.from - 0.3], at: [BACK, choir.from + 4.4, 1.9], zoom: 1 };
@@ -197,8 +205,10 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     if (nave && font && !font.side && bay === -p.reach) continue; // under the font's
     if (nave && carpet.kind !== 'plain' && y + 1.2 > carpet.from && y - 1.2 < carpet.to) continue; // nobody was buried under so costly a floor
     if (nave && y + 1.2 > altarAt(p) - ALTAR.rail && y - 1.2 < altarAt(p) + ALTAR.deep) continue; // under the altar's steps
+    if (hallowed && nave && bay === last) continue;
     at(bay).ledger = { x, y, half: r.range(0.46, 0.56), layer: letter(ledgerText(p.salt, `bay ${bay}`, families), [x, y, 0]), wear: worn(r, nave) };
   }
+  if (hallowed?.gone) { const [x, y] = hallowed.at; at(last).ledger = { x, y: y + 0.1, half: 0.52, layer: letter(shrineText(p.history, families[0]), [x, y, 0]), wear: 0.3 }; }
   const slab = at(0).ledger!; spots.ledger = { from: [slab.x + 0.1, slab.y - 1.7], at: [slab.x, slab.y, 0], zoom: 1.25 };
 
   // The stations of the cross have the best of the aisle walls: the middle of seven bays on each side.

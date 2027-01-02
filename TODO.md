@@ -1,6 +1,6 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **38**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **39**. Sizes compare items with each other.
 
 ## Order of work
 
@@ -36,6 +36,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Pulpits and lecterns**, one of each in every building: a stone or oak goblet, Jacobean oak, inlaid dark wood or Victorian saints; and a brass or oak eagle, a pelican or a double desk, with a Bible that can be read.
 - **Clocks** in the north transept of two buildings in three: planets, stars, a Georgian face or a Victorian one. They go by the sun outside, so the slider moves the hands.
 - **Carved heads** between the arches: kings, queens and bishops, and the people the masons would rather carve.
+- **The shrine** of the local saint, in the room behind the high altar, in three buildings out of four: what 1538 left of it, in five kinds.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -136,3 +137,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 34: a pulpit of one of four kinds in every building, and a lectern: an eagle, a pelican or a double desk | `1387575` |
 | 35: a clock in the north transept of two buildings in three, of four kinds, with hands that follow the sun and a moon that is tonight's | `46dfb33` |
 | 37: carved heads between the arches of nave and quire, of sixteen kinds, no two alike | `20f0b95` |
+| 38: the shrine of the local saint behind the high altar, broken and mended, spared, or only a candle on the floor | not committed yet |

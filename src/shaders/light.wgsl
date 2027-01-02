@@ -44,7 +44,7 @@ struct Frame {
   pave: array<vec4f, 2>,           // the pavement of the eastern arm: where it starts between the stalls, where it widens, where it ends, and its kind (PAVINGS in pavement.ts, 0 none); half its width before and after it widens, its seed, and how worn it is
   trace: array<vec4f, 3>,          // what shows in the stone (traces.ts): middle of an old fire across and along, how far its heat reached and how high; then 1 if on both sides of the nave, where newer stone begins (west of there) and which, and a seed for the masons' marks; then where there are most of those
   places: array<vec4f, 160>,       // where each piece stands: cos and sin of its turn, then the move
-  bays: array<Things, 23>,         // eleven of the nave, five of the eastern arm, seven across the transepts from north to south
+  bays: array<Things, 24>,         // eleven of the nave, five of the eastern arm, seven across the transepts from north to south, and the Lady chapel, for its candles
   pages: array<vec4u, 64>,         // a byte for each inscription, then for each painted board: where in its texture it is
 }
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -279,8 +279,8 @@ fn tombGap(p: vec3f, k: i32) -> f32 { return min(boxGap(p, F.bays[k].lo0.xyz, F.
 /** Light of the candle stands, which reaches a few metres. */
 fn candleLight(p: vec3f, n: vec3f) -> vec3f {
   if (ASIDE && (WALK || abs(F.nook[0].x - 1.0) > 0.5)) { return vec3f(0.0); }
-  var e = 0.0; let k = select(bayOf(p), 15, ASIDE); let more = select(1, 0, ASIDE); // the last cell of the eastern arm holds the candles of the Lady chapel
-  for (var i = max(k - more, 0); i <= min(k + more, 22); i++) {
+  var e = 0.0; let k = select(bayOf(p), 23, ASIDE); let more = select(1, 0, ASIDE);
+  for (var i = max(k - more, 0); i <= min(k + more, 23); i++) {
     let c = F.bays[i].candles;
     if (c.w <= 0.0) { continue; }
     let v = c.xyz - p; let d2 = dot(v, v);

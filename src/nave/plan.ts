@@ -1,7 +1,7 @@
 /** The dimensions and choices of the building, from the salt. Metres; x across (south is +x), y along (east is +y), z up; y = 0 is the middle of the nave's middle bay. */
 import { stream } from '../rng';
 import { crownOf, fourCentred, type Arch } from '../geometry/mesh';
-import { ARMS, historyOf, type Arm, type History, type Style } from './history';
+import { ARMS, historyOf, unshrined, type Arm, type History, type Style } from './history';
 
 /** Where the nave meets the transepts, and what lies beyond. Distances along the transepts are measured from the middle of the crossing. */
 export interface Cross {
@@ -194,7 +194,7 @@ export function planOf(salt: string, history = historyOf(salt)): Plan {
   };
   const g = stream(salt, 'nave', 'surface'), white = history.events.some((e) => e.year === 1548) && !history.scraped, stone = look.pick([0, 0, 1, 1, 2, 2, 3, 4, 5].map((i) => STONES[i])), floor = history.tiled ? look.pick([2, 3] as const) : look.pick([0, 1, 1] as const);
   const chapter = chapterOf(salt, history.chapter, cross), cloister = cloisterOf(salt, history.cloister, chapter, history.spire !== undefined), lady = ladyOf(salt, history.lady, cross.y + half + cross.quire * bay, cross.quire > 3, (PIER_X + 0.66 + 11.6) / 2);
-  const shared = { cross, chapter, cloister, lady, salt, history, bay, reach, tall, warmth: g.next(), limewash: white ? g.range(0.5, 0.9) : g.range(0, 0.25), stone, floor, ruby: look.chance(0.3), painted: look.chance(0.5) ? look.range(0.55, 0.95) : 0, wall: { nave: PIER_X - 0.62, aisle: PIER_X + 0.62 }, strings: [low, low + 3.55] as [number, number], arms: {} as Plan['arms'] };
+  const shared = { cross, chapter, cloister, lady, salt, history: cross.quire > 3 ? history : unshrined(history), bay, reach, tall, warmth: g.next(), limewash: white ? g.range(0.5, 0.9) : g.range(0, 0.25), stone, floor, ruby: look.chance(0.3), painted: look.chance(0.5) ? look.range(0.55, 0.95) : 0, wall: { nave: PIER_X - 0.62, aisle: PIER_X + 0.62 }, strings: [low, low + 3.55] as [number, number], arms: {} as Plan['arms'] };
   const plans = choices.map((q, i): Plan => ({ ...shared, ...q, style: styles[i], aisle: { ...q.aisle, inner: PIER_X + 0.66, outer: 11.6, glass: 12.12 } }));
   for (const a of ARMS) shared.arms[a] = plans[styles.indexOf(history.arms[a].style)];
   return shared.arms.nave;

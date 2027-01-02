@@ -1,4 +1,5 @@
 /** What the stones say, and how it is set out. */
+import type { History } from './history';
 import { stream, type Rng } from '../rng';
 import { inscribe, lengthOf } from './blackletter';
 import type { Estate } from './effigy';
@@ -23,6 +24,8 @@ export function ledgerText(salt: string, where: string, families: Family[]): Let
   const verse = g.pick([['The Stone is worn,', 'the Hope is not.'], ['Tread softly, Friend:', 'I walked here too.'], [`What Light ${he} had`, `${he} left us by.`], ['Weary of Stairs,', 'and gone up higher.'], ['Say not too much.', 'The Bells said it.'], ['The Work was long.', 'The Rest is longer.']]);
   return { form: 'ledger', tall: 2, family, lines: [{ size: 62, text: 'Here lyeth the Body of' }, { size: 118, text: first.toUpperCase(), gap: 30 }, { size: 118, text: last.toUpperCase() }, { size: 58, text: role, gap: 24 }, { size: 58, text: 'who departed this Life', gap: 34 }, { size: 58, text: `the ${date(g)}` }, { size: 84, text: String(year), gap: 10 }, { size: 58, text: `Aged ${age} Years${g.chance(0.4) ? ` and ${NUMBERS[g.int(1, 10)]} Months` : ''}`, gap: 10 }, { size: 60, text: verse[0], gap: 70 }, { size: 60, text: verse[1] }] };
 }
+/** Where the shrine stood: these words are on the floor at Canterbury, more or less. */
+export const shrineText = (h: History, family: Family): Lettering => ({ form: 'ledger', tall: 2, family, lines: [{ size: 62, text: 'In this Place stood' }, { size: 62, text: 'the Shrine of' }, { size: 74, text: 'SAINT', gap: 40 }, { size: 128, text: h.saint.toUpperCase() }, { size: 62, text: `from ${h.shrine!.year}`, gap: 44 }, { size: 62, text: 'until it was destroyed' }, { size: 62, text: 'by Order of the King' }, { size: 96, text: '1538', gap: 24 }, { size: 58, text: 'The Candle is lit', gap: 80 }, { size: 58, text: 'every Morning.' }] });
 export function tabletText(salt: string, address: string, families: Family[], form: 'tablet' | 'oval', tall: number): Lettering {
   const g = stream(salt, 'nave', address, 'text'), family = g.pick(families), man = g.chance(0.6), first = g.pick(man ? MEN : WOMEN), last = family.name, year = g.int(1698, 1838), his = man ? 'his' : 'her', He = man ? 'He' : 'She';
   const opening = g.pick([['Near this Place', 'are deposited the Remains of'], ['Sacred to the Memory of'], ['In a Vault beneath', 'lies all that could die of'], ['To the Memory of']]);

@@ -494,3 +494,9 @@ Every real cathedral is full of small stone faces, and ours had none. Now one lo
 - Veils ended in the air, and busts were cut off flat. Each now runs out into a stop of stone.
 - The one who pulls a face had fingers that missed the mouth, and then, on a bust, elbows that stuck out from under it.
 - `67-heads-2-finished`
+
+### What was left of the shrine
+Each of these churches was built over the grave of a saint, and the history has always said that the shrine was broken up in 1538. Nothing showed where it had been. Now the room behind the high altar holds what is left: a marble base found in pieces in a wall and put together again, as at St Albans; a slab on arches over a row of mourners, as at Hereford; a low one with holes to put a bad arm into, as at Salisbury; stone with a hurried wooden top, as at Westminster; or, as at Canterbury, a candle on the floor.
+- `68-shrine-0-black-marble`: the first marble base had gables, leaves and flowers all over, and none of it could be seen. Polished Purbeck is nearly black. After three hundred years in a damp wall it is grey and brown, and the carving shows. The plain pale strip is a piece that was never found.
+- `68-shrine-1-altar-from-behind`: looking back from the Lady Chapel showed a hole in the back of the high altar, under its pediment, that had been there since it was built. Nobody had had a reason to go round and look.
+- `68-shrine-2-five-kinds`, `68-shrine-3-from-the-lady-chapel`

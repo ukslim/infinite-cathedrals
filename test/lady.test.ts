@@ -42,7 +42,7 @@ describe('the Lady chapel', () => {
   }, 40000);
   it('is walked into through one door, and out by the same', () => {
     for (const { s, p } of plans) {
-      const l = p.lady, round = piers(p), { solid } = furnish(p), last = eastEnd(p), e: V3 = [l.x + 0.2, last - 1.5, 1.65];
+      const l = p.lady, round = piers(p), { solid } = furnish(p), last = eastEnd(p), e: V3 = [l.x + 0.2, last - 0.8 /* between it and the shrine */, 1.65];
       for (let i = 0; i < 240; i++) { e[1] += 0.05; keepIn(p, round, solid, e); } expect(e[1], s).toBeGreaterThan(l.y + 3); expect(placeOf(p, e), s).toBe('lady'); expect(walkTo(p, e, 'lady'), s).toBe(0);
       const g = stream(s, 'stroll');
       for (let i = 0; i < 120; i++) { const a = g.range(0, 6.3); for (let k = 0; k < 10; k++) { e[0] += Math.cos(a) * 0.3; e[1] += Math.sin(a) * 0.3; keepIn(p, round, solid, e); } if (e[1] > l.y + 0.7) { expect(Math.abs(e[0] - l.x), s).toBeLessThan(l.half - 0.7); expect(e[1], s).toBeLessThan(l.y + l.long - 2); } else if (e[1] > last - 0.4) expect(Math.abs(e[0] - l.x), s).toBeLessThan(0.7); }

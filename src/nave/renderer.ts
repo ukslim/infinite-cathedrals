@@ -46,7 +46,7 @@ export interface Sun { dir: V3; colour: V3; day: number; /** For the clock: the 
 
 /** The average colour of plain stone in daylight here, against its brightness. */
 const WARM = [1.25, 0.93, 0.67];
-const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7136, WIDE = 4096, ASIDE = 2048;
+const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float', /** Enough for the shadow maps, at half the memory. */ SHADE: GPUTextureFormat = 'depth16unorm', SHADOW: [number, number] = [2048, 4096], /** Bytes in `Frame`, of which the table of pages is the last. */ FRAME = 7248, WIDE = 4096, ASIDE = 2048;
 const VERTEX: GPUVertexBufferLayout = { arrayStride: VERTEX_BYTES, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'unorm16x2' }, { shaderLocation: 2, offset: 16, format: 'uint32' }, { shaderLocation: 3, offset: 20, format: 'float32x2' }] };
 /** Points at which bounced light is gathered: in one bay, in the crossing with its transepts, in the chapter house, in the cloister, and in the Lady chapel. */
 const PROBES: Record<Store, [number, number, number]> = { bay: [60, 12, 52], cross: [76, 28, 54], aside: [44, 36, 28], walk: [52, 68, 12], lady: [26, 56, 28] };

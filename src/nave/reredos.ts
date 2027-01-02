@@ -112,6 +112,8 @@ function classical(p: Plan, b: Builder) {
   }
   // The middle stands forward on a base as high as the altar.
   const x = -0.2; for (const s of [-1, 1]) o.rect([x, s * C, 0], [-x, 0, 0], [0, 0, top], [0, s, 0], M.dressed); o.rect([x, -C, 0], [0, 2 * C, 0], [0, 0, top], [-1, 0, 0], M.dressed);
+  // Its back, above the wall, where whoever has come to the shrine will see it: three plain panels.
+  { const back = new Builder(), w = (2 * C) / 3; back.rect([0, -C, WALL - 0.02], [0, 2 * C, 0], [0, 0, top - WALL + 0.02], [-1, 0, 0], M.dressed); for (const i of [-1, 0, 1]) follow(back, scaled(SLIM, 0.6), ([[i * w - w * 0.42, WALL + 0.1], [i * w - w * 0.42, top - 0.14], [i * w + w * 0.42, top - 0.14], [i * w + w * 0.42, WALL + 0.1], [i * w - w * 0.42, WALL + 0.1]] as P2[]).map(([y, z]): V3 => [0, y, z])); o.place(back, 2, [0, 0]); }
   const pairs = [1.3, 1.92], R = 0.12; level(() => { const pro = flat([[0, -0.08], [0.02, -0.07], [0.05, -0.02], [0.05, 0], [0, 0.005]]); o.run(pro, [x, -C, base], [x, C, base], [-1, 0, 0], [0, 0, 1]); });
   for (const s of [-1, 1]) {
     const [l, r] = s > 0 ? [pairs[0] - 0.2, pairs[1] + 0.2] : [-pairs[1] - 0.2, -pairs[0] + 0.2]; o.block([x - 0.34, l, 0.45], [x, r, base], M.dressed); framed(l + 0.08, r - 0.08, 0.62, base - 0.16, 0.6, x - 0.34); flower(o, [x - 0.345, (l + r) / 2, (0.62 + base - 0.16) / 2], 0.13, [-1, 0, 0], gilt);

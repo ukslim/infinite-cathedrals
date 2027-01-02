@@ -35,7 +35,7 @@ A [hatchment](https://en.wikipedia.org/wiki/Funerary_hatchment) is a neat exampl
 | --- | --- | --- |
 | Pulpitum | Stone screen with statues, and an organ above | `pulpitum-canterbury`, `pulpitum-norwich` |
 | Reredos | Wall of canopied statues behind the altar | `reredos-winchester` |
-| Shrine base | Marble chest with kneeling niches; mostly broken and rebuilt | `shrine-st-albans`, `shrine-st-hugh-lincoln` |
+| Shrine base (built) | Marble chest with kneeling niches; mostly broken and rebuilt | `shrine-st-albans`, `shrine-st-hugh-lincoln` |
 | Font | Square Tournai block, octagonal Perpendicular, or 17th-century marble with a tall cover | `font-winchester-tournai`, `font-canterbury` |
 | Sedilia, piscina | Row of seats and a basin in the south wall | |
 | [Easter sepulchre](https://en.wikipedia.org/wiki/Easter_Sepulchre) | Recess in the north wall of the chancel | |

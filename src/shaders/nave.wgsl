@@ -296,6 +296,10 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
         let a = aged(p, in.wear); let top = smoothstep(0.7, 1.0, n.z) * in.wear; m = mix(m, vec3f(0.17, 0.165, 0.15) * (0.7 + 0.6 * noise(p * 40.0)), clamp(a * 0.75 + top * 0.25, 0.0, 0.85)); r = mix(0.36, 0.62, smoothstep(0.0, 0.4, in.wear)) + 0.14 * clamp(a + top * 0.4, 0.0, 1.0); // dull all over: patches that kept their polish would mirror the windows
         n = scarred(p, n, px, in.wear);
       }
+      if (in.layer == 1) { // broken up and left in a damp wall for three centuries: grey and brown all over, and dark only where a little of the polish is left
+        let kept = smoothstep(0.52, 0.7, noise(p * 3.1 + 4.0) * 0.6 + noise(p * 11.0) * 0.4); let stain = noise(p * 2.3 + 20.0) * 0.6 + noise(p * 8.0 + 2.0) * 0.4;
+        m = mix(mix(vec3f(0.27, 0.255, 0.225), vec3f(0.19, 0.165, 0.125), stain) * (0.82 + 0.36 * noise(p * 45.0)) + 0.35 * m, m * 1.25 + 0.03, kept * 0.55); r = mix(0.72, 0.5, kept);
+      }
       return Surface(m, r, n);
     }
     case 18u: {

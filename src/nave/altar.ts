@@ -68,8 +68,8 @@ function niches(p: Plan, b: Builder) {
   b.place(rear, 2, [D, 0]); b.rect([0, -W, top], [D, 0, 0], [0, 2 * W, 0], [0, 0, 1], M.dressed); b.rect([D, -C, top], [0, 2 * C, 0], [0, 0, 0.5], [1, 0, 0], M.dressed); b.rect([0, -C, top + 0.5], [D, 0, 0], [0, 2 * C, 0], [0, 0, 1], M.dressed); for (const s of [-1, 1]) b.rect([0, s * C, top], [D, 0, 0], [0, 0, 0.5], [0, s, 0], M.dressed);
 }
 /** A long board in a gilded frame: gold ground, with foils and flowers raised on it and glass in place of jewels. */
-function retable(p: Plan, b: Builder, half: number, z0: number, z1: number) {
-  const g = stream(p.salt, 'altar', 'retable'), n = g.pick([5, 7]), w = (2 * half) / n, m = (z0 + z1) / 2, x = -0.05, from = b.verts.length, foils = g.pick([4, 6, 8]), hue = g.int(0, 2), r = Math.min(w, z1 - z0) * 0.42;
+export function retable(p: Plan, b: Builder, half: number, z0: number, z1: number, /** How many pictures it is divided into. */ count?: number) {
+  const g = stream(p.salt, 'altar', 'retable'), lot = g.pick([5, 7]), n = count ?? lot, w = (2 * half) / n, m = (z0 + z1) / 2, x = -0.05, from = b.verts.length, foils = g.pick([4, 6, 8]), hue = g.int(0, 2), r = Math.min(w, z1 - z0) * 0.42;
   { const N = 7 * n, H = 9; b.grid(N * 4 + 1, H * 4 + 1, M.brass, (i, j) => { const u = i / 4, v = j / 4, dent = (k: number) => Math.sin(k * Math.PI), h = 0.0035 * dent(u + v) * dent(u - v), nu = 0.0035 * Math.PI * Math.cos(2 * Math.PI * u), nv = -0.0035 * Math.PI * Math.cos(2 * Math.PI * v); return { p: [x - Math.abs(h), -half + (u / N) * 2 * half, z0 + (v / H) * (z1 - z0)], n: unit([-1, -nu * Math.sign(h || 1) * (N / (2 * half)), -nv * Math.sign(h || 1) * (H / (z1 - z0))]), u: 0, v: 0, open: 0.8 }; }); } // gold leaf over a ground pressed all over with little lozenges
   for (const s of [-1, 1]) b.rect([x, s * half, z0], [0.06, 0, 0], [0, 0, z1 - z0], [0, s, 0], M.brass); b.rect([x, -half, z1], [0.06, 0, 0], [0, 2 * half, 0], [0, 0, 1], M.brass); follow(b, scaled(SLIM, 0.8), [[x, -half, z0], [x, -half, z1], [x, half, z1], [x, half, z0], [x, -half, z0]], M.brass);
   for (let i = 0; i < n; i++) {
