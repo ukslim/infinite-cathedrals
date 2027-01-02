@@ -18,12 +18,15 @@ export const ladyPanes = (l: Hall): Record<'side' | 'east', [number, number, num
 export const DRAW = { mosaic: 0, lancets: 1, lights: 2, weather: 3, medallions: 4, grisaille: 5, bands: 6, canopies: 7, mosaicAll: 8, weatherAll: 9, roundels: 10, quarries: 11, rose: 12, star: 13 } as const;
 /** Those with stories in them, in order from the bottom to the top. */
 const TELLS: number[] = [DRAW.mosaic, DRAW.medallions, DRAW.mosaicAll, DRAW.roundels];
+/** The first of the twelve stories about the saint of the place (`glass/miracles.ts`). A window that begins there tells no others: see `scene` in glass.wgsl. */
+const LEGEND = 28;
 /** Layers of the glass texture. */
 export interface Pictures {
   /** The first eighteen numbers of `Design` in glass.wgsl, by layer. */ designs: number[][]; /** Maps of the openings in the stonework: of a round window (`cellsOf`), or of the head of one with several lights (`headMap`). They take a while, so a worker makes them. */ maps: OpeningMap[]; /** Which of them each layer needs, if any. */ mapOf: Record<number, number>;
   /** Where the map of a head lies, by layer: how high it begins, how wide and high it is, and the top of the lights. */ heads: Record<number, [number, number, number]>; /** The arms of the four families, as the shader reads them. */ arms: number[];
   /** For the lower windows of an arm: two kinds of old glass, the commonest first, and one of broken pieces. */ lower: Record<Arm, { whole: [number, number]; broken: number; /** If the Victorians filled some of them. */ victorian?: number }>;
   /** Whose cartoons the glaziers have: see `glass/cartoon.ts`. */ saints: Saint[];
+  /** One window about the saint of the place, in the quire. */ legend: number;
   upper: Record<Arm, number>; west: number; east: number; gable: number; sisters: number; chapter: number; /** If that is a hall, in every second of its side windows, and in the one at its end. */ beside: number; head: number; /** In the side windows of the Lady chapel, by turns, and over its altar. */ lady: { sides: [number, number]; east: number }; /** Only if the building has a new window. */ weather?: number; /** The arm it is in. */ newIn: Arm;
 }
 /** How many points it has each way, and how many rows it has in all. */
@@ -35,8 +38,8 @@ export function picturesOf(p: Plan): Pictures {
     const h = headOf(arch, bars); if (!h) return layer; const key = JSON.stringify([arch, bars]), size = (lean: boolean): [number, number] => (lean ? [256, 257] : [384, 385]);
     if (!shared.has(key)) shared.set(key, maps.push({ round: false, size, make: (lean) => headMap(arch, bars, size(lean)[0]).map }) - 1); mapOf[layer] = shared.get(key)!; heads[layer] = [h.from, h.side, h.apex]; return layer;
   };
-  const lower = (q: Plan, kind: 'mosaic' | 'first' | 'second' | 'weather', made?: NewGlass) => {
-    const when = made ? VICTORIAN : WHEN[q.style], r = panesOf(q).aisle, { window: w, bars, sill } = q.aisle, pitch = (2 * w.a) / bars.lights, D = DRAW;
+  const lower = (q: Plan, kind: 'mosaic' | 'first' | 'second' | 'weather', made?: NewGlass, when: number = made ? VICTORIAN : WHEN[q.style]) => {
+    const r = panesOf(q).aisle, { window: w, bars, sill } = q.aisle, pitch = (2 * w.a) / bars.lights, D = DRAW;
     if (bars.kind === 'plate') { const eye = eyeOf(q); return add([r.a, r.z0, r.z1, { mosaic: D.mosaic, first: D.medallions, second: D.grisaille, weather: D.weather }[kind], w.a, w.r, w.spring, sill + 0.3, w.a / 2 - 0.02, (w.a / 2) * (w.r / w.a), w.spring - 0.12, p.ruby ? 0 : 1, eye.z, eye.r, seed(), rich], when); }
     const old = { norman: [D.roundels, D.quarries], decorated: [D.bands, D.quarries], perp: [D.canopies, D.canopies], early: [D.roundels, D.quarries] }[q.style];
     return headed(add([r.a, r.z0, r.z1, made ? (made.kind === 'saints' ? D.canopies : D.roundels) : { mosaic: D.mosaicAll, first: old[0], second: old[1], weather: D.weatherAll }[kind], w.a, pitch / 2, w.spring, sill + 0.3, bars.lights, pitch, bars.transoms?.[0] ?? 0, p.ruby ? 1 : 0, bars.transoms?.[1] ?? 0, 0, made ? order.range(1, 40) : seed(), rich], when), w, bars);
@@ -71,12 +74,15 @@ export function picturesOf(p: Plan): Pictures {
     const [first, second] = glass === 'clear' ? [D.quarries, D.quarries] : glass === 'broken' ? [D.mosaicAll, D.quarries] : [old, old], side = (kind: number, red: boolean) => of(ladyPanes(l).side, kind, l.window, l.sill, l.bars, red, glass === 'clear' ? 0.15 : h.range(0.4, 0.9));
     return { sides: [side(first, ruby), side(second, !ruby)], east: of(ladyPanes(l).east, east === 'star' ? D.star : east === 'broken' ? D.mosaicAll : old, l.east, l.low, l.eastBars, false, 1) };
   };
+  const about = () => { const { fresh, year } = p.history.legend, layer = lower(p.arms.quire, 'first', { kind: 'stories', year }, fresh ? VICTORIAN : WHEN[p.arms.quire.style]); designs[layer][designs[layer].length - 1] = LEGEND; return layer; };
   for (const a of ARMS) { const q = p.arms[a]; if (!made.has(q)) made.set(q, { lower: { whole: [lower(q, 'first'), lower(q, 'second')], broken: lower(q, 'mosaic') }, upper: upper(q) }); }
   const by = <T>(f: (a: Arm) => T) => Object.fromEntries(ARMS.map((a) => [a, f(a)])) as Record<Arm, T>, { nave, quire, crossing } = p.arms, newIn: Arm = nave.style === 'norman' && quire.style !== 'norman' ? 'quire' : 'nave';
   const { glass, saint } = p.history, local = localSaint(saint), rest = (Object.keys(SAINTS) as Saint[]).filter((s) => !['Peter', 'Paul', 'Virgin', local].includes(s)).map((s) => [order.next(), s] as const).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
   return {
     designs, maps, mapOf, heads, arms: familiesOf(p.salt).map((f) => armsInGlass(f.arms)), newIn, /* Mary is always the third: glass.wgsl gives her a blue mantle. */ saints: ['Peter', local, 'Virgin', 'Paul', ...rest.slice(0, 6)], lower: by((a) => { const fresh = glass.lower[a]; return { ...made.get(p.arms[a])!.lower, ...(fresh && { victorian: lower(p.arms[a], 'first', fresh) }) }; }), upper: by((a) => made.get(p.arms[a])!.upper), west: end(nave, endOf(nave), p.ruby, false, glass.west), east: end(quire, endOf(quire), p.ruby),
     gable: end(crossing, gableOf(crossing, 'south'), !p.ruby), sisters: end(crossing, gableOf(crossing, 'north'), false, true), weather: p.history.window ? lower(p.arms[newIn], 'weather') : undefined, ...meeting(), lady: hers(),
+    // Last, so that it changes nothing in the others.
+    legend: about(),
   };
 }
 

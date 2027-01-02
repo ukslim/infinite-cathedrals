@@ -93,6 +93,8 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     spots['new window'] = { from: [s * 7.0, bayAt(p, bay) - 1.0], at: [s * p.aisle.glass, bayAt(p, bay), 4.7], zoom: 1.05 };
   }
 
+  // The saint of the place has one in the quire, on the north side if the new one leaves it free.
+  { const bay = p.reach + 1, side = pictures.weather !== undefined && modern[0] === bay && modern[1] === 1 ? 0 : 1, s = side ? -1 : 1, y = bayAt(p, bay); at(bay).windows[side] = pictures.legend; spots['saint\u2019s window'] = { from: [s * 6.9, y - 1.0], at: [s * p.aisle.glass, y, 4.7], zoom: 1.05 }; }
   { const { victorian } = pictures.lower.nave; if (victorian !== undefined) { const near = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5].filter((bay) => Math.abs(bay) <= p.reach).flatMap((bay) => [0, 1].map((side) => ({ bay, side }))); let it = near.find(({ bay, side }) => at(bay).windows[side] === victorian);
     if (!it) at((it = near.find(({ bay, side }) => at(bay).windows[side] !== pictures.weather)!).bay).windows[it.side as 0 | 1] = victorian; const s = it.side ? -1 : 1, y = bayAt(p, it.bay); spots['victorian window'] = { from: [s * 6.9, y - 1.1], at: [s * p.aisle.glass, y, 4.7], zoom: 1.05 }; } }
 

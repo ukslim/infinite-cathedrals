@@ -13,7 +13,7 @@ struct Design {
 }
 @group(0) @binding(0) var<uniform> D: Design;
 @group(0) @binding(3) var openings: texture_2d<f32>; // see `cellsOf` in rose.ts, and `headMap` in openings.ts
-/** Cartoons of saints, one to a layer, and after them those of the 28 stories, two to a layer (`glass/cartoon.ts`). */
+/** Cartoons of saints, one to a layer, and after them those of the 40 stories, two to a layer: 28 for any window, and 12 of the saint of the place for a window of its own (`glass/cartoon.ts`). */
 @group(0) @binding(4) var cartoons: texture_2d_array<f32>;
 /** Distance to the nearest iron bar. Windows told in panels have theirs between the panels. */
 var<private> iron: f32 = 9.0;
@@ -163,7 +163,7 @@ fn saint(p: vec2f, high: f32, which: f32, id: vec2f, red: bool, when: f32) -> ve
 }
 /** A scene of a story. m runs from -1 to 1 over its square, `half` metres each way. What is beyond the square goes on as it was at its edge. */
 fn scene(m: vec2f, half: f32, which: f32, when: f32) -> vec4f {
-  var d = Drawn(0u, 1.0, 0.0, 9.0); let n = i32(which) % 28;
+  var d = Drawn(0u, 1.0, 0.0, 9.0); let n = select(i32(which) % 28, 28 + (i32(which) - 28) % 12, D.more.y > 27.5);
   if (D.more.z > 0.5) { let lower = f32(n & 1) * 0.5; d = cartoon(m * vec2f(0.5, -0.5) + 0.5, i32(D.more.z) + n / 2, lower, lower + 0.5, half / 256.0); }
   let id = vec2f(f32(n), 5.0); var c = stuff(d.code, vec3f(0.5), vec3f(0.5), id, select(0.0, 3.0, when > 2.5)); var edge = d.edge;
   if (d.code == 0u || d.code == 12u) {
@@ -206,7 +206,7 @@ fn fourLobes(p: vec2f) -> f32 {
 fn storied(q: vec2f, inside: f32, half: f32, i: f32) -> vec3f {
   let when = D.more.x; let modern = when > 2.5; let b = clamp(half * select(0.24, 0.34, modern), 0.05, select(0.2, 0.3, modern)); let around = D.sub.w > 0.5;
   if (-inside < b) { iron = abs(fract(q.y / 0.8) - 0.5) * 0.8; return leafage(-inside, select(q.y, q.x, q.y < b && -inside > q.y - 0.001), b, when); }
-  let h = half - b; let cols = max(1.0, round(2.0 * h / select(0.86, 1.3, modern))); let w = 2.0 * h / cols; var tall = w * select(1.0, 1.12, cols < 1.5); let room = straight - b + half * select(0.3, 0.85, cols < 1.5); let fits = max(1.0, round(room / tall)); if (straight > 0.0) { tall = room / fits; }
+  let h = half - b; /* A window of one light has to hold many of the saint's stories. */ let crowded = D.more.y > 27.5 && D.rect.w > 9.5 && D.sub.x < 1.5; let cols = max(select(1.0, 2.0, crowded), round(2.0 * h / select(0.86, 1.3, modern))); let w = 2.0 * h / cols; var tall = w * select(1.0, 1.12, cols < 1.5); let room = straight - b + half * select(0.3, 0.85, cols < 1.5); let fits = max(1.0, round(room / tall)); if (straight > 0.0) { tall = room / fits; }
   let g = vec2f((q.x + h) / w, (q.y - b) / tall); let cell = floor(g); let m = (fract(g) - 0.5) * vec2f(w, tall);
   iron = (0.5 - abs(fract(g.y) - 0.5)) * tall; if (cols > 1.5) { iron = min(iron, (0.5 - abs(fract(g.x) - 0.5)) * w + step(h - 0.01, abs(q.x))); }
   let kind = i32(floor(rnd(vec2f(3.0, 3.0), 51.0) * 2.999)); let odd = ((i32(cell.x) + i32(cell.y) + i32(i)) & 1) == 1; let R = min(w, tall) * 0.475; let rows = select(max(1.0, floor((D.rect.z - D.arch.w) / tall)), fits, straight > 0.0);

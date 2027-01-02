@@ -9,11 +9,12 @@ import { bar, between, curve, less, oval, plus, round, turn, unit, type P2 } fro
 import { JESUS, Stage, type Scene } from '../stations/story';
 
 type Dye = NonNullable<Piece['dye']>;
-const CHRIST: Dress = { ...JESUS, head: 'bare' }, MARY: Dress = { who: 'mary', head: 'veil', mantle: true, halo: 'plain' }, OLD: Dress = { who: 'man', beard: true, long: true, mantle: true }, ANGEL: Dress = { who: 'man', beard: false, long: true, halo: 'plain' };
+const CHRIST: Dress = { ...JESUS, head: 'bare' }, MARY: Dress = { who: 'mary', head: 'veil', mantle: true, halo: 'plain' }, OLD: Dress = { who: 'man', beard: true, long: true, mantle: true };
+export const ANGEL: Dress = { who: 'man', beard: false, long: true, halo: 'plain' };
 
 /** The same person in other colours. */
 function dyed(f: Figure, robe?: Dye, mantle?: Dye, hair?: Dye): Figure { for (const q of f.all()) { if (robe && q.part === 'robe') q.dye = robe; if (mantle && q.part === 'mantle') q.dye = mantle; if (hair && q.part === 'hair') q.dye = hair; } return f; }
-class Loft extends Stage {
+export class Loft extends Stage {
   one(dye: Dye, shape: P2[][], folds: P2[][] = [], lines: P2[][] = []): Piece { return { ...this.thing('cloth', shape, folds), lines, dye }; }
   crown(f: Figure, k = 0.7) { const u = unit(less(f.crown, f.neck)), n: P2 = [u[1], -u[0]], at = (x: number, y: number): P2 => plus(plus(f.crown, n, x * k), u, (y - 0.03) * k); this.put(this.one('yellow', [[at(-0.05, -0.012), at(-0.058, 0.05), at(-0.03, 0.022), at(0, 0.06), at(0.03, 0.022), at(0.058, 0.05), at(0.05, -0.012)]], [[at(-0.048, 0.004), at(0.048, 0.004)]])); }
   /** Two wings from the shoulders, each of three rows of feathers; `s` is the way the angel looks. */
@@ -52,7 +53,7 @@ class Loft extends Stage {
   staff(a: P2, b: P2, crook = false) { const u = unit(less(b, a)), n: P2 = [u[1], -u[0]]; this.put(this.one('wood', [bar(a, b, 0.024), ...(crook ? [ribbon(curve([b, plus(plus(b, u, 0.05), n, 0.012), plus(plus(b, u, 0.06), n, 0.045), plus(plus(b, u, 0.025), n, 0.06)]), 0.022)] : [])])); }
   man(d: Dress, p: Omit<Pose, 'id'>, robe?: Dye, mantle?: Dye, hair?: Dye) { return dyed(this.person(d, p), robe, mantle, hair); }
 }
-const stand = (x: number, hands: Pose['hands'], face: number, more: Partial<Pose> = {}): Omit<Pose, 'id'> => ({ hip: [x, 0.345], lean: 0, face, hands, feet: [[x + 0.045 * (face || 1), 0.02], [x - 0.05 * (face || 1), 0.02]], ...more });
+export const stand = (x: number, hands: Pose['hands'], face: number, more: Partial<Pose> = {}): Omit<Pose, 'id'> => ({ hip: [x, 0.345], lean: 0, face, hands, feet: [[x + 0.045 * (face || 1), 0.02], [x - 0.05 * (face || 1), 0.02]], ...more });
 
 const TALES: ((s: Loft, g: Rng) => { reads: string; focus?: Scene['focus'] })[] = [
   // Adam and Eve.

@@ -12,6 +12,7 @@ import { stream, type Rng } from '../rng';
 import type { Piece } from '../stations/figure';
 import { blur, distance } from '../stations/raster';
 import { COUNT as STATIONS, sceneOf } from '../stations/story';
+import { deedOf, MIRACLES, type Kind } from './miracles';
 import { COUNT as TALES, taleOf } from './tales';
 
 /** Four bytes to a point: the glass (`GLASS`), light (0 dark to 255 clear), painted line (255 black), and distance from the nearest lead in eighths of a point. */
@@ -68,11 +69,11 @@ function dyeOf(q: Piece, crowd: Dye[]): number {
 const spanOf = (all: [number, number][], k: 0 | 1): [number, number] => { let lo = Infinity, hi = -Infinity; for (const p of all) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); } return [lo, hi]; };
 /** How large the cartoon of a scene is, each way. */
 export const SCENE = 512;
-/** How many stories the glaziers know: the fourteen Stations, and after them the older ones of `tales.ts`. */
-export const STORIES = STATIONS + TALES;
+/** How many stories the glaziers know: the fourteen Stations, and after them the older ones of `tales.ts` and the saint of the place. */
+export const STORIES = STATIONS + TALES + MIRACLES;
 /** Story `n`, as it would be drawn about the year 1200: large hands and heads, few folds, and everybody on a strip of grass with hills of blue behind. */
-export function story(g: Rng, n: number): Cartoon {
-  const w = SCENE, h = SCENE, size = w * h, hand = { head: 1.16, slim: 0.94, hands: 1.35, folds: 1.3 }, { far, pieces } = n < STATIONS ? sceneOf(n, hand, g) : taleOf(n - STATIONS, hand, g), own = pieces.filter((q) => q.part !== 'ground' && !q.spread).flatMap((q) => q.shape.flat()), [x0, x1] = spanOf(own, 0), [y0, y1] = spanOf(own, 1), k = w / (Math.max(x1 - x0, y1 - y0) * 1.08), ox = w / 2 - ((x0 + x1) / 2) * k, oy = h * 0.965 + y0 * k, at = ([x, y]: [number, number]): [number, number] => [ox + x * k, oy - y * k];
+export function story(g: Rng, n: number, kind: Kind = 'bishop'): Cartoon {
+  const w = SCENE, h = SCENE, size = w * h, hand = { head: 1.16, slim: 0.94, hands: 1.35, folds: 1.3 }, { far, pieces } = n < STATIONS ? sceneOf(n, hand, g) : n < STATIONS + TALES ? taleOf(n - STATIONS, hand, g) : deedOf(n - STATIONS - TALES, kind, hand, g), own = pieces.filter((q) => q.part !== 'ground' && !q.spread).flatMap((q) => q.shape.flat()), [x0, x1] = spanOf(own, 0), [y0, y1] = spanOf(own, 1), k = w / (Math.max(x1 - x0, y1 - y0) * 1.08), ox = w / 2 - ((x0 + x1) / 2) * k, oy = h * 0.965 + y0 * k, at = ([x, y]: [number, number]): [number, number] => [ox + x * k, oy - y * k];
   const near = Math.round(h * 0.88), part = new Uint8Array(size), whose = new Int16Array(size).fill(-1), line = new Float32Array(size), crowd = (['ruby', 'grass', 'yellow', 'murrey', 'clear'] as Dye[]).map((d) => [g.next(), d] as const).sort((a, b) => a[0] - b[0]).map(([, d]) => d), list = [...far.filter((q) => q.part === 'ground'), ...pieces];
   list.forEach((q, i) => {
     const dye = dyeOf(q, crowd), mine: number[] = [];
@@ -103,7 +104,7 @@ export const layersOf = (saints: number) => saints + STORIES / 2;
 /** Layer `n`, ready for the chip: a saint, or two scenes one above the other. Phones get them at half the size. */
 export function sheetOf(salt: string, saints: Saint[], n: number, lean: boolean): Uint8Array<ArrayBuffer> {
   const { w, h } = TALL; let data: Uint8Array<ArrayBuffer>;
-  if (n < saints.length) ({ data } = saintly(stream(salt, 'glass', saints[n]), saints[n])); else { data = new Uint8Array(w * h * 4); for (const k of [0, 1]) data.set(story(stream(salt, 'glass', 'scene', (n - saints.length) * 2 + k), (n - saints.length) * 2 + k).data, k * w * (h / 2) * 4); }
+  if (n < saints.length) ({ data } = saintly(stream(salt, 'glass', saints[n]), saints[n])); else { data = new Uint8Array(w * h * 4); for (const k of [0, 1]) data.set(story(stream(salt, 'glass', 'scene', (n - saints.length) * 2 + k), (n - saints.length) * 2 + k, /* the saint of the place comes second */ saints[1] as Kind).data, k * w * (h / 2) * 4); }
   if (!lean) return data;
   const small = new Uint8Array(data.length / 4); for (let y = 0; y < h / 2; y++) for (let x = 0; x < w / 2; x++) { const o = (y * w * 2 + x * 2) * 4, to = (y * (w / 2) + x) * 4; small[to] = data[o]; for (let c = 1; c < 4; c++) small[to + c] = (data[o + c] + data[o + 4 + c] + data[o + w * 4 + c] + data[o + w * 4 + 4 + c]) >> 2; }
   return small;

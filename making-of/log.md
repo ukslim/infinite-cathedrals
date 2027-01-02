@@ -437,3 +437,11 @@ Five buildings side by side, eight views of each, showed nothing broken, but the
 - `60-altar-1-red-scrolls`: scrolls with red mouths. Brass has a number that says which kind it is, and the scrolls had been given the one for organ pipes. Gilded scrolls on the thrones had the same fault, and nobody had noticed.
 - `60-altar-2-prawns`: palm branches made of the leaves that grow on gables. They are now made of their own leaves, along a stalk.
 - `60-altar-3-riddels`, `60-altar-4-ciborium`, `60-altar-5-classical`
+
+### The saint of the place
+Every cathedral here is named after a saint of its own, an abbess or a bishop hardly anybody has heard of, and nothing in the building told their story. At York and Canterbury there are windows that do. Now one window in the quire has twelve pictures: crossing the sea, the crook, bread, the building of the church, a blind man, the death; then the crutches left at the shrine, a ship, a falling mason, a prisoner, a child in a well, a dream.
+- Real lives of such saints were written long afterwards, copied from each other. So one set of twelve serves for all of them, which is how it was done. Only Sidwell, killed with a scythe, has two of her own.
+- `61-saint-0-first-cartoons`: almost right at the first drawing. Feet hung out below the clouds, and the saint in the sky just missed the foot of the mason he was supposed to have caught.
+- The saint is in the same colours in every picture. Medieval glaziers did that too, and for the same reason: one finds them at once from the floor.
+- A Norman window had room for two of the twelve. Its frames are now half as wide, in two columns: `61-saint-2-norman-window`.
+- `61-saint-1-in-the-quire`

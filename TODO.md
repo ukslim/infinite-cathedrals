@@ -30,6 +30,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Norman chapter houses**, in about one building in seven.
 - **The heads of windows**: each opening in the stonework has a picture of its own, and the circles are better placed.
 - **High altars that differ**: oak columns with a gilded sun, a marble canopy, or curtains between posts with angels on them.
+- **The window of the local saint** in the quire: twelve pictures of a life and its miracles.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -75,7 +76,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
 | 32 | **More high altars** | Small | Three new kinds are built, see Done. Left over: a back of mosaic, and a painted panel with wings |
-| 31 | **More for the glass** | Medium | Fourteen older stories are done, and glass cut to fit the stonework at the heads of windows. Still to do: miracles, and the life of the saint of the place |
 
 ### Polish
 
@@ -122,6 +122,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 31, second part: a picture for every opening in the head of a window, with the families' arms, and better tracery round them | `c26e3a4` |
 | 24: speed measured in every room with the graphics chip idle: 4 to 12 ms a frame at 1920×1080, the quire 8 to 10, the chapter house and Lady Chapel 5 to 6. 16: the stutter after loading is gone, but for five late frames on a first visit, while shaders are compiled | `6995149` |
 | 32, first part: high altars that differ. Half the buildings keep the wall of niches; the others have oak with columns and a pediment, a marble canopy on four columns, or curtains between gilded posts with angels | `45ea1f5` |
+| 31: the life and miracles of the saint of the place, in a window of the quire. With it item 31, more for the glass, is done: older stories, glass cut to fit the stonework, and now this | not committed yet |
 | 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |

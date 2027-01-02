@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { GLASS, layersOf, saintly, SCENE, sheetOf, story, TALL } from '../src/glass/cartoon';
+import { GLASS, layersOf, saintly, SCENE, sheetOf, STORIES, story, TALL } from '../src/glass/cartoon';
 import { closest, holds, wider } from '../src/nave/glazier';
 import { armsInGlass, familiesOf } from '../src/nave/families';
 import { headMap, headOf } from '../src/nave/openings';
@@ -8,6 +8,7 @@ import { furnish } from '../src/nave/furnish';
 import { historyOf } from '../src/nave/history';
 import { planOf } from '../src/nave/plan';
 import { SAINTS, type Saint } from '../src/nave/saintly';
+import { DEEDS, deedOf, MIRACLES } from '../src/glass/miracles';
 import { COUNT, NAMES, taleOf } from '../src/glass/tales';
 import { eyeOf } from '../src/nave/works';
 import { DRAW, picturesOf, type Pane } from '../src/nave/windows';
@@ -42,7 +43,19 @@ test('the older tales have people in them, all of them sound shapes, and each ca
 test('a window full of stories begins where a tale begins', () => {
   const tells: number[] = [DRAW.mosaic, DRAW.medallions, DRAW.mosaicAll, DRAW.roundels], begun = new Set<number>();
   for (const salt of SALTS) for (const d of picturesOf(planOf(salt)).designs) if (tells.includes(d[3])) begun.add(d[17]);
-  expect([...begun].sort((a, b) => a - b)).toEqual([0, 14, 21]);
+  expect([...begun].sort((a, b) => a - b)).toEqual([0, 14, 21, 28]);
+});
+test('the saint of the place has twelve stories, whoever it is, and is seen in all but one', () => {
+  const told = new Set<string>(); expect(DEEDS.length).toBe(MIRACLES); expect(STORIES).toBe(28 + MIRACLES); expect(STORIES % 2).toBe(0);
+  for (const kind of ['bishop', 'abbot', 'abbess', 'Sidwell'] as const) for (let n = 0; n < MIRACLES; n++) {
+    const said = `${DEEDS[n]}, ${kind}`, t = deedOf(n, kind, { head: 1.1, slim: 0.94, hands: 1.3, folds: 1 }, stream('deed', n)); told.add(t.reads);
+    for (const q of t.pieces) for (const line of [...q.shape, ...(q.lines ?? [])]) for (const [x, y] of line) expect(Number.isFinite(x) && Number.isFinite(y), said).toBe(true);
+    const { data } = story(stream('glass', n), 28 + n, kind); if (DEEDS[n] !== 'The shrine') expect(count(data, GLASS.halo), said).toBeGreaterThan(250); /* there the saint is inside */ expect(count(data, GLASS.skin), said).toBeGreaterThan(400); for (let x = 0; x < SCENE; x++) expect([0, GLASS.blue, GLASS.sky], `${said}, top`).toContain(data[x * 4]);
+  }
+  expect(told.size).toBe(MIRACLES + 2); // Sidwell's purse and scythe
+}, 30000);
+test('one window in the quire tells them, and the history says so', () => {
+  for (const salt of SALTS) { const p = planOf(salt), { bays, spots, pictures } = furnish(p), having = bays.flatMap((b) => b.windows).filter((w) => w === pictures.legend); expect(having.length, salt).toBe(1); expect(spots['saint\u2019s window'].at[1], salt).toBeGreaterThan(p.cross.y + p.cross.half); expect(p.history.events.some((e) => e.see === 'saint\u2019s window' && e.text.includes(p.history.saint)), salt).toBe(true); }
 });
 test('the sheets that go to the chip have the size it expects', () => {
   const { saints } = picturesOf(planOf('wells')); expect(new Set(saints).size).toBe(saints.length);
