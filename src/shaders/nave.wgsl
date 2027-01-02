@@ -519,6 +519,8 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     case 30u: { return woven(in, n, px); }
     case 31u: { return fresco(in, n, px, foot); }
     case 32u: { return brassed(in, n, px, foot); }
+    case 34u: { return tempera(in, n, px, foot); }
+    case 35u: { return cubes(in, n, px, foot); }
     case 33u: { let trod = rubbed(p, in.wear); let cut = lettering(in, foot) * (1.0 - 0.7 * trod); let b = trodden(p, n, px, trod); if (cut > 0.5) { return Surface(mix(b.colour * 0.25, vec3f(0.016, 0.013, 0.01), cut), 0.6, n); } return Surface(b.colour * (1.0 - cut), b.rough, b.n); }
     default: {}
   }

@@ -14,6 +14,7 @@ import probeCode from '../shaders/probes.wgsl?raw';
 import glassCode from '../shaders/glass.wgsl?raw';
 import naveCode from '../shaders/nave.wgsl?raw';
 import carvedCode from '../shaders/carved.wgsl?raw';
+import giltCode from '../shaders/gilt.wgsl?raw';
 import pavementCode from '../shaders/pavement.wgsl?raw';
 import postCode from '../shaders/post.wgsl?raw';
 import { END_DEPTH, gableOf, panesOf } from './build';
@@ -24,6 +25,7 @@ import { studio } from '../stations/studio';
 import { overridesOf } from '../overrides';
 import { orderOf } from './hang';
 import { LIME } from '../glass/fresco';
+import { GOLD } from '../glass/gilt';
 import { drawBoard, drawLettering, PAGE, PANEL } from './inscriptions';
 import { eastEnd, farFromCrossing, PLACES, turned, type MeshName, type Part, type Room } from './layout';
 import { Pages, PAGES } from './pages';
@@ -128,7 +130,7 @@ export class Nave {
   }
   /** Shaders are the same for every salt, so they are made once. */
   static async pipes(d: GPUDevice, l: ReturnType<typeof Nave.layouts>, screen: GPUTextureFormat): Promise<Shaders> {
-    const sources = new Map<GPUShaderModule, string>(), module = (label: string, ...code: string[]) => { const m = d.createShaderModule({ label, code: code.join('\n') }); sources.set(m, code.join('\n')); return m; }, light = module('nave', stoneCode, lightCode, pavementCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
+    const sources = new Map<GPUShaderModule, string>(), module = (label: string, ...code: string[]) => { const m = d.createShaderModule({ label, code: code.join('\n') }); sources.set(m, code.join('\n')); return m; }, light = module('nave', stoneCode, lightCode, pavementCode, giltCode, naveCode), carved = module('carved', stoneCode, lightCode, carvedCode), film = module('post', stoneCode, lightCode, postCode), paint = module('glass', stoneCode, glassCode), flood = module('flood', floodCode), probes = module('probes', stoneCode, lightCode, probeCode);
     /** Only the switches that an entry point uses: see `overridesOf`. */
     const switches = (m: GPUShaderModule, entryPoint: string, all: Record<string, number>) => { const used = overridesOf(sources.get(m)!, entryPoint); return { module: m, entryPoint, constants: Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k))) }; };
     const lay = (...g: GPUBindGroupLayout[]) => d.createPipelineLayout({ bindGroupLayouts: g }), depth = (format = DEPTH): GPUDepthStencilState => ({ format, depthCompare: 'greater-equal', depthWriteEnabled: true });
@@ -322,7 +324,7 @@ export class Nave {
     this.lettering = d.createTexture({ size: [...held, rows], mipLevelCount: 9, format: 'r8unorm', usage: use });
     this.painting = d.createTexture({ size: [PANEL, PANEL, sets], mipLevelCount: 8, format: 'rgba8unorm-srgb', usage: use });
     this.pages = [new Pages(rows, this.furniture.written, (i, slot) => { drawLettering(page, letterings[i]); if (lean) small.getContext('2d')!.drawImage(page, 0, 0, ...held); d.queue.copyExternalImageToTexture({ source: lean ? small : page }, { texture: this.lettering, origin: [0, 0, slot] }, held); this.shrink(this.lettering, slot, 9, 'shrinkLetters'); }),
-      new Pages(sets, this.furniture.hung, (i, slot) => { const board = boards[i]; if (board.kind === 'fresco' || board.kind === 'brass') { this.fresco(i, slot, board.kind === 'brass' ? [255, 0, 0, 255] : [...LIME, 255]); return; } drawBoard(panel, board); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, slot] }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); })];
+      new Pages(sets, this.furniture.hung, (i, slot) => { const board = boards[i]; if (board.kind === 'fresco' || board.kind === 'brass' || board.kind === 'gilt') { this.fresco(i, slot, board.kind === 'brass' ? [255, 0, 0, 255] : board.kind === 'gilt' ? [...GOLD, 255] : [...LIME, 255]); return; } drawBoard(panel, board); d.queue.copyExternalImageToTexture({ source: panel }, { texture: this.painting, origin: [0, 0, slot] }, [PANEL, PANEL]); this.shrink(this.painting, slot, 8); })];
   }
   /** A piece of a mural or a brass is drawn by a mason, and is bare plaster or stone until it comes. By then the visitor may have gone elsewhere, and its place been given away. */
   private fresco(i: number, slot: number, blank: number[]) {

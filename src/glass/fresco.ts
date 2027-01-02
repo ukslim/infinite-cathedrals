@@ -33,6 +33,11 @@ function drawing(salt: string, what: Saint | number): Drawing {
   const d = distance(out, c.w, c.h), deep = distance(out.map((v) => 1 - v), c.w, c.h); for (let o = 0; o < n; o++) edge[o] = Math.min(out[o] ? d[o] - 0.5 : 0.5 - deep[o], c.data[o * 4 + 3] / 8 - 1.3);
   const made = { ...c, edge }; kept.set(key, made); if (kept.size > 3) kept.delete(kept.keys().next().value!); return made;
 }
+/** A subject's drawing, and where a point of the picture is in it, with how much of the picture one point of that covers. */
+export function insideOf(salt: string, s: Subject) {
+  const d = drawing(salt, s.what), tall = typeof s.what === 'string', scale = tall ? s.high * (1 / 1.78) : s.high / SCENE;
+  return { s, d, tall, scale, at: (x: number, z: number): [number, number, number] => (tall ? [((x - s.x) / scale - TALL.x0) / TALL.metre, TALL.h - ((z - s.z) / scale - TALL.y0) / TALL.metre, TALL.metre * scale] : [(x - s.x + s.high / 2) / scale, SCENE - (z - s.z) / scale, scale]) };
+}
 /** How far lines are from each point is kept with the colours, in points, from -4 to 4: so the shader can draw them sharp at any distance. */
 export const REACH = 4;
 /** Of somebody of ordinary height. */
@@ -40,18 +45,16 @@ const HALO = { y: 1.6, r: 0.175 };
 /** Paints one piece, `size` points each way. */
 export function fresco(salt: string, f: Fresco, size: number): Uint8Array<ArrayBuffer> {
   const { wide, high, across, up, part: [i, j], river, ground } = f, data = new Uint8Array(size * size * 4), w = wide / across, h = high / up, mx = w / size, mz = h / size, unit = Math.max(mx, mz), n = noiseOf(Math.round(f.seed * 9973)), border = Math.min(0.13, wide * 0.05);
-  const all = f.subjects.map((s) => { const d = drawing(salt, s.what), tall = typeof s.what === 'string', scale = tall ? s.high * (1 / 1.78) : s.high / SCENE; return { s, d, tall, scale }; });
+  const all = f.subjects.map((s) => insideOf(salt, s));
   const scenes = all.filter((q) => !q.tall).map(({ s }) => ({ x0: s.x - s.high / 2, x1: s.x + s.high / 2, z0: s.z, z1: s.z + s.high }));
-  /** Where a point of the wall is in a drawing, and how much of the wall one point of that covers. */
-  const inside = ({ s, tall, scale }: (typeof all)[number], x: number, z: number): [number, number, number] => (tall ? [((x - s.x) / scale - TALL.x0) / TALL.metre, TALL.h - ((z - s.z) / scale - TALL.y0) / TALL.metre, TALL.metre * scale] : [(x - s.x + s.high / 2) / scale, SCENE - (z - s.z) / scale, scale]);
   /** How far the wall is clear round a point: a flower is painted whole or not at all. */
   const gaps = new Map<string, boolean>(), clear = (x: number, z: number, r: number): boolean => { const key = `${x.toFixed(2)}/${z.toFixed(2)}`; let ok = gaps.get(key); if (ok !== undefined) return ok; ok = Math.min(x, wide - x, z, high - z) > border + 0.05 + r && !(river && z < 0.62 + r) && scenes.every((q) => Math.min(Math.abs(x - q.x0), Math.abs(x - q.x1)) > r + 0.03 && Math.min(Math.abs(z - q.z0), Math.abs(z - q.z1)) > r + 0.03);
-    for (const q of all) for (let k = 0; ok && k < 9; k++) { const t = k * 0.785, [u, v] = inside(q, x + (k < 8 ? Math.cos(t) * r : 0), z + (k < 8 ? Math.sin(t) * r : 0)); if (u > 1 && v > 1 && u < q.d.w - 2 && v < q.d.h - 2) { const code = q.d.data[(Math.floor(v) * q.d.w + Math.floor(u)) * 4]; if (code && code !== GLASS.blue) ok = false; } if (q.tall && Math.hypot((x - q.s.x) / q.scale, (z - q.s.z) / q.scale - HALO.y) < HALO.r + r / q.scale) ok = false; }
+    for (const q of all) for (let k = 0; ok && k < 9; k++) { const t = k * 0.785, [u, v] = q.at(x + (k < 8 ? Math.cos(t) * r : 0), z + (k < 8 ? Math.sin(t) * r : 0)); if (u > 1 && v > 1 && u < q.d.w - 2 && v < q.d.h - 2) { const code = q.d.data[(Math.floor(v) * q.d.w + Math.floor(u)) * 4]; if (code && code !== GLASS.blue) ok = false; } if (q.tall && Math.hypot((x - q.s.x) / q.scale, (z - q.s.z) / q.scale - HALO.y) < HALO.r + r / q.scale) ok = false; }
     gaps.set(key, ok); return ok; };
   for (let b = 0; b < size; b++) for (let a = 0; a < size; a++) {
     const x = (i + (a + 0.5) / size) * w, z = (j + 1 - (b + 0.5) / size) * h; let c: RGB = LIME, line = 9, taken = false, near = 9;
     for (const q of all) {
-      const { s, d, tall, scale } = q, [u, v, per] = inside(q, x, z);
+      const { s, d, tall, scale } = q, [u, v, per] = q.at(x, z);
       if (tall) { const r = Math.hypot((x - s.x) / scale, (z - s.z) / scale - HALO.y); if (r < HALO.r) { c = r > HALO.r - 0.022 ? RED : OCHRE; taken = true; near = 0; line = (Math.min(Math.abs(r - HALO.r), Math.abs(r - HALO.r + 0.022)) * scale - 0.0045) / unit; } }
       if (u < 1 || v < 1 || u > d.w - 2 || v > d.h - 2) continue;
       // Colours from the nearest point, and distances smoothly from four.

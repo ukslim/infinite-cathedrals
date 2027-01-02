@@ -15,6 +15,7 @@ import { buildCorner, buildGarth, buildSlype, buildWalk, buildWalkPier, shutGate
 import { buildCrossing, buildFree, buildJunction } from './cross';
 import { buildFont } from './font';
 import { furnish, type Furniture } from './furnish';
+import { gilt } from '../glass/gilt';
 import { PANEL } from './inscriptions';
 import { layout, type MeshName, type Part, turned } from './layout';
 import { buildLadyBay, buildLadyEast, buildLadyWest } from './lady';
@@ -89,7 +90,7 @@ export function mapAir(p: Plan, a: Air, shells: Partial<Record<MeshName, Shell>>
 }
 
 let last: Plan | undefined, inside: { p: Plan; crowd: number; f: Furniture } | undefined;
-const paintWall = ({ boards }: Furniture, salt: string, name: number) => { const f = boards[name]; if (f.kind === 'brass') return brass(salt, f, PANEL); if (f.kind !== 'fresco') throw new Error(`Board ${name} is painted on the page`); return fresco(salt, f, PANEL); };
+const paintWall = ({ boards }: Furniture, salt: string, name: number) => { const f = boards[name]; if (f.kind === 'brass') return brass(salt, f, PANEL); if (f.kind === 'gilt') return gilt(salt, f, PANEL); if (f.kind !== 'fresco') throw new Error(`Board ${name} is painted on the page`); return fresco(salt, f, PANEL); };
 const within = (p: Plan, crowd: number) => (inside?.p === p && inside.crowd === crowd ? inside : (inside = { p, crowd, f: furnish(p, crowd) })).f;
 export function fulfil(o: Order): Made<Order['kind']> {
   const p = last?.salt === o.salt ? last : (last = planOf(o.salt));

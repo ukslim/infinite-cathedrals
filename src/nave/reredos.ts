@@ -139,6 +139,46 @@ function classical(p: Plan, b: Builder) {
   o.grid(9, 33, gilt, (i, j) => { const q = i / 8, a = (j / 32) * TAU; return { p: [x - 0.05 - 0.05 * Math.sqrt(1 - q * q * 0.98), Math.cos(a) * q * 0.2, c + Math.sin(a) * q * 0.2], n: unit([-1, Math.cos(a) * q * 0.8, Math.sin(a) * q * 0.8]), u: 0, v: 0, open: 1 }; });
   clad(o, { m: M.oak, layer: g.pick([0, 0, 2]) }, 0.35); b.append(o); rear(b, WALL);
 }
+/** How large the painted panel with wings is, by its middle part, and which way its wings are turned; and where a mosaic begins. */
+export const WINGED = { half: 0.75, high: 1.5, foot: TABLE + 0.17, x: -0.16, turn: 0.42 }, MOSAIC = { foot: 1.86, x: -0.012 };
+/** A line of moulding round something, gilded: across, then up, in a plane turned about an upright line. */
+type Plane = (s: number, z: number, out?: number) => V3;
+const edged = (b: Builder, at: Plane, pts: P2[], k: number) => follow(b, scaled(SLIM, k), pts.map(([s, z]) => at(s, z)), M.brass);
+/** The plane of each part of the winged panel: `s` runs from left to right as one looks at it, across all three, from -1.5 to 1.5. */
+export function leafAt(s: number, z: number, out = 0): { p: V3; n: V3 } {
+  const { half, x, turn } = WINGED, side = Math.sign(s), over = Math.abs(s) - half; if (over <= 0) return { p: [x - out, s, z], n: [-1, 0, 0] };
+  const c = Math.cos(turn), q = Math.sin(turn); return { p: [x - over * q - out * c, side * (half + over * c - out * q), z], n: [-c, -side * q, 0] };
+}
+/** A panel painted on gold, with a wing on each side, in a gilded frame. The paintings themselves are things (`furnish.ts`). */
+function winged(p: Plan, b: Builder) {
+  screen(b); const g = stream(p.salt, 'altar', 'panel'), { half, high, foot } = WINGED, top = foot + high, head = g.pick(['flat', 'gable', 'ogee'] as const), from = b.verts.length, paint = g.int(0, 1);
+  // What it stands on: a low chest of gold with flowers along it.
+  b.block([WINGED.x - 0.03, -half - 0.06, TABLE], [0.0, half + 0.06, foot - 0.03], M.dressed); for (let i = 0; i < 11; i++) flower(b, [WINGED.x - 0.032, lerp(-half, half, (i + 0.5) / 11), (TABLE + foot - 0.03) / 2], 0.05, [-1, 0, 0], M.brass); moulding(b, -half - 0.06, half + 0.06, TABLE + 0.015, 0.4, WINGED.x - 0.03); moulding(b, -half - 0.06, half + 0.06, foot - 0.035, 0.45, WINGED.x - 0.03);
+  for (const part of [-1, 0, 1]) {
+    const l = part ? half + 0.012 : -half, r = part ? 2 * half : half, at = (s: number, z: number, out = 0) => leafAt(part ? part * s : s, z, out).p, n = leafAt(part ? part * 1.1 : 0, 0).n, back = [-n[0], -n[1], 0] as V3;
+    // Board behind, with an edge all round, and a moulded frame in front.
+    const deep = -0.045, face = (out: number, m: V3, z0 = foot - 0.03, z1 = top + 0.03) => { const a = at(l - 0.03, z0, out), c = at(r + 0.03, z0, out); b.rect(a, [c[0] - a[0], c[1] - a[1], 0], [0, 0, z1 - z0], m, M.dressed); }; face(deep, back);
+    for (const s of [l - 0.03, r + 0.03]) { const a = at(s, foot - 0.03), c = at(s, foot - 0.03, deep), e = at(s + (s < (l + r) / 2 ? -1 : 1), 0), o = at(s, 0); b.rect(a, [c[0] - a[0], c[1] - a[1], 0], [0, 0, high + 0.06], unit([e[0] - o[0], e[1] - o[1], 0]), M.dressed); }
+    for (const z of [foot - 0.03, top + 0.03]) { const a = at(l - 0.03, z), c = at(r + 0.03, z), e = at(l - 0.03, z, deep); b.rect(a, [c[0] - a[0], c[1] - a[1], 0], [e[0] - a[0], e[1] - a[1], 0], [0, 0, z > top ? 1 : -1], M.dressed); }
+    const box = (d: number): P2[] => [[l - d, foot - d], [l - d, top + d], [r + d, top + d], [r + d, foot - d], [l - d, foot - d]]; edged(b, at, box(0.014), 1.1); edged(b, at, box(-0.006), 0.45);
+    // Tracery over the head of each picture, and a crest on top.
+    const m = (l + r) / 2, w = (r - l) / 2 - 0.02, n_ = part ? 1 : 2; for (let k = 0; k < n_; k++) { const c = m + (n_ > 1 ? (k - 0.5) * w : 0), a = w / n_; const rise = 0.3 * Math.min(1, a / 0.36); for (const s of [-1, 1]) edged(b, (q, z) => at(q, z, 0.006), range(13).map((i): P2 => { const t = i / 12; return [c + s * a * (1 - t), top - rise + rise * 0.82 * Math.sin(t * 1.35)]; }), 0.5); }
+    if (head === 'flat') { const count = Math.round((2 * w) / 0.085); for (let k = 0; k <= count; k++) crocket(b, at(l + ((r - l) * k) / count, top + 0.035, -0.02), [0, 0, 1], n, 0.075, M.brass, 6); }
+    else { const tip = (part ? 0.2 : 0.34) * (head === 'ogee' ? 1.15 : 1), slope = range(17).map((i): P2 => { const t = i / 8 - 1, q = 1 - Math.abs(t); return [m + t * (w + 0.04), top + 0.035 + tip * (head === 'ogee' ? 0.55 * Math.sin((q * Math.PI) / 2) + 0.45 * q ** 4 : q)]; });
+      for (const e of [0, deep]) b.grid(17, 2, M.dressed, (i, j) => ({ p: at(slope[i][0], j ? slope[i][1] : top + 0.02, e), n: e ? back : n, u: 0, v: 0, open: 0.95 })); edged(b, at, slope, 0.9); for (let k = 1; k < 16; k += 2) if (k !== 7 && k !== 9) crocket(b, at(slope[k][0], slope[k][1], -0.01), unit([0, Math.sign(k - 8) * (part || 1) * 0.5, 0.85]), n, 0.08, M.brass, 6);
+      flower(b, at(m, top + 0.035 + tip * 0.36, 0.005), tip * 0.26, n, M.brass); crocket(b, at(m, top + 0.02 + tip, -0.01), [0, 0, 1], n, 0.15, M.brass, 8); }
+  }
+  for (let i = from; i < b.verts.length; i++) if (b.mats[i] === M.dressed) { b.mats[i] = M.limned; b.verts[i].layer = paint ? 4 : 5; }
+}
+/** A wall covered with mosaic, over a lining of marble, in a frame of stone. */
+function mosaic(p: Plan, b: Builder, board: Board) {
+  const g = stream(p.salt, 'altar', 'cubes'), { foot } = MOSAIC, top = foot + 2, body = g.pick([M.alabaster, M.dressed]); b.rect([0, -W, 0], [0, 2 * W, 0], [0, 0, WALL], [-1, 0, 0], M.dressed); rear(b, WALL);
+  // Slabs of marble below, pale ones and dark by turns.
+  const n = 12, step = (2 * W) / n; for (let i = 0; i < n; i++) { const y = -W + i * step; b.rect([-0.014, y + 0.05, 0.34], [0, step - 0.1, 0], [0, 0, foot - 0.52], [-1, 0, 0], i % 2 ? M.marble : M.alabaster); follow(b, scaled(SLIM, 0.5), onWall([[y + 0.05, 0.34], [y + 0.05, foot - 0.18], [y + step - 0.05, foot - 0.18], [y + step - 0.05, 0.34], [y + 0.05, 0.34]], -0.01), body); }
+  moulding(b, -W, W, 0.3, 1.1); moulding(b, -W, W, foot - 0.05, 1.3); moulding(b, -W, W, top + 0.02, 1.0); cresting(b, -0.03, -W + 0.03, W - 0.03, top + 0.12, 0.2);
+  for (const s of [-1, 1]) { b.block([-0.1, s > 0 ? W - 0.1 : -W, 0], [0, s > 0 ? W : -W + 0.1, top + 0.1], body); pinnacle(b, [-0.05, s * (W - 0.05), top + 0.1], 0.05, 0.2, 0.45); }
+  board(b, 1.28, TABLE + 0.04, TABLE + 0.38);
+}
 /** Puts a gilded board on the altar: its half-width, and from where to where. */
 export type Board = (b: Builder, half: number, z0: number, z1: number) => void;
-export const REREDOS: Record<Exclude<Plan['history']['altar']['kind'], 'niches'>, (p: Plan, b: Builder, board: Board) => void> = { riddels, ciborium, classical };
+export const REREDOS: Record<Exclude<Plan['history']['altar']['kind'], 'niches'>, (p: Plan, b: Builder, board: Board) => void> = { riddels, ciborium, classical, winged, mosaic };

@@ -16,7 +16,7 @@ export function choirOf(p: Plan): Choir {
 }
 
 /** The high altar and the carved wall behind it: half its width and its depth, half the width of its middle part; the steps, how far they come forward and half their width; the table; and the rail. */
-export const ALTAR = { half: 4.0, deep: 0.5, middle: 1.42, steps: 3, reach: 2.3, wide: 2.55, table: { near: 0.2, deep: 0.82, half: 1.3, high: 1.0 }, rail: 3.15, railed: 3.45, /** How high the wall behind it is where it has no niches. */ low: 3.98, /** And in any building. */ wall: (p: Plan) => (p.history.altar.kind === 'niches' ? 4.62 : ALTAR.low), /** Whether it has six candles, or two. */ six: (p: Plan) => p.history.altar.restored !== undefined || p.history.altar.kind === 'ciborium' };
+export const ALTAR = { half: 4.0, deep: 0.5, middle: 1.42, steps: 3, reach: 2.3, wide: 2.55, table: { near: 0.2, deep: 0.82, half: 1.3, high: 1.0 }, rail: 3.15, railed: 3.45, /** How high the wall behind it is where it has no niches. */ low: 3.98, /** And in any building. */ wall: (p: Plan) => (p.history.altar.kind === 'niches' ? 4.62 : ALTAR.low), /** Whether it has six candles, or two. */ six: (p: Plan) => p.history.altar.restored !== undefined || p.history.altar.kind === 'ciborium' || p.history.altar.kind === 'mosaic' };
 /** The face of that wall. In a long eastern arm it stands a bay short of the end, with room behind it; in a short one, against the end wall. */
 export const altarAt = (p: Plan) => p.cross.y + p.cross.half + p.cross.quire * p.bay - (p.cross.quire > 3 ? p.bay + ALTAR.deep / 2 : ALTAR.deep + 0.02);
 

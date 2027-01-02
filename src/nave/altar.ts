@@ -103,7 +103,7 @@ function altar(p: Plan, b: Builder) {
   b.rect([-F - 0.03, -half - 0.02, top + 0.004], [deep + 0.02, 0, 0], [0, 2 * half + 0.04, 0], [0, 0, 1], M.cloth); for (const v of b.verts.slice(-4)) v.layer = 4;
   for (const s of [-1, 1]) b.grid(17, 7, M.cloth, (i, j) => { const q = i / 16, v = j / 6, wave = 0.016 * v * Math.sin(q * 16 + s); return { p: [lerp(-F - 0.03, -near - 0.01, q), s * (half + 0.022 + wave), top + 0.004 - v * 0.62], n: unit([-0.25 * v * Math.cos(q * 16 + s), s, 0]), u: q * deep, v: v * 0.62, open: 0.95, layer: 4 }; });
   // Candlesticks: two, or six.
-  const six = ALTAR.six(p), spots = six ? [0.42, 0.74, 1.06] : [0.98], flames: V3[] = [];
+  const six = ALTAR.six(p), spots = six ? [0.42, 0.74, 1.06] : [p.history.altar.kind === 'winged' ? 0.72 : 0.98], flames: V3[] = [];
   for (const s of [-1, 1]) for (const q of spots) {
     flames.push(candlestick(b, [-near - 0.24, s * q, top], six ? 1.12 : 1.35));
   }

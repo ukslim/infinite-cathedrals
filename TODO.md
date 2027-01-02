@@ -1,6 +1,6 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **33**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **34**. Sizes compare items with each other.
 
 ## Order of work
 
@@ -29,7 +29,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Traces of history in the stone**: where it burned, where work stopped, a walled-up door, masons' marks.
 - **Norman chapter houses**, in about one building in seven.
 - **The heads of windows**: each opening in the stonework has a picture of its own, and the circles are better placed.
-- **High altars that differ**: oak columns with a gilded sun, a marble canopy, or curtains between posts with angels on them.
+- **High altars that differ**: oak columns with a gilded sun, a marble canopy, curtains between posts with angels on them, a painted panel with wings, or a wall of gold mosaic.
 - **The window of the local saint** in the quire: twelve pictures of a life and its miracles.
 - **Round chapter houses**, in about one building in ten: one pier, round walls, crossed arches.
 - **Norman cloisters**, in about one building in five: small arches on pairs of shafts, under an oak roof that leans on the wall.
@@ -76,7 +76,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 32 | **More high altars** | Small | Three new kinds are built, see Done. Left over: a back of mosaic, and a painted panel with wings |
 
 ### Polish
 
@@ -129,3 +128,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |
 | 30, the rest: a round Norman chapter house like Worcester's, and no more smudges beside broad ribs | `5f67840` |
 | 33: a Norman cloister, with arches on pairs of shafts and a roof of oak | `ce13041` |
+| 32, the rest: a painted and gilded panel with wings, and a wall of gold mosaic, behind some high altars | not committed yet |

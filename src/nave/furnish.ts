@@ -8,6 +8,9 @@
 import { tracesOf, walledDoor } from './traces';
 import { PLATE, SLAB as STONE, type Brass } from '../glass/brass';
 import type { Fresco } from '../glass/fresco';
+import { giltFor, type Gilt } from '../glass/gilt';
+import { leafAt, MOSAIC, WINGED } from './reredos';
+import { localSaint, type Saint } from './saintly';
 import type { V3 } from '../capital';
 import { box, circle, cut, join, once, trace, type ProfilePoint } from '../geometry/profile';
 import { Blank, Builder, lerp, M } from '../geometry/mesh';
@@ -50,7 +53,7 @@ export interface Spot { from: [number, number]; at: V3; zoom: number }
 export interface Thing { name: string; /** Roughly its middle. */ at: V3; /** No part of it is further from there than this. */ reach: number; /** Whether it shows one of the pictures of the stations, which are kept apart from the rest. */ pictured?: boolean; /** Makes it. */ carve: (b: Builder) => void }
 export interface Furniture {
   things: Thing[]; /** For each lettering and each board, whereabouts it is, so that the nearest can be written first. */ written: V3[]; hung: (V3 | undefined)[];
-  /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment | Fresco | Brass)[]; families: Family[]; pictures: Pictures;
+  /** By cell: see layout.ts. */ bays: BayThings[]; letterings: Lettering[]; boards: (Board | Hatchment | Fresco | Brass | Gilt)[]; families: Family[]; pictures: Pictures;
   /** Height, middle and half-length of the table of water, when there is one. */ pool?: { at: V3; long: number };
   /** What a visitor cannot walk through. */ solid: Box[];
   spots: Record<string, Spot>;
@@ -63,7 +66,7 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     const back = r?.mark(), letters: number[] = []; given = letters; here = at;
     things.push({ name, at, reach, ...(pictured && { pictured }), carve: (b) => { back?.(); again = [...letters]; make(b); again = undefined; } }); return make(blank);
   };
-  const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment | Fresco | Brass)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
+  const families = familiesOf(p.salt), letterings: Lettering[] = [], boards: (Board | Hatchment | Fresco | Brass | Gilt)[] = families.map((family) => ({ kind: 'arms', family })), solid: Box[] = [], spots: Record<string, Spot> = {};
   const bays: BayThings[] = Array.from({ length: CELLS }, () => ({ boxes: [], windows: [0, 0] })), at = (bay: number) => bays[bay + p.reach], g = stream(p.salt, 'nave', 'furnishing'), last = p.reach + p.cross.quire, cy = p.cross.y;
   const { history } = p, pictures = picturesOf(p), armOf = (bay: number): Arm => (bay > p.reach ? 'quire' : 'nave');
   const letter = (l: Lettering, at?: V3) => { if (!at && again) return again.shift()!; written.push(at ?? here); const n = letterings.push(l) - 1; if (!at) given.push(n); return n; }; for (const _ of boards) hung.push(undefined);
@@ -126,6 +129,16 @@ export function furnish(p: Plan, crowd = 0): Furniture {
     const { sills, tall, a, at: across } = nichesOf(p), { spared, saints } = history.altar;
     for (const [row, them] of [saints?.who ?? [], spared].entries()) for (const { s, i, who } of them) {
       const q = across(s, i), r = stream(p.salt, 'altar', 'statue', s, i, row); thing(`saint ${row}/${s}/${i}`, [-q, y, sills[row] + tall / 2], 0.6, r, (b) => { if (b === blank) return; const own = new Builder(); stand(own, r, who, [0.02, q, sills[row] + 0.02], tall, a, row ? M.dressed : M.alabaster, row ? lerp(0.45, 0.75, history.broken) : 0.08); for (const v of own.verts) v.open = (row ? lerp(0.25, 1, v.open) : v.open) * lerp(0.95, 0.6, Math.min(1, Math.max(0, v.p[0] + 0.1) / 0.24)); b.place(own, 1, [0, y, 0]); });
+    }
+    // Pictures on gold, a board at a time. Peter and Paul have the best places, and the saint of the house comes next.
+    if (history.altar.kind === 'winged' || history.altar.kind === 'mosaic') {
+      const r = stream(p.salt, 'altar', 'painted'), folds = history.altar.kind === 'winged', rest = (['John', 'Catherine', 'Edmund', 'Mary', 'Andrew', 'Edward', 'Barbara', 'James', 'Helena'] as Saint[]).map((v) => [r.next(), v] as const).sort((c, d) => c[0] - d[0]).map(([, v]) => v), own = localSaint(history.saint), { kind, ...f } = giltFor(folds ? 'tempera' : 'mosaic', r.int(0, 11), folds ? r.pick([['Peter', 'Paul'], [own, rest[0]], [rest[1], own]] as Saint[][]) : [rest[0], own, 'Peter', 'Paul', rest[1], rest[2]], r.next()), w = f.wide / f.across, h = f.high / f.up;
+      for (let j = 0; j < f.up; j++) for (let i = 0; i < f.across; i++) {
+        const s0 = i * w - f.wide / 2, half = folds && i % 3 ? 0 : 1, mid = s0 + w / 2, z = (folds ? WINGED.foot : MOSAIC.foot) + j * h, spot = (s: number, v: number) => (folds ? leafAt(-s, v, 0.001) : { p: [MOSAIC.x, -s, v] as V3, n: [-1, 0, 0] as V3 }), m = spot(mid, z + h / 2).p; hung.push([-m[1], y + m[0], m[2]]); const layer = boards.push({ kind, ...f, part: [i, j] }) - 1;
+        // It is built facing -x, so what is on the left as one looks at it is on the side of +y.
+        thing(`altarpiece ${i}/${j}`, [-m[1], y + m[0], m[2]], Math.hypot(w, h) / 2 + 0.05, undefined, (b) => { if (b === blank) return; const o = new Builder(), near = folds && half ? 0.012 : 0; o.grid(2, 2, folds ? M.tempera : M.mosaic, (k, l) => { const s = s0 + k * w, q = near && Math.abs(Math.abs(s) - WINGED.half) < 1e-6 ? s + Math.sign(mid) * 1e-5 : s, { p: at_, n } = spot(q, z + l * h); return { p: at_, n: near ? spot(mid, 0).n : n, u: k, v: 1 - l, open: 1, layer }; }); b.place(o, 1, [0, y, 0]); });
+      }
+      spots.altarpiece = folds ? { from: [-0.25, y - ALTAR.rail - 0.5], at: [0, y, WINGED.foot + 0.72], zoom: 2.0 } : { from: [-1.2, y - ALTAR.rail - 1.4], at: [-0.9, y, MOSAIC.foot + 0.95], zoom: 1.5 };
     }
     if (saints || spared.length) { const { s, i } = saints ? saints.who[2] : spared[0], x = -across(s, i); spots.saints = saints ? { from: [x * 0.86, y - ALTAR.rail - 0.75], at: [Math.sign(x) * (ALTAR.middle + 1.25), y, 1.7], zoom: 1.5 } : { from: [x * 0.7, y - ALTAR.rail - 1.2], at: [x, y, sills[1] + tall * 0.66], zoom: 3.4 }; }
   }

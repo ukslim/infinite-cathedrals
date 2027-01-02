@@ -462,3 +462,11 @@ Three more buildings looked over, and nothing was broken, but all three had the 
 - The boards of two walks had speckles for grain: the shader turned the grain of everything that nearly lay flat to run along the church, whichever way the board went. Sloping boards now have it level.
 - A roof without a vault has no reason to be cut off where the next passage begins, so there is now a wall with an arch in it. The first rib of the passage stuck through that wall like a tooth.
 - `63-pentice-2-marble-pairs`, `63-pentice-3-garden`, `63-pentice-4-finished`
+
+### Gold behind the altar
+Two kinds of high altar were left on the list, both Victorian or later, and both are pictures on gold: a wall of mosaic, as at Westminster or St Paul's, and a painted panel with two wings, as Bodley and Comper liked them. The saints and scenes come from the glaziers' cartoons, which have now served for glass, wall paintings, brasses, panels and mosaic.
+- `64-gold-0-coarse-cubes`: the first mosaic had cubes of 13.5 mm, and faces were a handful of squares. Cubes of 8.5 mm, each tilted a little by itself, glitter as one walks past and still leave a face a face.
+- `64-gold-1-wires-on-gold`: the scenes brought their hills along, and the outlines of those ran across the gold like wires. A gold ground has no landscape, so the hills went.
+- Small figures have as many folds in their clothes as large ones, and lines drawn round each of them made them nearly black. In small scenes folds are now shading only, and lines are kept for faces and hands.
+- Six candlesticks stood in front of everybody's feet. Before the panel there are now two.
+- `64-gold-2-winged`, `64-gold-3-mosaic`, `64-gold-4-mosaic-from-the-rails`
