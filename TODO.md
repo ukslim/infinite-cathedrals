@@ -122,7 +122,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 31, second part: a picture for every opening in the head of a window, with the families' arms, and better tracery round them | `c26e3a4` |
 | 24: speed measured in every room with the graphics chip idle: 4 to 12 ms a frame at 1920×1080, the quire 8 to 10, the chapter house and Lady Chapel 5 to 6. 16: the stutter after loading is gone, but for five late frames on a first visit, while shaders are compiled | `6995149` |
 | 32, first part: high altars that differ. Half the buildings keep the wall of niches; the others have oak with columns and a pediment, a marble canopy on four columns, or curtains between gilded posts with angels | `45ea1f5` |
-| 31: the life and miracles of the saint of the place, in a window of the quire. With it item 31, more for the glass, is done: older stories, glass cut to fit the stonework, and now this | not committed yet |
+| 31: the life and miracles of the saint of the place, in a window of the quire. With it item 31, more for the glass, is done: older stories, glass cut to fit the stonework, and now this | `c490d71` |
 | 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |
