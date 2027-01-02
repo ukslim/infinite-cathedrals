@@ -5,8 +5,9 @@ import { furnish } from '../src/nave/furnish';
 import { historyOf } from '../src/nave/history';
 import { planOf } from '../src/nave/plan';
 import { SAINTS, type Saint } from '../src/nave/saintly';
+import { COUNT, NAMES, taleOf } from '../src/glass/tales';
 import { eyeOf } from '../src/nave/works';
-import { picturesOf, type Pane } from '../src/nave/windows';
+import { DRAW, picturesOf, type Pane } from '../src/nave/windows';
 import { stream } from '../src/rng';
 
 const count = (data: Uint8Array, what: number) => { let n = 0; for (let o = 0; o < data.length; o += 4) if (data[o] === what) n++; return n; };
@@ -25,6 +26,20 @@ test('every scene stands on grass with all its people in it', () => {
     expect(feet.filter((q) => q === GLASS.grass).length, `scene ${n}`).toBeGreaterThan(SCENE * 0.4); expect(count(data, GLASS.skin), `scene ${n}`).toBeGreaterThan(700); expect(count(data, GLASS.halo), `scene ${n}`).toBeGreaterThan(700);
     for (let x = 0; x < SCENE; x++) expect([0, GLASS.blue], `scene ${n}, top`).toContain(data[x * 4]);
   }
+});
+test('the older tales have people in them, all of them sound shapes, and each can be told by what it says', () => {
+  expect(NAMES.length).toBe(COUNT); const told = new Set<string>();
+  for (let n = 0; n < COUNT; n++) for (const hand of [1, 2]) {
+    const t = taleOf(n, { head: 1.1, slim: 0.94, hands: 1.3, folds: hand }, stream('tale', hand, n)); told.add(t.reads);
+    for (const q of t.pieces) for (const line of [...q.shape, ...(q.lines ?? [])]) for (const [x, y] of line) expect(Number.isFinite(x) && Number.isFinite(y), NAMES[n]).toBe(true);
+  }
+  expect(told.size).toBe(COUNT);
+  for (let n = 0; n < COUNT; n++) { const { data } = story(stream('glass', n), 14 + n); expect(count(data, GLASS.skin), NAMES[n]).toBeGreaterThan(400); expect(count(data, GLASS.blue), NAMES[n]).toBeGreaterThan(SCENE * SCENE * 0.02); for (let x = 0; x < SCENE; x++) expect([0, GLASS.blue, GLASS.sky], `${NAMES[n]}, top`).toContain(data[x * 4]); }
+}, 20000);
+test('a window full of stories begins where a tale begins', () => {
+  const tells: number[] = [DRAW.mosaic, DRAW.medallions, DRAW.mosaicAll, DRAW.roundels], begun = new Set<number>();
+  for (const salt of SALTS) for (const d of picturesOf(planOf(salt)).designs) if (tells.includes(d[3])) begun.add(d[17]);
+  expect([...begun].sort((a, b) => a - b)).toEqual([0, 14, 21]);
 });
 test('the sheets that go to the chip have the size it expects', () => {
   const { saints } = picturesOf(planOf('wells')); expect(new Set(saints).size).toBe(saints.length);

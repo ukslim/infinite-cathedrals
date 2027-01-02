@@ -25,6 +25,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **Brasses** in the floor: knights, ladies and bishops, and the shapes of those that were stolen.
 - **Canopied tombs** in the nave: gables on marble shafts, one tall gable a side, or a cage of small canopies.
 - **The chantry chapel** in a transept of most buildings, which one can walk into.
+- **Older stories in the windows**: Noah, Jonah, the Magi and eleven more.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -70,14 +71,14 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
-| 31 | **More stories for the glass** | Medium | The windows tell only the fourteen scenes of the Stations of the Cross. Old windows had Noah, the Magi, miracles, and the life of the saint of the place. Also glass cut to fit the small openings of the stonework at the head of a window, as the rose windows have |
+| 31 | **More for the glass** | Medium | Fourteen older stories are done. Still to do: miracles, and the life of the saint of the place. Also glass cut to fit the small openings of the stonework at the head of a window, as the rose windows have |
 
 ### Polish
 
 | # | Item | Size | Notes |
 | --- | --- | --- | --- |
 | 16 | **The second of stutter** after loading, while carvings are cut | Small | May be gone: look again |
-| 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition |
+| 17 | **Look over many salts** for dull or broken buildings | Small | Repeat after each big addition. Last done 2 January 2027, after the chantry chapel: eight buildings, nothing broken |
 | 18 | **Sound**: echo, footsteps, organ, choir | Medium | Claude's idea, not discussed |
 | 25 | **Try it on real phones** | Small | On John's phone the first version failed: a buffer was 2% over what it allows. Fixed, and memory cut to about 820 MB (865 since the cloister), but only an imitation phone had confirmed it. It runs there now, but twice the stations were black squares; they are now painted again when a worker is lost, which only an imitation phone has confirmed. On John's iPad, Safari and Chrome both stopped at "Fragment library could not be created": older WebKit refuses a shader that is given a switch it does not use. Fixed: John says it works on the iPad now. The cloister has been tried on neither. Unknown: how long phones load, how fast they draw. WebKit takes about 0.4 s to compile each of some 80 shaders even on the Mac, so a first visit on an iPad may be slow |
 | 24 | **Measure the speed in the quire** | Small | Not done since the stalls: a film was using the GPU, and still was when the stations were hung, when the chapter house was built, and when the cloister was. Measure the aisles, the chapter house and the cloister too. Compare with `e9a14c0`. The aisles, transepts, cloister and garden are measured now, 6 to 9 ms; the quire, the chapter house, the Lady Chapel and the throne are not, because another film was using the GPU |
@@ -113,6 +114,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 22, 23 and 28: windows with saints and stories drawn from our own figures, in the manner of 1200, 1320, 1420 and the Victorians; sharp at any zoom; deeper colour | `9b1e717` |
 | 29: Mary as she used to be carved: crowned, enthroned, or with her dead son; old ones found again, and Victorian ones | `cad9a7a` |
 | 14, second half: a chantry chapel in a transept, to walk into: the founder in its wall, an altar under the real window, saints and a fan vault | `726f753` |
+| 31, first half: fourteen older stories for the windows, from Adam and Eve to Palm Sunday, finer lead round small things, and no more square in the middle of four-lobed panels | not committed yet |
 | 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |

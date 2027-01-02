@@ -14,6 +14,8 @@ export const chapterPane = ({ window: w, sill }: Plan['chapter']): [number, numb
 export const ladyPanes = (l: Hall): Record<'side' | 'east', [number, number, number]> => ({ side: [l.window.a, l.sill + 0.1, crownOf(l.window)], east: [l.east.a, l.low + 0.1, crownOf(l.east)] });
 /** What glass.wgsl can draw. The first six know the lancets and paired lights of the 13th century, and paint their stonework black; the rest leave that to the stone in front. */
 export const DRAW = { mosaic: 0, lancets: 1, lights: 2, weather: 3, medallions: 4, grisaille: 5, bands: 6, canopies: 7, mosaicAll: 8, weatherAll: 9, roundels: 10, quarries: 11, rose: 12, star: 13 } as const;
+/** Those with stories in them, in order from the bottom to the top. */
+const TELLS: number[] = [DRAW.mosaic, DRAW.medallions, DRAW.mosaicAll, DRAW.roundels];
 /** Layers of the glass texture. */
 export interface Pictures {
   /** The first eighteen numbers of `Design` in glass.wgsl, by layer. */ designs: number[][]; /** For a round window, how to make the map of its openings: see `cellsOf`. It takes a while, so a worker does it. */ maps: Record<number, () => Float32Array<ArrayBuffer>>;
@@ -22,7 +24,7 @@ export interface Pictures {
   upper: Record<Arm, number>; west: number; east: number; gable: number; sisters: number; chapter: number; /** If that is a hall, in every second of its side windows, and in the one at its end. */ beside: number; head: number; /** In the side windows of the Lady chapel, by turns, and over its altar. */ lady: { sides: [number, number]; east: number }; /** Only if the building has a new window. */ weather?: number; /** The arm it is in. */ newIn: Arm;
 }
 export function picturesOf(p: Plan): Pictures {
-  const g = stream(p.salt, 'nave', 'glass'), rich = g.range(0.3, 1), WHEN = { norman: 0, early: 0, decorated: 1, perp: 2 } as const, VICTORIAN = 3, designs: number[][] = [], order = stream(p.salt, 'nave', 'cartoons'), /** `when` is how the glass was painted (`more` in `Design`). */ add = (d: number[], when: number) => designs.push([...d, when, order.int(0, 27)]) - 1, seed = () => g.range(1, 40), maps: Pictures['maps'] = {}, made = new Map<Plan, { lower: Pictures['lower'][Arm]; upper: number }>();
+  const g = stream(p.salt, 'nave', 'glass'), rich = g.range(0.3, 1), WHEN = { norman: 0, early: 0, decorated: 1, perp: 2 } as const, VICTORIAN = 3, designs: number[][] = [], order = stream(p.salt, 'nave', 'cartoons'), /** `when` is how the glass was painted (`more` in `Design`). */ add = (d: number[], when: number) => designs.push([...d, when, first(d[3], order.int(0, 27))]) - 1, seed = () => g.range(1, 40), maps: Pictures['maps'] = {}, /** Where a window full of stories begins: with Adam, the Annunciation or the Passion, so that it tells one. Saints begin with any of them. */ first = (kind: number, n: number) => (TELLS.includes(kind) ? [14, 21, 21, 0][n >> 3] : n), made = new Map<Plan, { lower: Pictures['lower'][Arm]; upper: number }>();
   const lower = (q: Plan, kind: 'mosaic' | 'first' | 'second' | 'weather', made?: NewGlass) => {
     const when = made ? VICTORIAN : WHEN[q.style], r = panesOf(q).aisle, { window: w, bars, sill } = q.aisle, pitch = (2 * w.a) / bars.lights, D = DRAW;
     if (bars.kind === 'plate') { const eye = eyeOf(q); return add([r.a, r.z0, r.z1, { mosaic: D.mosaic, first: D.medallions, second: D.grisaille, weather: D.weather }[kind], w.a, w.r, w.spring, sill + 0.3, w.a / 2 - 0.02, (w.a / 2) * (w.r / w.a), w.spring - 0.12, p.ruby ? 0 : 1, eye.z, eye.r, seed(), rich], when); }

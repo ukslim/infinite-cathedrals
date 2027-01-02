@@ -11,7 +11,7 @@ struct Design {
 }
 @group(0) @binding(0) var<uniform> D: Design;
 @group(0) @binding(3) var openings: texture_2d<f32>; // see `cellsOf` in rose.ts
-/** Cartoons of saints, one to a layer, and after them those of the fourteen scenes, two to a layer (`glass/cartoon.ts`). */
+/** Cartoons of saints, one to a layer, and after them those of the 28 stories, two to a layer (`glass/cartoon.ts`). */
 @group(0) @binding(4) var cartoons: texture_2d_array<f32>;
 /** Distance to the nearest iron bar. Windows told in panels have theirs between the panels. */
 var<private> iron: f32 = 9.0;
@@ -159,7 +159,7 @@ fn saint(p: vec2f, high: f32, which: f32, id: vec2f, red: bool, when: f32) -> ve
 }
 /** A scene of a story. m runs from -1 to 1 over its square, `half` metres each way. What is beyond the square goes on as it was at its edge. */
 fn scene(m: vec2f, half: f32, which: f32, when: f32) -> vec4f {
-  var d = Drawn(0u, 1.0, 0.0, 9.0); let n = i32(which) % 14;
+  var d = Drawn(0u, 1.0, 0.0, 9.0); let n = i32(which) % 28;
   if (D.more.z > 0.5) { let lower = f32(n & 1) * 0.5; d = cartoon(m * vec2f(0.5, -0.5) + 0.5, i32(D.more.z) + n / 2, lower, lower + 0.5, half / 256.0); }
   let id = vec2f(f32(n), 5.0); var c = stuff(d.code, vec3f(0.5), vec3f(0.5), id, select(0.0, 3.0, when > 2.5)); var edge = d.edge;
   if (d.code == 0u || d.code == 12u) {
@@ -194,6 +194,10 @@ fn leafage(t: f32, y: f32, b: f32, when: f32) -> vec3f {
   let bar = min(fract(v), 1.0 - fract(v)) * long; if (leaf > 0.0) { edge = min(edge, bar); }
   return c * grain * leadLine(edge, 0.0026);
 }
+/** How far outside a shape of four lobes: circles of 0.56, 0.44 from the middle. Deep inside, the nearest point of its outline may be a corner between two of them. */
+fn fourLobes(p: vec2f) -> f32 {
+  let q = select(p, p.yx, p.y > p.x); let v = q - vec2f(0.44, 0.0); return select(-length(q - vec2f(0.5492)), length(v) - 0.56, v.x * 0.5492 > v.y * 0.1092);
+}
 /** A window told in panels, to be read from the bottom up. q is in metres from the middle of its foot, `inside` from its edge (negative inside), and `half` its half-width. */
 fn storied(q: vec2f, inside: f32, half: f32, i: f32) -> vec3f {
   let when = D.more.x; let modern = when > 2.5; let b = clamp(half * select(0.24, 0.34, modern), 0.05, select(0.2, 0.3, modern)); let around = D.sub.w > 0.5;
@@ -202,7 +206,7 @@ fn storied(q: vec2f, inside: f32, half: f32, i: f32) -> vec3f {
   iron = (0.5 - abs(fract(g.y) - 0.5)) * tall; if (cols > 1.5) { iron = min(iron, (0.5 - abs(fract(g.x) - 0.5)) * w + step(h - 0.01, abs(q.x))); }
   let kind = i32(floor(rnd(vec2f(3.0, 3.0), 51.0) * 2.999)); let odd = ((i32(cell.x) + i32(cell.y) + i32(i)) & 1) == 1; let R = w * 0.475; let rows = max(1.0, floor((D.rect.z - D.arch.w) / tall));
   // Circles all the way, circles by turns with squares, or with shapes of four lobes.
-  let circle = kind == 0 || !odd || modern; let lobed = !circle && kind == 2; let lobes = min(length(abs(m) - vec2f(R * 0.44, 0.0)), length(abs(m) - vec2f(0.0, R * 0.44))) - R * 0.56;
+  let circle = kind == 0 || !odd || modern; let lobed = !circle && kind == 2; let lobes = fourLobes(abs(m) / R) * R;
   let shape = select(select(max(abs(m.x), abs(m.y)) - R * 0.96, lobes, lobed), length(m) - R, circle);
   if (shape < 0.0) { return medal(m, shape, R, D.more.y + cell.y * cols + cell.x + i * rows * cols, circle || lobed, around != odd, when); }
   // What is left over: leaves that grow from the corners, and a flower where four panels meet.

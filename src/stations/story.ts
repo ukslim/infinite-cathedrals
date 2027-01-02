@@ -11,9 +11,9 @@ export const TITLES = ['Jesus is condemned to death', 'Jesus takes up his cross'
 /** For those who cut few letters. */
 export const SHORT = ['Condemned', 'The cross', 'The first fall', 'His mother', 'Simon', 'Veronica', 'The second fall', 'The women', 'The third fall', 'Stripped', 'Nailed', 'Death', 'Taken down', 'The tomb'];
 
-const JESUS: Dress = { who: 'jesus', head: 'thorns', halo: 'cross', long: true, beard: true }, MARY: Dress = { who: 'mary', head: 'veil', mantle: true, halo: 'plain' }, JOHN: Dress = { who: 'john', long: true, beard: false, mantle: true, halo: 'plain' };
+export const JESUS: Dress = { who: 'jesus', head: 'thorns', halo: 'cross', long: true, beard: true }, MARY: Dress = { who: 'mary', head: 'veil', mantle: true, halo: 'plain' }, JOHN: Dress = { who: 'john', long: true, beard: false, mantle: true, halo: 'plain' };
 
-class Stage {
+export class Stage {
   pieces: Piece[] = []; far: Piece[] = []; private ids = 0;
   constructor(readonly hand: Hand, readonly g: Rng) {}
   person(d: Dress, p: Omit<Pose, 'id'>) { return figure(this.hand, d, { ...p, id: ++this.ids }); }

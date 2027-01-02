@@ -400,3 +400,10 @@ A chantry is a small stone room inside the church, where priests were paid to si
 - Founder, door and altar had to leave a visitor room to walk in. A test now does it: in at the door and up to the altar, and not through the wall.
 - The tree, one of the modern works, needs a whole transept. The history now keeps the two apart, rather than the program finding out too late.
 - `55-chantry-2-in-place`. Top left is the chapel in truro with its row of canopies. At the bottom, one whose saints were left as the reformers left them.
+
+### Older stories for the windows
+The windows knew only the fourteen Stations of the Cross. Now they also have Adam and Eve, Noah, Abraham, the burning bush, David and Goliath, Jonah, Daniel, and the childhood of Christ up to Palm Sunday. They are posed with the same jointed figures as the Stations, with an ark, asses, lions, a whale and a good many wings added. `56-tales-0-first-drawings`: all fourteen could be told at a glance, which was a surprise. Wings hung like wet washing, and asses stood like sawhorses.
+- `56-tales-1-black-doves-and-a-red-square`: in the window itself, everything small went black, because its lead was as wide as it was. The thinner a piece of glass, the finer its lead is now, and the Stations gained from that too: spears and swords have come back.
+- In the same picture a red square covers Daniel's face, in the panel at the top right. Every panel with four lobes had one in its middle, and had had it for weeks: the sum for the distance to the edge is wrong at the very centre, where the edge seems near. It took a face in that spot for anyone to notice.
+- Windows begin with Adam, with the Annunciation or with the Passion, and read from the bottom up, as they did.
+- `56-tales-2-in-place`

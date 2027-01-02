@@ -11,7 +11,8 @@ import { Carver, shade, type Part } from '../people/carver';
 import { stream, type Rng } from '../rng';
 import type { Piece } from '../stations/figure';
 import { blur, distance } from '../stations/raster';
-import { sceneOf } from '../stations/story';
+import { COUNT as STATIONS, sceneOf } from '../stations/story';
+import { COUNT as TALES, taleOf } from './tales';
 
 /** Four bytes to a point: the glass (`GLASS`), light (0 dark to 255 clear), painted line (255 black), and distance from the nearest lead in eighths of a point. */
 export interface Cartoon { w: number; h: number; data: Uint8Array<ArrayBuffer> }
@@ -57,7 +58,7 @@ export function drawnFrom(c: Carver, yaw = 0, y0 = TALL.y0): Cartoon {
 }
 /** What the people of a story wear. The ground behind them is blue, so nobody wears that but his mother, whose blue is paler. */
 function dyeOf(q: Piece, crowd: Dye[]): number {
-  const G = GLASS, other = crowd[q.id % crowd.length];
+  const G = GLASS, other = crowd[q.id % crowd.length]; if (q.dye) return G[q.dye];
   switch (q.part) {
     case 'skin': return G.skin; case 'hair': return G.hair; case 'halo': return G.halo; case 'thorns': return G.green; case 'wood': case 'leather': return G.wood; case 'metal': case 'water': return G.steel; case 'iron': case 'dark': return G.dark; case 'rope': return G.yellow; case 'crest': case 'sun': return G.ruby;
     case 'ground': return G.grass; case 'stone': case 'cloth': return G.clear; case 'veil': return q.who === 'mary' ? G.sky : G.clear;
@@ -67,9 +68,11 @@ function dyeOf(q: Piece, crowd: Dye[]): number {
 const spanOf = (all: [number, number][], k: 0 | 1): [number, number] => { let lo = Infinity, hi = -Infinity; for (const p of all) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); } return [lo, hi]; };
 /** How large the cartoon of a scene is, each way. */
 export const SCENE = 512;
-/** Scene `n` of the fourteen, as it would be drawn about the year 1200: large hands and heads, few folds, and everybody on a strip of grass with hills of blue behind. */
+/** How many stories the glaziers know: the fourteen Stations, and after them the older ones of `tales.ts`. */
+export const STORIES = STATIONS + TALES;
+/** Story `n`, as it would be drawn about the year 1200: large hands and heads, few folds, and everybody on a strip of grass with hills of blue behind. */
 export function story(g: Rng, n: number): Cartoon {
-  const w = SCENE, h = SCENE, size = w * h, { far, pieces } = sceneOf(n, { head: 1.16, slim: 0.94, hands: 1.35, folds: 1.3 }, g), own = pieces.filter((q) => q.part !== 'ground').flatMap((q) => q.shape.flat()), [x0, x1] = spanOf(own, 0), [y0, y1] = spanOf(own, 1), k = w / (Math.max(x1 - x0, y1 - y0) * 1.08), ox = w / 2 - ((x0 + x1) / 2) * k, oy = h * 0.965 + y0 * k, at = ([x, y]: [number, number]): [number, number] => [ox + x * k, oy - y * k];
+  const w = SCENE, h = SCENE, size = w * h, hand = { head: 1.16, slim: 0.94, hands: 1.35, folds: 1.3 }, { far, pieces } = n < STATIONS ? sceneOf(n, hand, g) : taleOf(n - STATIONS, hand, g), own = pieces.filter((q) => q.part !== 'ground' && !q.spread).flatMap((q) => q.shape.flat()), [x0, x1] = spanOf(own, 0), [y0, y1] = spanOf(own, 1), k = w / (Math.max(x1 - x0, y1 - y0) * 1.08), ox = w / 2 - ((x0 + x1) / 2) * k, oy = h * 0.965 + y0 * k, at = ([x, y]: [number, number]): [number, number] => [ox + x * k, oy - y * k];
   const near = Math.round(h * 0.88), part = new Uint8Array(size), whose = new Int16Array(size).fill(-1), line = new Float32Array(size), crowd = (['ruby', 'grass', 'yellow', 'murrey', 'clear'] as Dye[]).map((d) => [g.next(), d] as const).sort((a, b) => a[0] - b[0]).map(([, d]) => d), list = [...far.filter((q) => q.part === 'ground'), ...pieces];
   list.forEach((q, i) => {
     const dye = dyeOf(q, crowd), mine: number[] = [];
@@ -80,7 +83,11 @@ export function story(g: Rng, n: number): Cartoon {
     const hill = q.part === 'ground'; for (const o of mine) { const far = hill && o < near * w; part[o] = far ? GLASS.blue : dye; whose[o] = far ? i + 500 : i; line[o] = 0; }
     const own = new Float32Array(q.folds.length + q.lines.length ? size : 0); for (const f of q.folds) draw(own, w, h, f.map(at), 0.0085 * k); for (const f of q.lines) draw(own, w, h, f.map(at), 0.0042 * k); if (own.length) for (const o of mine) line[o] = own[o];
   });
-  const deep = finish(w, h, part, (l) => l.set(line), () => 1, whose); for (let o = 0; o < size; o++) deep.data[o * 4 + 1] = part[o] ? 255 * (0.55 + 0.45 * smooth(1, 11, deep.data[o * 4 + 3] / 8)) : 255; return deep;
+  // The glass goes on below the picture as its last row, where a painted line would become a stripe.
+  line.fill(0, size - 3 * w); const deep = finish(w, h, part, (l) => l.set(line), () => 1, whose), most = new Map<number, number>(), own_ = (o: number) => part[o] && part[o] !== GLASS.skin && part[o] !== GLASS.hair && part[o] !== GLASS.halo;
+  // Lead as wide as everywhere else would swallow a dove or a staff: the thinner a piece, the finer its lead. Faces, hair and haloes get theirs in the shader.
+  for (let o = 0; o < size; o++) most.set(whose[o], Math.max(most.get(whose[o]) ?? 0, deep.data[o * 4 + 3])); for (let o = 0; o < size; o++) if (own_(o)) deep.data[o * 4 + 3] = Math.min(255, deep.data[o * 4 + 3] * Math.min(3.2, Math.max(1, 88 / most.get(whose[o])!)));
+  for (let o = 0; o < size; o++) deep.data[o * 4 + 1] = part[o] ? 255 * (0.55 + 0.45 * smooth(1, 11, deep.data[o * 4 + 3] / 8)) : 255; return deep;
 }
 /** What both kinds share: distances from the lead, and packing. */
 function finish(w: number, h: number, part: Uint8Array, lines: (line: Float32Array) => void, light: (o: number) => number, /** Which piece each point is in, if the glass alone does not say. */ piece: ArrayLike<number> = part): Cartoon {
@@ -91,8 +98,8 @@ function finish(w: number, h: number, part: Uint8Array, lines: (line: Float32Arr
   return { w, h, data };
 }
 
-/** How many layers a building's cartoons fill: one for each saint, and one for every two scenes. */
-export const layersOf = (saints: number) => saints + 7;
+/** How many layers a building's cartoons fill: one for each saint, and one for every two stories. */
+export const layersOf = (saints: number) => saints + STORIES / 2;
 /** Layer `n`, ready for the chip: a saint, or two scenes one above the other. Phones get them at half the size. */
 export function sheetOf(salt: string, saints: Saint[], n: number, lean: boolean): Uint8Array<ArrayBuffer> {
   const { w, h } = TALL; let data: Uint8Array<ArrayBuffer>;
