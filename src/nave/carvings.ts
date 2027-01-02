@@ -60,7 +60,7 @@ export class Carvings {
     const old = c.made, made = (c.made = this.baker.make(enc, c.capital, ...LEVELS[level])), { shade } = made;
     c.level = level;
     const cos = Math.cos(c.yaw), sin = Math.sin(c.yaw), f = c.site.kind === 'boss' ? -1 : 1, turn = c.site.kind === 'relief' ? [-sin, 0, cos, cos, 0, sin, 0, 1, 0] : [cos, -sin * f, 0, sin, cos * f, 0, 0, 0, f]; // a boss is turned over
-    this.device.queue.writeBuffer(c.uniform, 0, Float32Array.from([...turn.slice(0, 3), c.at[0], ...turn.slice(3, 6), c.at[1], ...turn.slice(6), c.at[2], ...shade.lo, (c.at[0] * 7.3 + c.at[1] * 3.1) % 50 + 60, ...shade.size, c.site.scale, c.site.oak ? 1 : c.site.kind === 'relief' && c.site.marble ? 2 : 0, 0, 0, 0]));
+    this.device.queue.writeBuffer(c.uniform, 0, Float32Array.from([...turn.slice(0, 3), c.at[0], ...turn.slice(3, 6), c.at[1], ...turn.slice(6), c.at[2], ...shade.lo, (c.at[0] * 7.3 + c.at[1] * 3.1) % 50 + 60, ...shade.size, c.site.scale, c.site.gilt ? 3 : c.site.oak ? 1 : c.site.kind === 'relief' && c.site.marble ? 2 : 0, 0, 0, 0]));
     c.bind = this.device.createBindGroup({ layout: this.layout, entries: [{ binding: 0, resource: { buffer: c.uniform } }, { binding: 1, resource: shade.texture.createView() }] });
     return () => { made.tidy(); if (old) free(old); };
   }

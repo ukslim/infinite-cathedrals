@@ -135,6 +135,7 @@ export function ceiling(b: Builder, x: number, bay: number, eaves: number, ridge
 export function highVault(b: Builder, p: Plan): V3[] {
   const v = p.vault, heavy = p.style === 'norman', big = heavy ? rib(0.62, 0.34) : rib(0.34, 0.3), small = heavy ? rib(0.42, 0.28) : v.kind === 'four' ? rib(0.25, 0.25) : rib(0.2, 0.22), sides = { x0: true, x1: true };
   if (v.kind === 'timber') return ceiling(b, v.x, p.bay, v.along, v.ridge);
+  if (v.kind === 'barrel' || v.kind === 'beams') throw new Error('made by ceilings.ts');
   if (v.kind === 'fan') return fan(b, -v.x, v.x, p.bay, v.spring, v.ridge, big, sides);
   return vault(b, -v.x, v.x, p.bay, v.spring, v.ridge, v.across, v.along, big, small, sides, v.ridgeRib, v.kind === 'four' ? 'none' : v.kind);
 }

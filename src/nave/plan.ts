@@ -65,7 +65,7 @@ export interface Plan {
   strings: [number, number];
   triforium: { count: number; arch: Arch; sill: number; back: number };
   clerestory: { bars: Bars; arch: Arch; sill: number; glass: number; lights: 1 | 2 | 3; gap: number; /** How much the middle one of three stands above the others. */ taller: number };
-  vault: { kind: 'four' | 'star' | 'net' | 'fan' | 'timber'; spring: number; ridge: number; across: number; along: number; x: number; /** A rib along the crown, as at Lincoln, or none, as at Wells and Salisbury. */ ridgeRib: boolean };
+  vault: { kind: 'four' | 'star' | 'net' | 'fan' | 'timber' | 'barrel' | 'beams'; /** Whether a barrel is painted. */ blue?: boolean; spring: number; ridge: number; across: number; along: number; x: number; /** A rib along the crown, as at Lincoln, or none, as at Wells and Salisbury. */ ridgeRib: boolean };
   aisle: { inner: number; outer: number; glass: number; ridge: number; across: number; along: number; window: Arch; bars: Bars; sill: number };
   /** 0..1: colour of the stone, from grey to warm. */
   warmth: number;
@@ -132,6 +132,10 @@ const STYLES: Record<Style, (salt: string, bay: number) => (low: number) => Choi
   },
 };
 
+/** The same arm with a ceiling of oak (`ceilings.ts`) in place of its vault, as high above its windows as it has to be. */
+function ceiled(q: Choice, { kind, painted }: NonNullable<History['ceiling']>): Choice {
+  const foot = crownOf(q.clerestory.arch) + (kind === 'barrel' ? 0.95 : 1.62), ridge = foot + (kind === 'barrel' ? 3.1 : 1.35); return { ...q, vault: { kind, blue: painted !== undefined, ridgeRib: false, spring: foot - (kind === 'barrel' ? 0.66 : 2.3), ridge, across: ridge, along: foot, x: q.vault.x } };
+}
 /** An arch that follows another, `by` inside it. */
 const inside = (half: number, rise: number, by: number, spring: number): Arch => { const R = (half * half + rise * rise) / (2 * half); return { a: half - by, r: R - by, spring }; };
 /** A chapter house with four walls, as at Canterbury, Exeter and Gloucester. */
@@ -184,7 +188,7 @@ function ladyOf(salt: string, { style, side }: History['lady'], /** The inner fa
 /** The nave, from which the crossing and the quire can be reached by `arms`. Arms of one style are built alike, and share one plan. */
 export function planOf(salt: string, history = historyOf(salt)): Plan {
   const look = stream(salt, 'nave', 'look'), bay = stream(salt, 'nave', 'plan').range(4.7, 5.25), reach = 5, styles = [...new Set(ARMS.map((a) => history.arms[a].style))], made = styles.map((s) => STYLES[s](salt, bay)), first = made.map((m) => m(0));
-  const low = Math.max(9.05, ...first.map((c) => crownOf(c.arcade) + 0.89)), choices = made.map((m) => m(low)), tall = Math.max(...choices.map((c) => c.vault.ridge)), least = Math.min(...choices.map((c) => Math.min(c.vault.across, c.vault.ridge)));
+  const low = Math.max(9.05, ...first.map((c) => crownOf(c.arcade) + 0.89)), choices = made.map((m, i) => (history.ceiling?.style === styles[i] ? ceiled(m(low), history.ceiling) : m(low))), tall = Math.max(...choices.map((c) => c.vault.ridge)), least = Math.min(...choices.map((c) => Math.min(c.vault.across, c.vault.ridge)));
   // The nave's last pier is half buried in the pier of the crossing, and carries the last arch. The transept meets it the same way.
   const c = stream(salt, 'crossing', 'plan'), lap = 0.59, half = PIER_X + lap, aisleEnd = 11.6 + 0.56, bays = c.pick([1, 2, 2]), ends = [half, aisleEnd, ...Array.from({ length: bays }, (_, i) => aisleEnd + (i + 1) * bay)], base = tall + 0.7, wide = 3.75, rise = least - 0.85 - 13, own = choices[styles.indexOf(history.arms.crossing.style)];
   const cross: Cross = {

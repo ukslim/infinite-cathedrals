@@ -12,9 +12,10 @@ import { normanWall } from './norman';
 import { both, ground, shafts, shut, upper, vaultBay } from './lady';
 import { buds, chevron, nookShaft, plainCapital } from './parts';
 import type { Chapter, Hall, Plan } from './plan';
-import { base as baseOf, rib, SLIM, slab, string } from './profiles';
+import { base as baseOf, rib, SLIM, slab } from './profiles';
 import { dress, finial, flat, flower, follow, onWall, pinnacle, scaled } from './tabernacle';
 import { clad } from './throne';
+import { cornice } from './ceilings';
 import { arcOf, bent, carry, type Curve } from './vaults';
 
 /** How far the step before the seats comes out from the wall, and the platform at the far end; and how high they are. */
@@ -52,11 +53,7 @@ function wagon(stone: Builder, p: Plan, l: Hall) {
   for (let i = 1; i < n; i++) for (let j = 0; j < m; j++) gilt(S(i), Y(j), i % 2 || j % 2 ? 0.1 : 0.17); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) gilt(S(i + 0.5), Y(j + 0.5), 0.075);
   // At its foot a painted cornice, with a flower in every hollow.
   for (const e of [-1, 1]) {
-    const c = new Builder(), z = l.spring, paint = (layer: number, from: number) => { for (let i = from; i < c.verts.length; i++) { c.mats[i] = M.limned; c.verts[i].layer = layer; } }; let from = 0;
-    c.run(scaled(string, 1.5), [0, -h, z + 0.02], [0, h, z + 0.02], [-1, 0, 0], [0, 0, 1]); paint(7, from); from = c.verts.length;
-    c.rect([-0.045, -h, z - 0.4], [0, 2 * h, 0], [0, 0, 0.36], [-1, 0, 0], M.dressed); c.rect([-0.045, -h, z - 0.4], [0.05, 0, 0], [0, 2 * h, 0], [0, 0, -1], M.dressed); paint(blue ? 4 : 5, from); from = c.verts.length;
-    c.run(scaled(string, 0.8), [0, -h, z - 0.4], [0, h, z - 0.4], [-1, 0, 0], [0, 0, 1]); paint(blue ? 5 : 4, from); from = c.verts.length;
-    const many = Math.round(l.bay / 0.42); for (let i = 0; i < many; i++) flower(c, [-0.045, lerp(-h, h, (i + 0.5) / many), z - 0.215], 0.095); paint(7, from);
+    const c = cornice(h, l.spring, blue);
     const turned = new Builder(); turned.place(c, 0, [l.half, 0]); b.append(turned, e < 0);
   }
   stone.append(b);

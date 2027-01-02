@@ -53,7 +53,7 @@ Rise = √(r² − (r − s/2)²). Also needed: **ogee** (each side curves out t
 | Fan | Solid cones covered in tracery panels | `vault-gloucester-fan-cloister` | Medium |
 | Pendant | Fan with hanging bosses | `vault-henry-vii-pendant` | High |
 | Radial | Ribs from a central pier | `chapterhouse-wells` | Medium |
-| Timber | Boarded, painted or imitating stone | `vault-ely-octagon`, `ceiling-peterborough-painted` | Medium |
+| Timber | Boarded, painted or imitating stone | Built: painted boards, a barrel with stars, beams with angels. `vault-ely-octagon`, `ceiling-peterborough-painted`, `choir-carlisle` | Medium |
 
 In a [fan vault](https://en.wikipedia.org/wiki/Fan_vault) all ribs share one curve at equal spacing. It is a surface of revolution with a 2D panel pattern wrapped on it, so it is easier to generate than a lierne vault although it looks harder.
 

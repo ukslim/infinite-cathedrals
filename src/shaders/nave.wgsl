@@ -478,10 +478,15 @@ fn surface(in: Out, n0: vec3f, px: f32, foot: vec2f) -> Surface {
     case 21u, 22u: {
       let level = normalize(vec3f(-n0.y, n0.x, 0.0) + vec3f(0.0, 1e-3, 0.0)); let grain = select(vec3f(0.0, 0.0, 1.0), select(level, vec3f(0.0, 1.0, 0.0), abs(n0.z) > 0.97), (in.layer & 1) == 1); let o = oak(p, grain, px, abs(dot(n0, grain)));
       let dust = in.wear * clamp(1.0 - in.open, 0.0, 1.0); var c = o.colour * mix(1.0, 0.5, dust) * (0.85 + 0.35 * noise(p * 2.3)); var r = o.rough + 0.2 * dust;
-      if (in.material == 22u) {
+      if (in.material == 22u && in.layer == 9) {
+        // A whole ceiling of it, seen from far below: large stars and small ones in turn, `uv` counting them.
+        let id = floor(in.uv); let f = (fract(in.uv) - 0.5) * 0.52; let l = length(f); let big = ((i32(id.x) + i32(id.y)) & 1) == 0; let ray = pow(abs(cos(atan2(f.y, f.x) * 4.0)), 5.0); let star = select(0.05, 0.1, big) * (0.34 + 0.66 * ray);
+        c = mix(vec3f(0.022, 0.062, 0.27) * (0.75 + 0.3 * noise(p * 1.7) + 0.25 * noise(p * 19.0)), vec3f(0.78, 0.53, 0.17) * (0.85 + 0.3 * noise(p * 31.0)), smoothstep(0.003 + px, 0.0, l - star) * min(0.1 / px, 1.0)); r = 0.6;
+      } else if (in.material == 22u) {
         let g = vec2f(in.uv.x * 5.0, in.uv.y / 0.13 + 0.5 * f32(i32(floor(in.uv.x * 5.0)) & 1)); let f = (fract(g) - 0.5) * 0.13; let l = length(f); let star = 0.012 + 0.015 * pow(abs(cos(atan2(f.y, f.x) * 3.0)), 3.0);
         c = mix(vec3f(0.035, 0.085, 0.27) * (0.8 + 0.4 * noise(p * 17.0)), vec3f(0.72, 0.48, 0.15), smoothstep(0.002 + px, 0.0, l - star) * min(0.03 / px, 1.0)) * (0.7 + 0.3 * in.open); r = 0.55;
       }
+      else if (in.layer == 6) { c = vec3f(0.36, 0.215, 0.105) * clamp(0.55 + dot(c, vec3f(2.4)), 0.5, 1.2); } // the colour of honey, as carvings are that were never handled
       else if (in.layer > 3) { c = vec3f(0.52, 0.4, 0.27) * clamp(0.62 + dot(c, vec3f(1.6)), 0.6, 1.15); r = 0.5; } // pale, and only oiled
       else if (in.layer > 1) { c *= vec3f(0.5, 0.34, 0.27); r = 0.3 + 0.25 * dust; } // dark, and polished by three centuries of vergers
       return Surface(c, r, scarred(p, n, px, in.wear * 0.5));

@@ -516,3 +516,10 @@ Jesse lies asleep at the foot of the window, a vine grows out of his side, and h
 - `70-jesse-1-hidden-by-the-altar`: the first window was a fine row of kings, and the one man it is named after was behind the high altar. He is now only over altars that are low, on top of a row of shields, or else in the Lady Chapel.
 - `70-jesse-2-beheaded-by-the-wall`: a Norman east end is six windows, and the stone between them went through people's necks. `70-jesse-3-one-loop-to-an-opening`: the loops now begin and end with each opening.
 - `70-jesse-4-grown`
+
+### Oak overhead
+Carlisle has a barrel of boards over its choir, painted blue with gold stars; Manchester has beams with angels at their feet. Stone vaults were the dearest thing in a church, and not every arm got one. So two buildings in five now have oak over one of their styles. The barrel was right at the first attempt, which hardly ever happens.
+- `71-ceiling-1-angel-too-dark`: an angel in the same dark oak as the beams was two gold wings with nobody between them.
+- `71-ceiling-2-angel-like-plaster`: in the palest oak it looked like plaster, and the trumpeter's arms hid his face. The wreath on the bracket was a heap.
+- `71-ceiling-3-angel-of-oak`: warm oak for the robe, pale for the face and hands, and gold on the hair, as the real ones had.
+- `71-ceiling-4-beams`, `71-ceiling-5-stars`

@@ -24,6 +24,7 @@ import { grand, SIZE, type Canopied } from './grand';
 import { CHANTRY, chantry, over, PARTS, SHAPES } from './chantry';
 import { stand } from './statue';
 import { buildClock, clockOf } from './clock';
+import { angelsOf, carveAngel } from './angel';
 import { carveHead, headsOf } from './heads';
 import { pavementOf } from './pavement';
 import { shrine, shrineOf } from './shrine';
@@ -310,6 +311,12 @@ export function furnish(p: Plan, crowd = 0): Furniture {
   // Heads between the arches. The view goes to one that is pulling a face, in the nave if there is one.
   const faces = headsOf(p); for (const m of faces) thing(`head ${m.name}`, m.at, 0.62, undefined, (b) => { if (b !== blank) carveHead(b, p, m); });
   { const m = ['puller', 'tongue', 'fool', 'toothache', 'wind', 'king'].map((k) => faces.find((q) => q.who === k && Math.abs(q.at[1]) < 2.2 * p.bay)).find((q) => q) ?? faces[0]; spots['carved head'] = { from: history.work.kind === 'cloths' ? [m.side * 2.3, m.at[1] - 2.5] /* past the edge of the banner that hangs there */ : [-m.side * 1.6, m.at[1] - 0.8], at: [m.at[0], m.at[1], m.at[2] - 0.06], zoom: 7 }; }
+  // A ceiling of oak, and the angels under it. The view goes to the nave if it has one, or else to the quire or a transept.
+  if (history.ceiling) {
+    const arm = (['nave', 'quire', 'crossing'] as const).find((a) => p.arms[a].style === history.ceiling!.style)!, { vault } = p.arms[arm], angels = angelsOf(p), cross = arm === 'crossing', y = arm === 'nave' ? 0 : cy + p.cross.half + 0.5 * p.bay, mid = vault.ridge - 1.2, way = arm === 'nave' && (newBay ?? 0) > 0 ? -1 : 1; /* away from the new work, which may hang there */ for (const a of angels) thing(`angel ${a.name}`, [a.at[0], a.at[1], a.at[2] - 0.6], 1.1, undefined, (b) => { if (b !== blank) carveAngel(b, p, a); });
+    spots.ceiling = cross ? { from: [1.5, cy - 0.5], at: [p.cross.gable - 3, cy + 0.3, mid], zoom: 0.95 } : { from: [0.5, y - way * 0.3 * p.bay], at: [0, y + way * 2.5 * p.bay, mid], zoom: 0.8 };
+    const near = angels.filter((a) => a.holds !== 'shield' && (cross ? a.name.startsWith('south') : Math.abs(a.at[1] - y - p.bay) < 1.4 * p.bay && Math.abs(a.at[0]) < 5)), a = near.find((a) => a.holds !== 'trumpet') ?? near[0] ?? angels[0]; if (a) { const s = a.quarters % 2 ? 0 : a.at[0] > 0 ? 1 : -1, t = a.at[1] > cy ? 1 : -1; spots.angels = { from: s ? [-s * (arm === 'quire' ? 0.8 /* between the stalls */ : 2.6), a.at[1] - 1.6] : [a.at[0] - 1.6, cy - t * 2.6], at: [a.at[0], a.at[1], a.at[2] - 0.55], zoom: 7 }; }
+  }
   // The clock, under the windows at the north end.
   const clock = clockOf(p); if (clock) {
     const [x, y, z] = clock.at, { half, deep, foot, top, kind } = clock, r = stream(p.salt, 'clock', 'motto'), cell = bays[cellOf(p, x + 0.5, y)]; thing('clock', [x, y, z + (foot + top) / 2], Math.hypot(half, (top - foot) / 2) + 0.2, r, (b) => { const sheet = letter(mottoOf(r, families[0], kind !== 'gothic')); if (b !== blank) buildClock(b, p, sheet); });

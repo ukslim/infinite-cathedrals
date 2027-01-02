@@ -1,5 +1,5 @@
 // Capitals and bosses. Their close shade comes from their own small volume of distances, the rest from the nave.
-struct Piece { a: vec4f, b: vec4f, c: vec4f, lo: vec4f, size: vec4f, look: vec4f } // look.x: 1 for oak, 2 for dark marble; rows of the placing matrix; box of the volume; lo.w offset, size.w scale
+struct Piece { a: vec4f, b: vec4f, c: vec4f, lo: vec4f, size: vec4f, look: vec4f } // look.x: 1 for oak, 2 for dark marble, 3 for gold leaf; rows of the placing matrix; box of the volume; lo.w offset, size.w scale
 @group(1) @binding(0) var<uniform> Q: Piece;
 @group(1) @binding(1) var close: texture_3d<f32>;
 struct Out { @builtin(position) clip: vec4f, @location(0) @interpolate(perspective, centroid) p: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f, @location(2) @interpolate(perspective, centroid) l: vec3f }
@@ -21,7 +21,7 @@ fn hold(e: vec3f) -> vec4f { let c = clamp(e, vec3f(0.0), vec3f(4000.0)); return
   let away = F.eye - in.p; let far = length(away); let v = away / far; let px = F.pixel * far;
   let q = in.l * Q.size.w + Q.lo.w;
   var n = normalize(in.n); let n0 = n; let nl0 = unrotate(n0);
-  let wood = Q.look.x == 1.0; let black = Q.look.x > 1.5;
+  let wood = Q.look.x == 1.0; let black = Q.look.x == 2.0; let gold = Q.look.x == 3.0;
   var st = Stone(vec3f(0.0), 0.0); if (wood) { let grain = rotate(vec3f(1.0, 0.0, 0.0)); st = oak(in.p, grain, px, abs(dot(n, grain))); } else if (black) { st = marble(in.p + 13.7, px); st.colour = mix(st.colour, vec3f(0.17, 0.165, 0.15) * (0.7 + 0.6 * noise(in.p * 40.0)), 0.3); } else { st = limestone(q, px, F.planes.w); }
   if (px < 0.004 && !wood && !black) {
     let e = max(0.0002, px * 0.7); let h = relief(q, px, 1.0);
@@ -31,7 +31,7 @@ fn hold(e: vec3f) -> vec4f { let c = clamp(e, vec3f(0.0), vec3f(4000.0)); return
   let j = fract(hash3(vec3i(vec2i(in.clip.xy), 0)) + F.wander);
   let voxel = Q.size.x / f32(textureDimensions(close).x);
   let sheltered = clamp(1.0 - gapAt(in.l + nl0 * 0.014) / 0.014, 0.0, 1.0);
-  let albedo = select(calm(st.colour) * F.stone.rgb, st.colour, wood || black) * mix(vec3f(1.04), vec3f(0.68, 0.62, 0.55), sheltered * 0.75);
+  let albedo = select(select(calm(st.colour) * F.stone.rgb, st.colour, wood || black), vec3f(0.5, 0.31, 0.1) * (0.8 + 0.4 * noise(in.p * 23.0)), gold) * mix(vec3f(1.04), vec3f(0.68, 0.62, 0.55), sheltered * 0.75);
   // Light from all round.
   let b = bounceAt(in.p + n0 * 0.2 + vec3f(0.0, 0.0, 0.0));
   let t = normalize(select(cross(n, vec3f(0.0, 0.0, 1.0)), vec3f(1.0, 0.0, 0.0), abs(n.z) > 0.99)); let s = cross(n, t);
@@ -47,6 +47,7 @@ fn hold(e: vec3f) -> vec4f { let c = clamp(e, vec3f(0.0), vec3f(4000.0)); return
     sum += select(0.15, 0.25, i == 5) * (l * open + albedo * l * (1.0 - open) * 0.5);
   }
   var c = albedo * (sum + lamps(in.p, n) / PI);
+  if (gold) { let r = reflect(-v, n); c = c * 0.45 + vec3f(0.95, 0.62, 0.22) * along(b, r, 0.8) * (1.0 - 0.75 * sheltered); }
   if (wood || black) { let r = reflect(-v, n); c += along(b, r, 1.0) * min(0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0), 0.1) * (1.0 - sheltered) * 0.4; } // rubbed smooth by hands and robes
   let nl = dot(n, F.sun);
   if (nl > 0.0 && dot(n0, F.sun) > -0.05) {

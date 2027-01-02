@@ -1,6 +1,6 @@
 # To do
 
-Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **41**. Sizes compare items with each other.
+Numbers are permanent names: never reuse or renumber them. New items take the next free number, now **42**. Sizes compare items with each other.
 
 ## Order of work
 
@@ -39,6 +39,7 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 - **The shrine** of the local saint, in the room behind the high altar, in three buildings out of four: what 1538 left of it, in five kinds.
 - **Monuments on the walls** of the aisles, one to three in every building: a couple on their knees, a bust, a woman weeping at an urn.
 - **The tree of Jesse**, a window with the family tree of Christ, in somewhat more than half of the buildings.
+- **Ceilings of oak** over one arm in two buildings out of five: a barrel painted blue with gold stars, the same in bare oak, or beams with an angel at every foot.
 - **What to build next.** This one stays, and keeps its list from one round to the next. Settled questions are no longer shown.
 
 ## What John has said
@@ -142,3 +143,4 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 38: the shrine of the local saint behind the high altar, broken and mended, spared, or only a candle on the floor | `41f7f04` |
 | 39: marble monuments on the walls of the aisles: a kneeling couple, a bust before an obelisk, a mourner at an urn, each with an epitaph | `ae8258d` |
 | 40: a tree of Jesse in the great east window or in the Lady Chapel's: the sleeper, his vine, David, kings, prophets, Mary and Christ | `439290f` |
+| 41: ceilings of oak in place of a vault: a boarded barrel, often painted with stars, and beams with angels who hold shields, scrolls, lutes, harps and trumpets | not committed yet |

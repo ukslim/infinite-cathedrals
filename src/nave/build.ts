@@ -5,11 +5,12 @@ import { Builder, crownOf, fourCentred, lerp, M, unit, type Arch, type Material 
 import { buds, chevron, clustered, cushion, drawTracery, drum, nookShaft, plainCapital, round, traceryOf } from './parts';
 import type { Bars, Plan } from './plan';
 import { archOf, base, EDGE, OUTER, rib, ring, slab, splay, string, TRACERY, triforiumSide } from './profiles';
+import { wooden } from './ceilings';
 import { highVault, vault } from './vaults';
 import type { Rose, Side } from './history';
 import { drawRose, linesOf, type RoseLines } from './rose';
 
-export interface Site { address: string; kind: 'capital' | 'boss' | /** A boss that looks along `yaw` instead of down. */ 'relief'; at: V3; yaw: number; scale: number; marble: boolean; oak?: boolean; /** What is carved there, when that is settled: otherwise the carver chooses. */ shows?: Shows; /** Centre and radius of the pier behind, in the capital's own frame; radius 0 for none. */ core: [number, number, number]; slab: number }
+export interface Site { address: string; kind: 'capital' | 'boss' | /** A boss that looks along `yaw` instead of down. */ 'relief'; at: V3; yaw: number; scale: number; marble: boolean; oak?: boolean; /** Oak under gold leaf. */ gilt?: boolean; /** What is carved there, when that is settled: otherwise the carver chooses. */ shows?: Shows; /** Centre and radius of the pier behind, in the capital's own frame; radius 0 for none. */ core: [number, number, number]; slab: number }
 
 // ---- parts that several places share
 
@@ -197,7 +198,7 @@ export function bothSides(half: Builder, unseen: Builder, sites: Site[], p: Plan
     for (const s of sites) all.push({ ...s, address: `${side}/${s.address}`, at: mirror ? [-s.at[0], s.at[1], s.at[2]] : s.at, yaw: mirror ? Math.PI - s.yaw : s.yaw });
   }
   // A Norman vault has no bosses, and a ceiling has nowhere for them.
-  const joints = highVault(stone, p);
+  const oak = v.kind === 'barrel' || v.kind === 'beams', joints = oak ? [] : highVault(stone, p); if (oak) all.push(...wooden(stone, p, boss));
   if (p.style !== 'norman') joints.forEach(([x, y, z], i) => all.push({ address: i ? `${boss} ${i}` : boss, kind: 'boss', at: [x, y, z - (i ? 0.17 : 0.25)], yaw: 0, scale: i ? 0.95 : 1.9, marble: false, core: [0, 0, 0], slab: 0 }));
   const across = Math.ceil(wide * 2.2);
   stone.grid(across + 1, 6, M.floor, (i, j) => { const x = lerp(-wide, wide, i / across), y = lerp(-h, h, j / 5); return { p: [x, y, 0], n: [0, 0, 1], u: x, v: y, open: 1 }; });
