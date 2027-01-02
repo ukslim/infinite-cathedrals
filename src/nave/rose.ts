@@ -1,6 +1,6 @@
 /**
  * Round windows. `linesOf` sets out the stonework as lines about the middle of the circle, in one of four designs. `cellsOf` then finds every opening those
- * lines leave, so that the glass painter can fit a picture to each: it works for any tracery, not only for these.
+ * lines leave, so that the glass painter can fit a picture to each (`openings.ts`).
  */
 import type { V3 } from '../capital';
 import { Builder, backed, lerp, M, unit } from '../geometry/mesh';
@@ -8,11 +8,11 @@ import type { Profile } from '../geometry/profile';
 import { stream } from '../rng';
 import type { Rose, Side } from './history';
 import { tube } from './memorials';
+import { type Grid, gather, type P2, segsOf, spread } from './openings';
 import { buds, foiled, pointed, trefoil } from './parts';
 import { CUSP, TRACERY } from './profiles';
 import type { Plan } from './plan';
 
-export type P2 = [number, number];
 /** Stonework in the plane of the glass, about the middle of the window: across, and up. */
 export interface RoseLines { r: number; /** The bones of it, thicker than the rest. */ heavy: P2[][]; bars: P2[][]; cusps: P2[][]; /** Shafts in front of the spokes, each from its foot to its head. */ posts: [P2, P2][] }
 /** Half the width of the stone along each kind of line. The glass is painted black under it. */
@@ -131,25 +131,10 @@ export const MAP = 576;
  * number: twice the opening's place in the list, plus 1 for every other one round its ring, plus a quarter of the radius of the largest circle that fits in it.
  */
 export function cellsOf({ r: R, heavy, bars }: RoseLines, n = MAP): { map: Float32Array<ArrayBuffer>; cells: Cell[] } {
-  const step = (2 * R) / n, at = (i: number) => (i + 0.5) * step - R, segs: [P2, P2, number][] = [], far = new Float32Array(n * n).fill(1e9), who = new Int32Array(n * n).fill(-1);
-  for (const [lines, wide] of [[[ring([0, 0], R, 160)], 0.02], [heavy, WIDE.heavy], [bars, WIDE.bars]] as const) for (const l of lines) for (let i = 1; i < l.length; i++) segs.push([l[i - 1], l[i], wide]);
-  const near = (k: number, i: number, j: number) => { const [a, b, w] = segs[k], d = gap([at(i), at(j)], a, b) - w, c = i + n * j; if (d < far[c]) { far[c] = d; who[c] = k; } };
-  segs.forEach(([a, b], k) => { const m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let q = 0; q <= m; q++) { const x = Math.floor((lerp(a[0], b[0], q / m) + R) / step), y = Math.floor((lerp(a[1], b[1], q / m) + R) / step); for (let e = -1; e <= 1; e++) for (let f = -1; f <= 1; f++) { const i = x + e, j = y + f; if (i >= 0 && j >= 0 && i < n && j < n) near(k, i, j); } } });
-  // The nearest line spreads from each point to the next, twice over the map each way.
-  const ask = (i: number, j: number, x: number, y: number) => { if (x < 0 || y < 0 || x >= n || y >= n) return; const k = who[x + n * y]; if (k >= 0 && k !== who[i + n * j]) near(k, i, j); };
-  for (let turn = 0; turn < 2; turn++) {
-    for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) { ask(i, j, i - 1, j); ask(i, j, i, j - 1); ask(i, j, i - 1, j - 1); ask(i, j, i + 1, j - 1); } for (let i = n - 1; i >= 0; i--) ask(i, j, i + 1, j); }
-    for (let j = n - 1; j >= 0; j--) { for (let i = n - 1; i >= 0; i--) { ask(i, j, i + 1, j); ask(i, j, i, j + 1); ask(i, j, i + 1, j + 1); ask(i, j, i - 1, j + 1); } for (let i = 0; i < n; i++) ask(i, j, i - 1, j); }
-  }
+  const grid: Grid = { n, x0: -R, y0: -R, step: (2 * R) / n }, at = (i: number) => (i + 0.5) * grid.step - R;
+  const { far } = spread([...segsOf([ring([0, 0], R, 160)], 0.02), ...segsOf(heavy, WIDE.heavy), ...segsOf(bars, WIDE.bars)], grid);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (Math.hypot(at(i), at(j)) > R) far[i + n * j] = -Math.abs(far[i + n * j]) - 0.02;
-  // Openings: points joined to one another without crossing stone.
-  const of = new Int32Array(n * n).fill(-1), cells: Cell[] = [], stack: number[] = [];
-  for (let s = 0; s < n * n; s++) {
-    if (of[s] >= 0 || far[s] <= 0) continue; const id = cells.length, own: number[] = []; stack.push(s); of[s] = id;
-    while (stack.length) { const c = stack.pop()!, i = c % n; own.push(c); for (const [d, ok] of [[-1, i > 0], [1, i < n - 1], [-n, c >= n], [n, c < n * (n - 1)]] as const) if (ok && of[c + d] < 0 && far[c + d] > 0) { of[c + d] = id; stack.push(c + d); } }
-    let top = own[0]; for (const c of own) if (far[c] > far[top]) top = c; let x = 0, y = 0, m = 0; for (const c of own) if (far[c] > far[top] * 0.93 && Math.hypot((c % n) - (top % n), Math.floor(c / n) - Math.floor(top / n)) * step < far[top] * 0.5) { x += at(c % n); y += at(Math.floor(c / n)); m++; }
-    x /= m; y /= m; cells.push({ x, y, r: far[top], ring: Math.round(Math.hypot(x, y) / 0.22), a: Math.atan2(y, x), odd: 0 });
-  }
+  const { of, found } = gather(far, grid), cells: Cell[] = found.map(({ x, y, r }) => ({ x, y, r, ring: Math.round(Math.hypot(x, y) / 0.22), a: Math.atan2(y, x), odd: 0 }));
   const rings = new Map<number, typeof cells>(); for (const c of cells) rings.set(c.ring, [...(rings.get(c.ring) ?? []), c]); for (const [k, list] of rings) list.sort((a, b) => a.a - b.a).forEach((c, i) => { c.odd = (i + k) % 2; });
   const map = new Float32Array(n * n * 4); for (let c = 0; c < n * n; c++) { const o = cells[of[c]]; map.set(o ? [far[c], o.x, o.y, 2 * of[c] + o.odd + Math.min(0.99, o.r / 4)] : [far[c], 0, 0, -1], c * 4); }
   return { map, cells };

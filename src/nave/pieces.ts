@@ -35,7 +35,7 @@ export type Air = 'bay' | 'quire' | 'cross' | 'aside' | 'walk' | 'lady';
 interface Mesh { vertices: ArrayBuffer; index: Uint32Array<ArrayBuffer>; count: number }
 export interface Cut extends Mesh, Omit<Blocks, 'index'> { /** Never drawn: only throws shade. */ roof?: Mesh; sites: Site[]; /** For the stores of light. */ shell?: Shell }
 export interface Carved extends Mesh { levels: Piece[]; /** The finest level that is really here. */ least: number; box: [V3, V3] }
-export type Order = { salt: string; lean: boolean; /** For trials: see `furnish`. */ crowd: number } & ({ kind: 'stone'; name: MeshName } | { kind: 'thing'; name: string; least: number } | { kind: 'air'; name: Air; shells: Partial<Record<MeshName, Shell>> } | { kind: 'rose'; /** Which picture in the windows. */ name: number } | { kind: 'cartoon'; /** Which layer. */ name: number } | { kind: 'fresco'; /** Which of the boards: a piece of a mural, or half a brass. */ name: number });
+export type Order = { salt: string; lean: boolean; /** For trials: see `furnish`. */ crowd: number } & ({ kind: 'stone'; name: MeshName } | { kind: 'thing'; name: string; least: number } | { kind: 'air'; name: Air; shells: Partial<Record<MeshName, Shell>> } | { kind: 'rose'; /** Which map of openings: see `picturesOf`. */ name: number } | { kind: 'cartoon'; /** Which layer. */ name: number } | { kind: 'fresco'; /** Which of the boards: a piece of a mural, or half a brass. */ name: number });
 export type Made<K extends Order['kind']> = { stone: Cut; thing: Carved; air: Voxels; rose: Float32Array<ArrayBuffer>; cartoon: Uint8Array<ArrayBuffer>; fresco: Uint8Array<ArrayBuffer> }[K];
 
 const bare = (stone: Builder): Partial<Bay> & { stone: Builder } => ({ stone });
@@ -93,7 +93,7 @@ const paintWall = ({ boards }: Furniture, salt: string, name: number) => { const
 const within = (p: Plan, crowd: number) => (inside?.p === p && inside.crowd === crowd ? inside : (inside = { p, crowd, f: furnish(p, crowd) })).f;
 export function fulfil(o: Order): Made<Order['kind']> {
   const p = last?.salt === o.salt ? last : (last = planOf(o.salt));
-  return o.kind === 'stone' ? cutStone(p, o.name, o.lean) : o.kind === 'thing' ? carveThing(within(p, o.crowd), o.name, o.least) : o.kind === 'rose' ? picturesOf(p).maps[o.name]() : o.kind === 'fresco' ? paintWall(within(p, o.crowd), o.salt, o.name) : o.kind === 'cartoon' ? sheetOf(o.salt, picturesOf(p).saints, o.name, o.lean) : mapAir(p, o.name, o.shells);
+  return o.kind === 'stone' ? cutStone(p, o.name, o.lean) : o.kind === 'thing' ? carveThing(within(p, o.crowd), o.name, o.least) : o.kind === 'rose' ? picturesOf(p).maps[o.name].make(o.lean) : o.kind === 'fresco' ? paintWall(within(p, o.crowd), o.salt, o.name) : o.kind === 'cartoon' ? sheetOf(o.salt, picturesOf(p).saints, o.name, o.lean) : mapAir(p, o.name, o.shells);
 }
 /** The blocks of memory in an answer, which can be handed over instead of copied. */
 export function buffersOf(x: unknown, found: ArrayBuffer[] = []): ArrayBuffer[] {

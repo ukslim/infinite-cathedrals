@@ -1,6 +1,9 @@
-import { expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { GLASS, layersOf, saintly, SCENE, sheetOf, story, TALL } from '../src/glass/cartoon';
 import { closest, holds, wider } from '../src/nave/glazier';
+import { armsInGlass, familiesOf } from '../src/nave/families';
+import { headMap, headOf } from '../src/nave/openings';
+import { traceryOf } from '../src/nave/parts';
 import { furnish } from '../src/nave/furnish';
 import { historyOf } from '../src/nave/history';
 import { planOf } from '../src/nave/plan';
@@ -61,4 +64,19 @@ test('the lens takes in what shows of the window in front, and only when it is c
   const near = at(0.1)!; expect(near.layer).toBe(4); const [u, v, w, h] = near.cut; expect(u).toBeGreaterThanOrEqual(0); expect(u + w).toBeLessThanOrEqual(1); expect(u + w / 2).toBeCloseTo(0.5, 1); expect(h).toBeLessThan(0.45); expect(v).toBeGreaterThan(0);
   expect(holds(wider(near.cut), near.cut)).toBe(true); expect(holds(near.cut, wider(near.cut))).toBe(false);
   expect(closest([pane], look(0.1), 1536, 0.0002, () => false)).toBeUndefined();
+});
+
+describe('the heads of windows', () => {
+  const styles = ['york', 'salt 3', 'lincoln', 'exeter'].flatMap((salt) => { const p = planOf(salt); return [...Object.values(p.arms).map((q) => [q.aisle.window, q.aisle.bars] as const), [p.lady.window, p.lady.bars] as const, [p.lady.east, p.lady.eastBars] as const]; });
+  it('have every opening found, alike on both sides, with no light lost', () => {
+    for (const [arch, bars] of styles) {
+      const head = headOf(arch, bars); if (!head) continue; const { cells, map } = headMap(arch, bars, 192);
+      expect(cells.filter((c) => c.light).length, `${bars.kind} ${bars.lights}`).toBe(bars.lights); expect(cells.length).toBeLessThan(192); expect(map.length).toBe(192 * 193 * 4);
+      for (const c of cells) if (c.r > 0.1 && !c.light) { expect(Math.abs(c.x) + c.r).toBeLessThan(arch.a + 0.05); expect(cells.some((o) => Math.hypot(o.x + c.x, o.y - c.y) < 0.12), `${bars.kind} ${bars.lights} at ${c.x.toFixed(2)}, ${c.y.toFixed(2)}`).toBe(true); }
+    }
+  });
+  it('have no circle inside a light', () => {
+    for (const lights of [2, 3, 4, 7]) { const arch = { a: 0.55 * lights, r: 0.55 * lights * 1.42, spring: 4 }, w = 1.1, { bars } = traceryOf(arch, 1, { kind: 'geometric', lights }); const rings = bars.filter((l) => Math.hypot(l[0][0] - l.at(-1)![0], l[0][1] - l.at(-1)![1]) < 1e-6); expect(rings.length).toBeGreaterThan(0); for (const l of rings) expect(Math.min(...l.map((p) => p[1]))).toBeGreaterThan(4 + w * 0.2); }
+  });
+  it('write the arms of a family as one number that a float can hold', () => { for (const f of familiesOf('york')) { const n = armsInGlass(f.arms); expect(Number.isInteger(n) && n >= 0 && n < 7 ** 5).toBe(true); } });
 });

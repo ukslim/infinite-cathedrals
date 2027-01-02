@@ -4,7 +4,6 @@
  */
 import type { V3 } from '../capital';
 import { layersOf, TALL } from '../glass/cartoon';
-import { MAP } from './rose';
 import type { Eye } from './sight';
 import type { Works } from './works';
 import { DRAW, type Pane } from './windows';
@@ -35,33 +34,35 @@ export const holds = (a: Cut, b: Cut) => a[0] <= b[0] + 1e-6 && a[1] <= b[1] + 1
 
 export interface Tools { layout: GPUBindGroupLayout; pipe: () => GPURenderPipeline; shrink: (t: GPUTexture, layer: number, levels: number) => void; /** Something looks different now. */ changed: () => void; failed: (e: unknown) => void }
 export class Glazier {
-  readonly glass: GPUTexture; /** Round windows that wait for the map of their openings. */ bare = 0;
+  readonly glass: GPUTexture; /** Round windows that wait for the map of their openings. */ bare = 0; /** Maps of the heads of other windows that have not come yet. */ private plain = 0;
   /** What the lens shows. */ lens?: { layer: number; cut: Cut };
   private cartoons: GPUTexture; private maps = new Map<number, GPUTexture>(); private none: GPUTexture; private soft: GPUSampler; private drawn = false; private waiting: number; private queue: number[] = []; private over = false; private lately = 0; private size: [number, number];
 
   constructor(private d: GPUDevice, private works: Works, private t: Tools) {
-    const { lean } = works, { designs, maps, saints } = works.furniture.pictures, T = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, w = lean ? TALL.w / 2 : TALL.w, h = lean ? TALL.h / 2 : TALL.h;
+    const { lean } = works, { designs, maps, mapOf, saints } = works.furniture.pictures, T = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, w = lean ? TALL.w / 2 : TALL.w, h = lean ? TALL.h / 2 : TALL.h;
     this.size = lean ? [GLASS[0] / 2, GLASS[1] / 2] : GLASS; this.soft = d.createSampler({ magFilter: 'linear', minFilter: 'linear' });
     this.glass = d.createTexture({ size: [...this.size, designs.length + 1], mipLevelCount: LEVELS, format: 'rgba8unorm-srgb', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     this.cartoons = d.createTexture({ size: [w, h, layersOf(saints.length)], format: 'rgba8unorm', usage: T }); this.none = d.createTexture({ size: [1, 1], format: 'rgba32float', usage: T });
-    designs.forEach((_, i) => {
-      if (!maps[i]) { this.paint(i); return; }
-      this.bare++; works.rose(i).then((map) => { if (this.over) return; const cells = d.createTexture({ size: [MAP, MAP], format: 'rgba32float', usage: T }); d.queue.writeTexture({ texture: cells }, map, { bytesPerRow: MAP * 16 }, [MAP, MAP]); this.maps.set(i, cells); this.paint(i); if (this.drawn) this.queue.push(i); this.bare--; t.changed(); }, t.failed);
+    // A round window waits for its map. The others show a plain pattern in their heads until theirs has come.
+    designs.forEach((_, i) => { if (!maps[mapOf[i]]?.round) this.paint(i); });
+    maps.forEach(({ size, round }, k) => {
+      const layers = designs.map((_, i) => i).filter((i) => mapOf[i] === k); if (round) this.bare++; else this.plain++;
+      works.rose(k).then((map) => { if (this.over) return; const [w, h] = size(lean), cells = d.createTexture({ size: [w, h], format: 'rgba32float', usage: T }); d.queue.writeTexture({ texture: cells }, map, { bytesPerRow: w * 16 }, [w, h]); this.maps.set(k, cells); if (round) { layers.forEach((i) => this.paint(i)); this.bare--; } else this.plain--; if (this.drawn) this.queue.push(...layers); t.changed(); }, t.failed);
     });
-    const done = () => { if (--this.waiting || this.over) return; this.drawn = true; this.queue = designs.map((_, i) => i).filter((i) => !maps[i] || this.maps.has(i)); t.changed(); };
+    const done = () => { if (--this.waiting || this.over) return; this.drawn = true; this.queue = designs.map((_, i) => i).filter((i) => !(i in mapOf) || this.maps.has(mapOf[i])); t.changed(); };
     this.waiting = layersOf(saints.length);
     for (let n = 0; n < layersOf(saints.length); n++) works.cartoon(n).then((data) => { if (this.over) return; d.queue.writeTexture({ texture: this.cartoons, origin: [0, 0, n] }, data, { bytesPerRow: w * 4 }, [w, h]); done(); }, (e) => { console.error(`A cartoon could not be drawn: ${(e as Error).message}`); done(); });
   }
   /** Whether any window is still to be painted for good. */
-  get busy() { return this.bare > 0 || this.waiting > 0 || this.queue.length > 0; }
+  get busy() { return this.bare > 0 || this.plain > 0 || this.waiting > 0 || this.queue.length > 0; }
 
   /** Once in every frame: paints one window that waits for it, or moves the lens. */
   tend(panes: Pane[], eye: Eye, pixel: number, seen: (owner: number) => boolean) {
-    const next = this.queue.shift(), { lean } = this.works, { maps } = this.works.furniture.pictures;
-    // Phones have no room to keep the maps of round windows, so the lens does without those.
-    if (next !== undefined) { this.paint(next); if (lean) { this.maps.get(next)?.destroy(); this.maps.delete(next); } if (this.lens?.layer === next) this.lens = undefined; this.t.changed(); return; }
+    const next = this.queue.shift(), { lean } = this.works, { maps, mapOf } = this.works.furniture.pictures, round = (layer: number) => maps[mapOf[layer]]?.round;
+    // Phones have no room to keep the maps of round windows, so the lens does without those. The other maps are smaller, and several windows share each.
+    if (next !== undefined) { this.paint(next); if (lean && round(next)) { this.maps.get(mapOf[next])?.destroy(); this.maps.delete(mapOf[next]); } if (this.lens?.layer === next) this.lens = undefined; this.t.changed(); return; }
     if (!this.drawn) return;
-    const want = closest(lean ? panes.filter((q) => !maps[q.layer]) : panes, eye, this.size[0], pixel, seen), { lens } = this; if (!want || want.cut[2] * want.cut[3] > 0.7 || performance.now() - this.lately < 180) return;
+    const want = closest(lean ? panes.filter((q) => !round(q.layer)) : panes, eye, this.size[0], pixel, seen), { lens } = this; if (!want || want.cut[2] * want.cut[3] > 0.7 || performance.now() - this.lately < 180) return;
     const cut = wider(want.cut); if (lens?.layer === want.layer && holds(lens.cut, want.cut) && lens.cut[2] * lens.cut[3] < 2.2 * cut[2] * cut[3]) return;
     this.lens = { layer: want.layer, cut }; this.paint(want.layer, cut); this.lately = performance.now(); this.t.changed();
   }
@@ -69,10 +70,10 @@ export class Glazier {
   get numbers(): number[] { const { lens } = this; return lens ? [...lens.cut, lens.layer, this.glass.depthOrArrayLayers - 1, 0, 0] : [0, 0, 1, 1, -1, 0, 0, 0]; }
 
   private paint(i: number, cut?: Cut) {
-    const { d, t } = this, { designs, saints } = this.works.furniture.pictures, design = designs[i], to = cut ? designs.length : i, pieces = design[3] === DRAW.mosaic || design[3] === DRAW.mosaicAll, samples = !this.drawn || (pieces && this.works.lean) ? 1 : 2;
-    const buffer = d.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), enc = d.createCommandEncoder(); d.queue.writeBuffer(buffer, 0, Float32Array.from([...design, this.drawn ? saints.length : 0, samples, ...(cut ?? [0, 0, 1, 1])]));
+    const { d, t } = this, { designs, saints, heads, arms, mapOf } = this.works.furniture.pictures, design = designs[i], to = cut ? designs.length : i, pieces = design[3] === DRAW.mosaic || design[3] === DRAW.mosaicAll, samples = !this.drawn || (pieces && this.works.lean) ? 1 : 2;
+    const buffer = d.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), enc = d.createCommandEncoder(); d.queue.writeBuffer(buffer, 0, Float32Array.from([...design, this.drawn ? saints.length : 0, samples, ...(cut ?? [0, 0, 1, 1]), ...(heads[i] ?? [0, 0, 0]), 0, ...arms]));
     const pass = enc.beginRenderPass({ colorAttachments: [{ view: this.glass.createView({ dimension: '2d', baseArrayLayer: to, arrayLayerCount: 1, baseMipLevel: 0, mipLevelCount: 1 }), loadOp: 'clear', storeOp: 'store' }] });
-    pass.setPipeline(t.pipe()); pass.setBindGroup(0, d.createBindGroup({ layout: t.layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 2, resource: this.soft }, { binding: 3, resource: (this.maps.get(i) ?? this.none).createView() }, { binding: 4, resource: this.cartoons.createView({ dimension: '2d-array' }) }] })); pass.draw(3); pass.end();
+    pass.setPipeline(t.pipe()); pass.setBindGroup(0, d.createBindGroup({ layout: t.layout, entries: [{ binding: 0, resource: { buffer } }, { binding: 2, resource: this.soft }, { binding: 3, resource: (this.maps.get(mapOf[i]) ?? this.none).createView() }, { binding: 4, resource: this.cartoons.createView({ dimension: '2d-array' }) }] })); pass.draw(3); pass.end();
     d.queue.submit([enc.finish()]); t.shrink(this.glass, to, cut ? 3 : LEVELS); buffer.destroy();
   }
   destroy() { this.over = true; for (const t of [this.glass, this.cartoons, this.none, ...this.maps.values()]) t.destroy(); }

@@ -420,3 +420,11 @@ After Bristol's, of about 1160, whose mason could not leave a wall alone. Round 
 - Two lots drawn with `Rng.aside` one after the other were the same lot, so nothing could ever be both long and Norman, and 400 buildings had none.
 - It has fewer points than the others, and takes a quarter of the time of the eight-sided ones.
 - `58-norman-1-in-place`
+
+### Glass cut to the stonework
+Above its lights, a great window breaks up into circles, nets and small panels. Until now one pattern ran on behind all of them: `59-tracery-0-stories-behind-stone`, where the circles at york cut up the stories they stand before. In a real window every opening has glass of its own, and a glazier is given the shape of each.
+- The rose windows already had a map that finds every opening and says how far each point of it is from stone. Made general, it takes about 40 ms for the head of any window.
+- Drawing those maps (`59-tracery-1-openings-found`) showed what was wrong with the stone. In windows of two lights the circles sat inside the heads of the lights, not over them, because the search for room had begun too low. Lobes stood beside their openings in crossing tracery. Now each circle is the largest that fits, and the greatest hold seven more, like Lincoln's.
+- In the openings: stories and family arms in large ones, heads and flowers in small ones, and in upright panels a saint apiece. The arms are those on the tombs.
+- First the gaps beside the circles were bare red, and a head in a large circle was as wide as a table. Small saints stood behind the lobes of netted tracery, and were moved to the panels.
+- `59-tracery-2-each-its-own`

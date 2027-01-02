@@ -107,16 +107,21 @@ export const pointed = (mid: number, a: number, r: number, spring: number, n = 1
 export const trefoil = (mid: number, a: number, spring: number): P2[] => { const r = a * 0.62; return [...arc([mid - a + r * 0.86, spring], r * 0.86, Math.PI, 0.32 * Math.PI, 8), ...arc([mid, spring + a * 0.72], r * 0.72, 1.12 * Math.PI, -0.12 * Math.PI, 12), ...arc([mid + a - r * 0.86, spring], r * 0.86, 0.68 * Math.PI, 0, 8)]; };
 export const foiled = (c: P2, r: number, n: number, turn = Math.PI / 2): P2[] => Array.from({ length: n * 10 + 1 }, (_, i) => { const a = turn + (i / (n * 10)) * 2 * Math.PI, q = r * (0.6 + 0.3 * Math.abs(Math.cos(((a - turn) * n) / 2)) ** 0.7); return [c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q]; });
 
+/** How many lobes the stonework within a circle has. */
+export const lobesOf = (r: number, w: number) => (r > w * 0.6 ? 8 : r > w * 0.36 ? 6 : 4);
 export function traceryOf(arch: Arch, sill: number, { kind, lights: n, transoms = [] }: Bars): Lines {
   const bars: P2[][] = [], cusps: P2[][] = [], w = (2 * arch.a) / n, { spring } = arch, crown = crownOf(arch), mid = (i: number) => -arch.a + (i + 0.5) * w, mullions = Array.from({ length: n - 1 }, (_, i) => -arch.a + (i + 1) * w);
   const add = (l: P2[]) => bars.push(...clip(l, arch, sill)), fine = (l: P2[]) => cusps.push(...clip(l, arch, sill)), rise = (y: number, z0: number, z1: number) => add(Array.from({ length: 9 }, (_, i) => [y, lerp(z0, z1, i / 8)]));
   if (kind === 'none' || kind === 'plate') return { bars, cusps };
+  const rim = pointed(0, arch.a, arch.r, spring, 60);
+  /** The place on an upright line that is furthest from stone, and how far; no further than `most` is needed. */
+  const circles: { y: number; z: number; r: number }[] = [], room = (y: number, z0: number, z1: number, most = 9) => { let r = 0, z = z0; for (let q = z0; q < z1; q += 0.02) { if (q >= heightAt(arch, y)) break; if (circles.some((c) => Math.hypot(c.y - y, c.z - q) < c.r)) continue; let d = Infinity; for (const l of [...bars, rim]) for (const [a, b] of l) d = Math.min(d, Math.hypot(a - y, b - q)); d = Math.min(d, most); if (d > r + 1e-4) { r = d; z = q; } } return { z, r }; };
   if (kind === 'panel') {
     // Mullions go straight up until something stops them, and the head is divided again and again into upright panels.
     const heads = spring - w * 0.1, h = w * 0.5;
     for (const y of mullions) rise(y, sill, crown + 0.1);
     for (const z of [...transoms, heads]) for (let i = 0; i < n; i++) { fine(trefoil(mid(i), h * 0.9, z - h * 0.75)); if (z !== heads) add([[mid(i) - h, z + 0.12], [mid(i), z + 0.12], [mid(i) + h, z + 0.12]]); }
-    for (let i = 0; i < n; i++) { add(pointed(mid(i), h, h * 1.5, heads - h * 0.55)); rise(mid(i), heads + h * 0.35, crown + 0.1); }
+    for (let i = 0; i < n; i++) { add(pointed(mid(i), h, h * 1.5, heads - h * 0.55)); rise(mid(i), heads + h * 0.85, crown + 0.1); }
     for (let z = heads + w * 0.95; z < crown; z += w * 0.85) for (let i = 0; i < 2 * n; i++) { const y = -arch.a + (i + 0.5) * (w / 2); add(pointed(y, w / 4, w * 0.36, z - w * 0.2, 6)); }
     return { bars, cusps };
   }
@@ -124,7 +129,7 @@ export function traceryOf(arch: Arch, sill: number, { kind, lights: n, transoms 
     // Every mullion splits, and its two halves carry on as arcs parallel to the sides of the window.
     for (const y of mullions) { rise(y, sill, spring); for (const s of [-1, 1]) add(arc([y + s * arch.r, spring], arch.r, s > 0 ? Math.PI : 0, s > 0 ? Math.PI * 0.45 : Math.PI * 0.55, 40)); }
     for (let i = 0; i < n; i++) fine(trefoil(mid(i), w * 0.44, spring + w * 0.08));
-    for (let row = 1; row < n; row++) for (let i = 0; i + row < n; i++) { const y = (mid(i) + mid(i + row)) / 2, z = spring + arch.r * Math.sin(Math.acos(Math.max(-1, 1 - (row * w * 0.5) / arch.r))) + w * 0.42; fine(foiled([y, z], w * 0.3, 4)); }
+    for (let row = 1; row < n; row++) for (let i = 0; i + row < n; i++) { const y = (mid(i) + mid(i + row)) / 2, up = (k: number) => spring + Math.sqrt(Math.max(0, k * w * arch.r - (k * w * 0.5) ** 2)), o = room(y, up(row - 1), up(row + 1)); if (o.r > 0.15) fine(foiled([y, o.z], Math.min(w * 0.42, o.r - 0.03), 4)); }
     return { bars, cusps };
   }
   if (kind === 'reticulated') {
@@ -133,17 +138,21 @@ export function traceryOf(arch: Arch, sill: number, { kind, lights: n, transoms 
     for (const y of mullions) rise(y, sill, start);
     for (let k = 0; k <= n; k++) for (const s of [-1, 1]) { const y0 = -arch.a + k * w, line: P2[] = []; for (let j = 0; j < rows; j++) for (let i = j ? 1 : 0; i <= 12; i++) { const t = i / 12, side = j % 2 ? 1 - t : t; line.push([y0 + s * w * 0.5 * (0.5 - 0.5 * Math.cos(Math.PI * side)), start + (j + t) * high]); } add(line); }
     for (let i = 0; i < n; i++) fine(trefoil(mid(i), w * 0.44, start - w * 0.02));
-    for (let j = 0; j < rows; j++) for (let k = 0; k <= n; k++) { const y = -arch.a + (k + (j % 2 ? 0.5 : 0)) * w, z = start + (j + 1) * high; if (z + w * 0.3 < heightAt(arch, y) && Math.abs(y) + w * 0.3 < arch.a) fine(foiled([y, z], w * 0.42, 4)); }
+    for (let j = 0; j < rows; j++) for (let k = 0; k <= n; k++) { const y = -arch.a + (k + (j % 2 ? 0.5 : 0)) * w, z = start + (j + 1) * high; if (Math.abs(y) > arch.a - 0.1) continue; const o = room(y, z - high * 0.35, z + high * 0.35, w * 0.45); if (o.r > w * 0.34) fine(foiled([y, o.r > w * 0.43 ? z : o.z], Math.min(w * 0.42, o.r - 0.02), 4)); }
     return { bars, cusps };
   }
   // Geometric: pointed lights, and circles as large as will fit in what is left over them.
   for (const y of mullions) rise(y, sill, spring);
   const r = w * 0.92; for (let i = 0; i < n; i++) { add(pointed(mid(i), w / 2, r * 0.75, spring - 0.02)); fine(trefoil(mid(i), w * 0.44, spring - w * 0.02)); }
-  const rim: P2[][] = [pointed(0, arch.a, arch.r, spring, 60)];
-  const circles: { c: P2; r: number }[] = [], fit = (y: number) => { let best = 0, z = 0; for (let q = spring; q < crown; q += 0.02) { if (circles.some(({ c, r }) => Math.hypot(c[0] - y, c[1] - q) < r)) continue; let d = Infinity; for (const l of [...bars, ...rim]) for (const [a, b] of l) d = Math.min(d, Math.hypot(a - y, b - q)); if (d > best && q < heightAt(arch, y)) { best = d; z = q; } } return { c: [y, z] as P2, r: best }; };
-  // Those in the middle first when there is room for one great circle, otherwise from the sides inwards.
-  const from = n > 3 ? [0, ...[1, 1.5].flatMap((k) => [-k * w, k * w])] : [-w / 2, w / 2, 0];
-  for (const y of from) { const { c, r } = fit(y); if (r < 0.14) continue; circles.push({ c, r }); bars.push(arc(c, r - 0.035, 0, 2 * Math.PI, 36)); fine(foiled(c, r - 0.05, r > w * 0.6 ? 8 : r > w * 0.36 ? 6 : 4)); }
+  /** The top of the lights' heads: circles go over them, not in them. */
+  const head = (y: number) => { const e = Math.abs(((((y + arch.a) % w) + w) % w) - w / 2); return spring - 0.02 + Math.sqrt(Math.max(0, (r * 0.75) ** 2 - (e + r * 0.75 - w / 2) ** 2)); };
+  const ringed = (c: P2, r: number, plain = false) => { bars.push(arc(c, r, 0, 2 * Math.PI, 36)); if (!plain) fine(foiled(c, r - 0.015, lobesOf(r + 0.035, w))); };
+  const circle = (y: number, most: number) => { const o = room(y, head(y), crown, most); if (o.r < Math.max(0.2, w * 0.23)) return 0; for (const s of y ? [-1, 1] : [1]) { const c: P2 = [s * y, o.z]; circles.push({ y: c[0], z: o.z, r: o.r }); const great = o.r > 0.95, q = (o.r - 0.035) / 3; ringed(c, o.r - 0.035, great);
+    // The greatest hold seven more: six round one.
+    if (great) { ringed(c, q); for (let k = 0; k < 6; k++) ringed([c[0] + Math.cos((k * Math.PI) / 3 + Math.PI / 6) * 2 * q, c[1] + Math.sin((k * Math.PI) / 3 + Math.PI / 6) * 2 * q], q); } } return o.r; };
+  // Over three lights two alike and one above, otherwise the largest that fits in the middle. Then pairs, as long as there is room, the largest first.
+  if (n === 3) circle(w / 2, w / 2); circle(0, 9);
+  for (let pairs = 0; pairs < 5; pairs++) { let best = 0, at = 0; for (let y = w / 4; y < arch.a; y += w / 8) { const q = room(y, head(y), crown, y).r; if (q > best + 0.01) { best = q; at = y; } } if (!circle(at, at)) break; }
   return { bars, cusps };
 }
 /** Sweep tracery along its lines, in a wall that faces -x, with the middle of the glass at `x`, `y0`. */

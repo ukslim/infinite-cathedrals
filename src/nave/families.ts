@@ -2,19 +2,22 @@
 import { stream, type Rng } from '../rng';
 
 const METALS = ['#d9a636', '#e4ddca'], COLOURS = ['#a3201b', '#1f3f8f', '#246b35', '#17161a', '#6a2a6c'];
-export interface Arms { field: string; ordinary: 'chevron' | 'fess' | 'bend' | 'cross' | 'saltire' | 'chief' | 'pale'; bar: string; charge: 'roundel' | 'lozenge' | 'mullet' | 'crescent' | 'billet'; charges: string }
+const ORDINARIES = ['chevron', 'fess', 'bend', 'cross', 'saltire', 'chief', 'pale'] as const, CHARGES = ['roundel', 'lozenge', 'mullet', 'crescent', 'billet'] as const;
+export interface Arms { field: string; ordinary: (typeof ORDINARIES)[number]; bar: string; charge: (typeof CHARGES)[number]; charges: string }
 export interface Family { name: string; arms: Arms }
 
 const NAMES = ['Hallowes', 'Penhallam', 'Thornbury', 'Aldersey', 'Wraxall', 'Fairclough', 'Mompesson', 'Lydiard', 'Quarrell', 'Stukeley', 'Ashcombe', 'Brome', 'Tregarth', 'Verrall', 'Oglethorne', 'Sallowfield'];
 /** The one firm rule of heraldry: never metal on metal, or colour on colour. */
 function armsOf(g: Rng): Arms {
   const dark = g.chance(0.6), [field, on] = dark ? [COLOURS, METALS] : [METALS, COLOURS];
-  return { field: g.pick(field), ordinary: g.pick(['chevron', 'chevron', 'fess', 'bend', 'cross', 'saltire', 'chief', 'pale'] as const), bar: g.pick(on), charge: g.pick(['roundel', 'lozenge', 'mullet', 'crescent', 'billet'] as const), charges: g.pick(on) };
+  return { field: g.pick(field), ordinary: g.pick(['chevron', 'chevron', 'fess', 'bend', 'cross', 'saltire', 'chief', 'pale'] as const), bar: g.pick(on), charge: g.pick(CHARGES), charges: g.pick(on) };
 }
 export function familiesOf(salt: string): Family[] {
   const g = stream(salt, 'families'), left = [...NAMES];
   return Array.from({ length: 4 }, (_, i) => ({ name: left.splice(g.int(0, left.length - 1), 1)[0], arms: armsOf(stream(salt, 'families', i)) }));
 }
+/** A shield as one number, for `heraldry` in glass.wgsl: field, ordinary, its colour, charge, its colour, seven of each at most. */
+export const armsInGlass = (a: Arms) => { const dye = [...METALS, ...COLOURS]; return [dye.indexOf(a.field), ORDINARIES.indexOf(a.ordinary), dye.indexOf(a.bar), CHARGES.indexOf(a.charge), dye.indexOf(a.charges)].reduce((n, d) => n * 7 + d, 0); };
 export const isMetal = (tincture: string) => METALS.includes(tincture);
 
 type Draw = CanvasRenderingContext2D;
