@@ -112,6 +112,6 @@ Answer these at `/review` while `npm run dev` is running. Answers are kept in `r
 | 11, second part: whole saints in the niches behind the high altar, known by what they hold | `0c91d55` |
 | 22, 23 and 28: windows with saints and stories drawn from our own figures, in the manner of 1200, 1320, 1420 and the Victorians; sharp at any zoom; deeper colour | `9b1e717` |
 | 29: Mary as she used to be carved: crowned, enthroned, or with her dead son; old ones found again, and Victorian ones | `cad9a7a` |
-| 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | not committed yet |
+| 14, first half: tombs under canopies of stone, of about 1270, 1330 and 1450 | `a6ebcbe` |
 | 12, second half: brasses in the floor, of knights, ladies and bishops, and the shapes of those that were stolen | `7d3c180` |
 | 12, first half: wall paintings, found again under limewash: St Christopher, the Passion, and saints on Norman piers | `a395498` |
